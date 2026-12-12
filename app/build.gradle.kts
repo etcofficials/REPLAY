@@ -1,3 +1,6 @@
+// ETC Music by ETC Labs, a fork of Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// Mochy itself started from ViviMusic and Metrolist; their notices stay in LICENSE, NOTICE and the README.
+// ETC Labs changes to this file: the ETC application id and the ETC_* build settings below.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
@@ -30,8 +33,9 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        // a new id since 10.0.0's own key, so it installs next to the old debug-key mochy and people can still back that one up
-        applicationId = "com.mochy.mochymusic"
+        // ETC Music's own id, so it installs next to Mochy (com.mochy.mochymusic) instead of replacing it; the kotlin
+        // namespace above stays com.mochyy.mochymusic on purpose, since .mochypck packs are compiled against those class names
+        applicationId = "com.etclabs.etcmusic"
         minSdk = 24
         targetSdk = 37
         versionCode = 81
@@ -129,13 +133,25 @@ extensions.configure<ApplicationExtension> {
             ?: System.getenv("DISCORD_CLIENT_ID") ?: ""
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
         manifestPlaceholders["discordRedirectScheme"] =
-            if (discordClientId.isNotBlank()) "discord-$discordClientId" else "mochy-discord-unset"
+            if (discordClientId.isNotBlank()) "discord-$discordClientId" else "etc-music-discord-unset"
 
         // the dropbox and microsoft apps cloud backups sign in through (setup in docs/notes/backup.md), a blank one shows "not set up"
         val dropboxAppKey = localProperties.getProperty("DROPBOX_APP_KEY") ?: System.getenv("DROPBOX_APP_KEY") ?: ""
         val oneDriveClientId = localProperties.getProperty("ONEDRIVE_CLIENT_ID") ?: System.getenv("ONEDRIVE_CLIENT_ID") ?: ""
         buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxAppKey\"")
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"$oneDriveClientId\"")
+
+        // ETC Labs settings, all optional and all from local.properties or the environment, never committed:
+        // the public website and source links About and Discord buttons point at (blank hides them rather than inventing one),
+        // the github "owner/repo" ETC Music updates come from (blank turns update checks off so a Mochy release is never offered),
+        // where the Discord logo image is hosted, and the ETC Cloud supabase project (the anon key is public by design, RLS guards the data)
+        fun etcSetting(name: String) = (localProperties.getProperty(name) ?: System.getenv(name) ?: "").trim()
+        buildConfigField("String", "ETC_WEBSITE_URL", "\"${etcSetting("ETC_WEBSITE_URL")}\"")
+        buildConfigField("String", "ETC_SOURCE_URL", "\"${etcSetting("ETC_SOURCE_URL")}\"")
+        buildConfigField("String", "ETC_UPDATE_REPO", "\"${etcSetting("ETC_UPDATE_REPO")}\"")
+        buildConfigField("String", "ETC_DISCORD_ASSETS_BASE", "\"${etcSetting("ETC_DISCORD_ASSETS_BASE")}\"")
+        buildConfigField("String", "ETC_SUPABASE_URL", "\"${etcSetting("ETC_SUPABASE_URL").trimEnd('/')}\"")
+        buildConfigField("String", "ETC_SUPABASE_ANON_KEY", "\"${etcSetting("ETC_SUPABASE_ANON_KEY")}\"")
 
 //add nightly build label support
         val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"

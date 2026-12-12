@@ -150,7 +150,8 @@ object VoiceSearch {
     private val Accents = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val NotWord = Regex("[^\\p{L}\\p{N}]+")
     private val Spaces = Regex("\\s+")
-    private val OnMochy = Regex("(^|\\s+)(on|in|from|with|using)\\s+mochy(\\s+music)?\\s*$", RegexOption.IGNORE_CASE)
+    // "on ETC Music" or "on ETC", and still "on Mochy" for people used to saying that
+    private val OnMochy = Regex("(^|\\s+)(on|in|from|with|using)\\s+(e\\s*t\\s*c|mochy)(\\s+music)?\\s*$", RegexOption.IGNORE_CASE)
     private val PlayWord = Regex("^play\\s+", RegexOption.IGNORE_CASE)
     private val ShuffleWords = Regex("^shuffle\\b\\s*|\\s*\\bon shuffle$|\\s*\\bshuffled$", RegexOption.IGNORE_CASE)
     private val LikedWords = Regex(

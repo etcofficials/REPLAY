@@ -285,6 +285,19 @@ private fun CustomizeSection(
         onCheckedChange = { on -> edit { copy(clearOnPause = on) } },
     )
 
+    // ETC Music: anyone who can see the profile sees the status, so each part can be kept private
+    DiscordSectionTitle(stringResource(R.string.etc_discord_privacy))
+    IntegrationPageSubtitle(stringResource(R.string.etc_discord_privacy_desc))
+    DiscordSwitchCard(stringResource(R.string.etc_discord_show_song), stringResource(R.string.etc_discord_show_song_desc), settings.showSong, { on -> edit { copy(showSong = on) } })
+    Spacer(gap)
+    DiscordSwitchCard(stringResource(R.string.etc_discord_show_artist), stringResource(R.string.etc_discord_show_artist_desc), settings.showArtist, { on -> edit { copy(showArtist = on) } })
+    Spacer(gap)
+    DiscordSwitchCard(stringResource(R.string.etc_discord_show_artwork), stringResource(R.string.etc_discord_show_artwork_desc), settings.showArtwork, { on -> edit { copy(showArtwork = on) } })
+    Spacer(gap)
+    DiscordSwitchCard(stringResource(R.string.etc_discord_show_progress), stringResource(R.string.etc_discord_show_progress_desc), settings.showProgress, { on -> edit { copy(showProgress = on) } })
+    Spacer(gap)
+    DiscordSwitchCard(stringResource(R.string.etc_discord_show_buttons), stringResource(R.string.etc_discord_show_buttons_desc), settings.showButtons, { on -> edit { copy(showButtons = on) } })
+
     DiscordSectionTitle(stringResource(R.string.discord_section_activity))
     DiscordCard {
         DiscordCardTitle(stringResource(R.string.discord_select_activity_type))
@@ -302,7 +315,7 @@ private fun CustomizeSection(
         )
     }
     Spacer(gap)
-    DiscordTextCard(stringResource(R.string.discord_activity_name_title), settings.name, { text -> edit { copy(name = text) } }, hint = "Mochy")
+    DiscordTextCard(stringResource(R.string.discord_activity_name_title), settings.name, { text -> edit { copy(name = text) } }, hint = "ETC Music")
 
     DiscordSectionTitle(stringResource(R.string.discord_section_strings))
     DiscordNoticeCard(stringResource(R.string.discord_empty_to_hide))

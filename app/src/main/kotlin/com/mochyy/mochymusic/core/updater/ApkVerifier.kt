@@ -55,13 +55,14 @@ object ApkVerifier {
         return file
     }
 
-    /** True only for HTTPS URLs pointing at Mochy's official GitHub release hosts. */
+    /** True only for HTTPS URLs pointing at ETC Music's configured GitHub release channel. */
     fun isAllowedUpdateUrl(url: String, allowNightlyLink: Boolean = false): Boolean {
         val parsed = url.trim().toHttpUrlOrNull() ?: return false
         if (!parsed.isHttps) return false
         if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return false
         val host = parsed.host.lowercase().trimEnd('.')
-        val repoPrefix = "/$GithubOwner/$GithubRepo/".lowercase()
+        if (!UpdatesConfigured) return false
+        val repoPrefix = "/$UpdateOwner/$UpdateRepo/".lowercase()
         if (host == "github.com") {
             return parsed.encodedPath.lowercase().startsWith("${repoPrefix}releases/")
         }
@@ -99,7 +100,7 @@ object ApkVerifier {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "mochy-android")
+                setRequestProperty("User-Agent", "etc-music-android")
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {

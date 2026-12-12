@@ -1,0 +1,97 @@
+# What ETC Labs changed in the Mochy Music source
+
+Forked from <https://github.com/realidkroo/Mochy-Music>, branch `main`, commit `9c90c46d` (Mochy 10.2.1, build 1321,
+11 December 2026), with full history. In `G:\ETC-Music` the Mochy repository is the git remote **`upstream`** and ETC
+work is on branch **`etc-music`**. `git diff upstream/main` shows every change below.
+
+## Principles
+
+- **Same app.** No feature, provider, screen, animation or dependency was removed or swapped. No major dependency was
+  upgraded. The version stays Mochy's (10.2.1 build 1321) so it's clear which upstream it matches.
+- **Internal names stay.** The Kotlin package `com.mochyy.mochymusic`, the `mochy.db` database, the `mochy-transfer`
+  export format, `.mochypck`, the `X-Mochy-*` device-link headers, module-look keywords like `"mochy"`, theme and file
+  names stay as they were. Packs are compiled against `com.mochyy.mochymusic.module.*`, Mochy exports must stay readable,
+  and ETC devices still pair with each other the same way. Only the Android **application id** changed.
+- **Credit stays, visibly.** LICENSE, AGENTS.md, CLAUDE.md, GEMINI.md, the README's credits and its "Forking Mochy" block
+  are untouched. Credit to Mochy is added in the README (top and credits list), the About screen, the store text,
+  NOTICE, `App.kt` and `app/build.gradle.kts`, as AGENTS.md asks.
+- **ETC additions live apart**: `app/src/main/kotlin/com/mochyy/mochymusic/etc/`, `res/values/etc_strings.xml`,
+  `supabase/`, `docs/etc/`, `tools/etc-rebrand/`, so upstream merges stay easy.
+
+## Identity
+
+| File | Change |
+|---|---|
+| `app/build.gradle.kts` | credit header; `applicationId` `com.mochy.mochymusic` → `com.etclabs.etcmusic` (namespace unchanged); Discord placeholder scheme `etc-music-discord-unset`; new optional `ETC_*` BuildConfig fields |
+| `settings.gradle.kts` | root project name `etc-music` |
+| `app/src/main/AndroidManifest.xml` | `etc-music-backup://` and `etc-music-modules://` schemes so ETC never catches Mochy's sign-ins; `EtcAuthActivity` for `etc-music-auth://callback`; comment on the Mochy package query |
+| `res/xml/shortcuts.xml`, `src/debug/res/xml/shortcuts.xml` | shortcut target package → ETC ids (the debug one was wrong upstream) |
+| `res/xml/backup_rules.xml`, `data_extraction_rules.xml` | ETC session and sync state never backed up or transferred |
+| `etc/EtcBrand.kt` (new) | ETC name and configurable links |
+
+## Branding
+
+| File | Change |
+|---|---|
+| `res/values*/**/*.xml` (39 English files, 272 translation files) | "Mochy" → "ETC Music" where it means this app, by `tools/etc-rebrand/rebrand_strings.py`; upstream-only mentions (Mochy's Bar, Module Store, pack signing key, credits, donation) kept; hand-written text for mixed strings |
+| `res/values/etc_strings.xml` (new) | ETC credit, migration, account, cloud and Discord privacy strings |
+| `res/drawable/ic_launcher_mark, ic_launcher_foreground, ic_launcher_monochrome, ic_launcher_outline_dark, ic_mochy_mark, mochy_notification, ic_splash_mark, nav_mochy_outline, nav_mochy_filled, mochy_icon` | ETC "E" mark, same file names and coordinate boxes, by `tools/etc-rebrand/make_icons.py` |
+| `res/values/ic_launcher_background.xml` | ETC violet `#5B34F2` |
+| `res/mipmap-*/ic_launcher*.png`, `tv_banner.png`, `ic_launcher-playstore.png`, `assets/icon.png`, `fastlane/.../icon.png` | rendered ETC icons and TV banner |
+| `assets/discord/v1/etc-music.png` (new) | Discord logo picture |
+| `ui/launch/LaunchIntro.kt` | splash-to-home animation draws the ETC mark |
+| `ui/screens/update/AboutSheet.kt` | source button opens ETC's source (or says it's Mochy's); "Started life as a fork of Mochy Music by realidkroo" row |
+| `App.kt` | credit header; ETC Cloud scheduling on start/leave |
+| `README.md`, `NOTICE` (new), `fastlane/metadata/android/en-US/*.txt` | ETC description with credit; original README kept below |
+| User-visible Kotlin text: `MainActivity.kt`, `backend/CatalogBackend.kt`, `importer/transfer/TransferImport.kt`, `importer/ServiceHistoryArchive.kt`, `modules/pack/sandbox/PackSandboxService.kt`, `modules/web/WebModule.kt`, `link/LinkPairingDoor.kt`, `link/phone/PhoneLinkHost.kt`, `link/phone/PhonePairing.kt`, `link/tv/TvControl.kt`, `link/tv/TvPairing.kt` | messages and device names say ETC Music |
+| Folders and tags: `link/phone/ComputerCopy.kt`, `playback/StoragePlaces.kt`, `playback/DownloadExporter.kt`, `playback/ExportTags.kt`, `backup/WebDavCloud.kt` | `Music/ETC Music`, `etc-music-preserve`, `ETC Music Backups`, vendor tag |
+| `backup/BackupNames` in `backup/BackupCloud.kt`, `backup/CloudOAuth.kt` | ETC writes and trims only `etc-music-backup-*`, so it never deletes a Mochy backup in a shared folder; still lists Mochy's |
+| User agents / app names sent to services: `scrobble/ListenBrainzClient.kt`, `api/OpenRouter*.kt`, `eq/autoeq/AutoEqRepository.kt`, `modules/GitHubReleases.kt`, `modules/web/WebModule.kt` | identify as ETC Music |
+| `playback/voice/VoiceRequest.kt` | "play … on ETC Music" (and still "on Mochy") |
+
+## Updates
+
+| File | Change |
+|---|---|
+| `core/updater/GithubUpdates.kt`, `mochyupdater.kt`, `ApkVerifier.kt` | updates come only from `ETC_UPDATE_REPO`; blank means no update checks and no update URL is accepted, so a Mochy release is never offered as ETC Music's |
+
+## Discord
+
+`discord/PresenceText.kt`, `PresenceSettings.kt`, `PresenceActivity.kt`, `PresenceImages.kt`, `DiscordPresence.kt`,
+`DiscordGateway.kt`, `DiscordAuth.kt`, `SpinningArtwork.kt`, `UploadedPictures.kt`,
+`ui/screens/settings/integrations/discord/DiscordScreen.kt`, `DiscordPreview.kt`, `etc/EtcPreferenceKeys.kt` (new):
+ETC Music name, logo and button; buttons without a real page are dropped; privacy switches. Details in
+[DISCORD.md](DISCORD.md).
+
+## Migration
+
+`etc/migration/MochyMigrationPage.kt`, `MigrationReport.kt`, `MigrationReportDialog.kt` (new);
+`ui/screens/setup/SetupWizardScreen.kt` (new first-start step); `importer/transfer/TransferImport.kt` (report counts);
+`MainActivity.kt` (report dialog). Details in [MIGRATION.md](MIGRATION.md).
+
+## ETC Account and ETC Cloud
+
+`etc/account/*`, `etc/cloud/Supabase.kt`, `etc/sync/*` (new); `ui/screens/NavigationBuilder.kt`,
+`ui/screens/settings/SettingsCatalog.kt`, `ui/screens/settings/MochySettingsScreen.kt` (settings entry);
+`supabase/migrations/20261212000000_etc_cloud.sql`, `supabase/functions/delete-account/index.ts` (new). Details in
+[CLOUD.md](CLOUD.md).
+
+## Tests
+
+`app/src/test/.../security/AppSecurityHardeningTest.kt` (update URLs follow the ETC channel, Mochy's are refused),
+`app/src/test/.../scrobble/ListenBrainzClientTest.kt` (player name ETC Music).
+
+## Repository
+
+`.gitignore`: `build-output/` ignored; `docs/etc/` and `tools/etc-rebrand/` tracked (upstream ignores `docs/*` and
+`*.py`).
+
+## Deliberately not changed
+
+- `cpp/store_guard.cpp` still only accepts Mochy's package ids: the Module Store key it guards isn't in public code, so
+  the store is unavailable to any fork either way.
+- The changelog and commit screens still read Mochy's GitHub (they show upstream's history).
+- `EssentialPacks.kt` and `ModuleCatalog.kt` still read Mochy's signed essentials list and module catalog, which is
+  where the packs Mochy offers during setup come from.
+- Mochy's support/donation page, lead-developer credits and contributor list stay Mochy's and are labelled as such.
+- fastlane phone screenshots still show Mochy's UI (identical layout, Mochy branding) until ETC screenshots are taken.

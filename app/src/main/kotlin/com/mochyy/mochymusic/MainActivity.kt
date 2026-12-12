@@ -300,6 +300,9 @@ class MainActivity : ComponentActivity() {
     /** Bumped when launched from an update notification; the composition opens the version sheet. */
     private var openUpdateRequests by mutableStateOf(0)
 
+    // ETC Music: the once-only report after a Mochy or ETC Music export was imported
+    private var migrationReport by mutableStateOf<com.mochyy.mochymusic.etc.migration.MigrationReport?>(null)
+
     // the device link's notification asks for its sheet through this
     private var openDevicesRequests by mutableStateOf(0)
 
@@ -467,10 +470,16 @@ class MainActivity : ComponentActivity() {
         // kept in step with the icon in use, in case it was switched some way other than customisation
         com.mochyy.mochymusic.utils.AppIcons.syncSplash(this)
         // the first start after an import says so once the intro is out of the way
+        // ETC Music: an import that carries a report shows it in full instead of a one-line toast
+        val importReport = com.mochyy.mochymusic.etc.migration.MigrationReport.peek(this)
         com.mochyy.mochymusic.importer.transfer.TransferRestore.takeRestoredNote(this)?.let { note ->
             lifecycleScope.launch {
                 LaunchGate.awaitIntro()
-                com.mochyy.mochymusic.ui.component.TopToaster.show(note, iconRes = R.drawable.backup, durationMs = 5000L)
+                if (importReport != null) {
+                    migrationReport = importReport
+                } else {
+                    com.mochyy.mochymusic.ui.component.TopToaster.show(note, iconRes = R.drawable.backup, durationMs = 5000L)
+                }
             }
         }
         if (savedInstanceState == null && intent?.action == com.mochyy.mochymusic.ui.screens.update.ActionOpenUpdate) {
@@ -641,6 +650,9 @@ class MainActivity : ComponentActivity() {
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
         ) {
+            migrationReport?.let { report ->
+                com.mochyy.mochymusic.etc.migration.MigrationReportDialog(report, onDismiss = { migrationReport = null })
+            }
             // a look theme's paper goes behind everything, and its screen shader over everything
             val lookPaper = com.mochyy.mochymusic.modules.skin.ActiveSkin.theme?.color { background }
             BoxWithConstraints(
@@ -1634,7 +1646,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             com.mochyy.mochymusic.ui.component.TopToaster.show(
-                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to Mochy",
+                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to ETC Music",
             )
         }
         return true

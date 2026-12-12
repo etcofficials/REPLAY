@@ -174,13 +174,13 @@ class ModuleFeed @Inject constructor(
             .build()
     }
 
-    /** back from the browser with mochy-modules://signed-in; true when it carried a session from the sign-in started here */
+    /** back from the browser with etc-music-modules://signed-in; true when it carried a session from the sign-in started here */
     fun finishSignIn(redirect: Uri): Boolean {
         if (!isSetUp || !isAllowed()) {
             prefs.edit { remove(StateKey) }
             return false
         }
-        if (redirect.scheme != "mochy-modules" || redirect.host != "signed-in") return false
+        if (redirect.scheme != "etc-music-modules" || redirect.host != "signed-in") return false
         val stored = prefs.getString(StateKey, null) ?: return false
         val sep = stored.indexOf('|')
         val createdAt = if (sep > 0) stored.substring(0, sep).toLongOrNull() ?: 0L else 0L

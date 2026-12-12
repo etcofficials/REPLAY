@@ -1,3 +1,36 @@
+<div align="center">
+
+<img src="assets/icon.png" width="96" alt="ETC Music icon"/>
+
+# ETC Music
+
+**A free, open source music player for Android, from ETC Labs.**
+
+<sub>Based on <a href="https://github.com/realidkroo/mochy-music">Mochy Music</a> by realidkroo, and kept under the same GPL-3.0 licence.</sub>
+
+</div>
+
+> [!NOTE]
+> ETC Music started life as a fork of **Mochy Music** by [realidkroo](https://github.com/realidkroo/mochy-music).
+> Everything Mochy can do, ETC Music can do: same player, same look, same `.mochypck` module system.
+> What ETC Labs changed is listed in [NOTICE](NOTICE) and [docs/etc/](docs/etc/README.md).
+> Please send ETC Music issues to ETC Labs, not to the Mochy project.
+
+### ETC Music at a glance
+
+- **App id:** `com.etclabs.etcmusic`, so it installs next to Mochy instead of over it.
+- **Coming from Mochy?** Export your library in Mochy (Settings, Storage, *Moving to a new phone?*), then pick
+  *Import Mochy Backup* on ETC Music's first screen. See [docs/etc/MIGRATION.md](docs/etc/MIGRATION.md).
+- **ETC Account and ETC Cloud** are optional: Google sign-in and a private copy of your playlists, likes,
+  history and settings for your other devices. Music plays without them. See [docs/etc/CLOUD.md](docs/etc/CLOUD.md).
+- **Build it:** [docs/etc/BUILD.md](docs/etc/BUILD.md). Discord status setup: [docs/etc/DISCORD.md](docs/etc/DISCORD.md).
+
+---
+
+## The original Mochy Music README
+
+<sub>Kept as it was. The download links, Discord and issue tracker below are Mochy's own.</sub>
+
 <img width="1799" height="927" alt="Frame 420" src="https://github.com/user-attachments/assets/27c15815-ac02-4785-99b8-9dc9d7ffd4a2" />
 
 <div align="center">
@@ -244,6 +277,7 @@ Forks are welcome, that's what open source is for! Just two asks:
 
 ## These incredible project helped mochy a lot! check them out too :3
 
+- **Mochy Music** by [realidkroo](https://github.com/realidkroo) ([Repository](https://github.com/realidkroo/mochy-music)) -- ETC Music is forked from it, every feature here started there.
 - **ViviMusic** by [vivizzz007Z](https://github.com/vivizzz007Z) )[Their repo](https://github.com/vivizzz007/vivi-music)) -- For the base app. This app is a fork from this project.
 - **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy) ([Repository](https://github.com/mostafaalagamy/Metrolist)) -- For the base framework.
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev) ([Repository](https://github.com/maxrave-dev/SimpMusic)) -- For the lyrics API provider.
@@ -283,4 +317,3 @@ These are the open source apis and server we get gets its lyrics, streams and da
 <div align="center">
   <sub>star the repo plssss apreciate it!!!!!</sub>
 </div>
-

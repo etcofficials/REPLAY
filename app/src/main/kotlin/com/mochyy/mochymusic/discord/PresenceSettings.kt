@@ -38,7 +38,7 @@ enum class PresenceImage(val label: String, val forLargeImage: Boolean) {
     ARTWORK("Music artwork", true),
     ARTIST("Artist artwork", true),
     PLAYBACK_STATUS("Playback status", false),
-    APP_LOGO("Mochy logo", true),
+    APP_LOGO("ETC Music logo", true),
     SPINNING_ARTIST("Rotating artist artwork", false),
     SPINNING_ARTWORK("Rotating music artwork", false),
     // a picture from the phone, put on a free host for discord like the rotating ones
@@ -69,7 +69,8 @@ enum class PresenceButtonTarget(val label: String, @DrawableRes val icon: Int) {
     SPOTIFY("Spotify", R.drawable.provider_spotify),
     APPLE_MUSIC("Apple Music", R.drawable.provider_apple_music),
     TIDAL("Tidal", R.drawable.provider_tidal),
-    MOCHY("Mochy on GitHub", R.drawable.github),
+    // the name stays MOCHY so settings saved by Mochy (or brought over from it) still read back
+    MOCHY("ETC Music", R.drawable.ic_mochy_mark),
 }
 
 data class PresenceButton(val text: String, val target: PresenceButtonTarget)
@@ -87,7 +88,7 @@ data class PresenceSettings(
     val largeImage: PresenceImage = PresenceImage.ARTWORK,
     val smallImage: PresenceImage = PresenceImage.PLAYBACK_STATUS,
     val button1: PresenceButton = PresenceButton("See on YouTube Music", PresenceButtonTarget.YOUTUBE_MUSIC),
-    val button2: PresenceButton = PresenceButton("Open Mochy", PresenceButtonTarget.MOCHY),
+    val button2: PresenceButton = PresenceButton("Open ETC Music", PresenceButtonTarget.MOCHY),
     /** how long one full turn of the rotating artwork takes */
     val spinSeconds: Int = DefaultSpinSeconds,
     /** frames per second of the rotating artwork's GIF, one of [SpinFpsSteps] */
@@ -100,6 +101,12 @@ data class PresenceSettings(
     // the canvas and apple music animated cover gif: frames per second and pixels, one of CanvasFpsSteps and CanvasSizeSteps
     val canvasFps: Int = DefaultCanvasFps,
     val canvasSize: Int = DefaultCanvasSize,
+    // ETC Music: privacy switches, all on by default; a part switched off never reaches Discord
+    val showSong: Boolean = true,
+    val showArtist: Boolean = true,
+    val showArtwork: Boolean = true,
+    val showProgress: Boolean = true,
+    val showButtons: Boolean = true,
 ) {
     val spin: SpinStyle get() = SpinStyle(spinSeconds, spinFps)
 
@@ -125,6 +132,11 @@ data class PresenceSettings(
         prefs[DiscordSmallCustomImageKey] = smallCustomImage
         prefs[com.mochyy.mochymusic.constants.DiscordCanvasFpsKey] = canvasFps
         prefs[com.mochyy.mochymusic.constants.DiscordCanvasSizeKey] = canvasSize
+        prefs[com.mochyy.mochymusic.etc.EtcDiscordShowSongKey] = showSong
+        prefs[com.mochyy.mochymusic.etc.EtcDiscordShowArtistKey] = showArtist
+        prefs[com.mochyy.mochymusic.etc.EtcDiscordShowArtworkKey] = showArtwork
+        prefs[com.mochyy.mochymusic.etc.EtcDiscordShowProgressKey] = showProgress
+        prefs[com.mochyy.mochymusic.etc.EtcDiscordShowButtonsKey] = showButtons
     }
 
     companion object {
@@ -172,6 +184,11 @@ data class PresenceSettings(
             spinSeconds = (prefs[DiscordSpinSecondsKey] ?: Defaults.spinSeconds).coerceIn(MinSpinSeconds, MaxSpinSeconds),
             spinFps = prefs[DiscordSpinFpsKey]?.takeIf { it in SpinFpsSteps } ?: Defaults.spinFps,
             clearOnPause = prefs[DiscordClearOnPauseKey] ?: Defaults.clearOnPause,
+            showSong = prefs[com.mochyy.mochymusic.etc.EtcDiscordShowSongKey] ?: Defaults.showSong,
+            showArtist = prefs[com.mochyy.mochymusic.etc.EtcDiscordShowArtistKey] ?: Defaults.showArtist,
+            showArtwork = prefs[com.mochyy.mochymusic.etc.EtcDiscordShowArtworkKey] ?: Defaults.showArtwork,
+            showProgress = prefs[com.mochyy.mochymusic.etc.EtcDiscordShowProgressKey] ?: Defaults.showProgress,
+            showButtons = prefs[com.mochyy.mochymusic.etc.EtcDiscordShowButtonsKey] ?: Defaults.showButtons,
             largeCustomImage = prefs[DiscordLargeCustomImageKey] ?: Defaults.largeCustomImage,
             smallCustomImage = prefs[DiscordSmallCustomImageKey] ?: Defaults.smallCustomImage,
             canvasFps = prefs[com.mochyy.mochymusic.constants.DiscordCanvasFpsKey]?.takeIf { it in CanvasFpsSteps } ?: Defaults.canvasFps,

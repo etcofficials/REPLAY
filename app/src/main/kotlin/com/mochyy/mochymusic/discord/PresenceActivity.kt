@@ -3,7 +3,7 @@
 package com.mochyy.mochymusic.discord
 
 import android.net.Uri
-import com.mochyy.mochymusic.core.updater.GithubRepoUrl
+import com.mochyy.mochymusic.etc.EtcBrand
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -74,14 +74,29 @@ data class PresenceActivity(
     companion object {
         private const val TimeSlackMs = 2_500L
 
-        fun build(track: NowPlaying, settings: PresenceSettings, nowMs: Long): PresenceActivity {
-            val (start, end) = timesOf(track, settings.kind, nowMs)
+        fun build(playing: NowPlaying, chosen: PresenceSettings, nowMs: Long): PresenceActivity {
+            // ETC Music: what the user keeps private is taken out before anything is built, so it can't reach Discord
+            val track = playing.copy(
+                title = if (chosen.showSong) playing.title else "",
+                album = if (chosen.showSong) playing.album else null,
+                artist = if (chosen.showArtist) playing.artist else "",
+                artworkUrl = if (chosen.showArtwork) playing.artworkUrl else null,
+                artistArtworkUrl = if (chosen.showArtwork) playing.artistArtworkUrl else null,
+            )
+            val settings = if (chosen.showArtwork) chosen else chosen.copy(
+                largeImage = if (chosen.largeImage == PresenceImage.CUSTOM) PresenceImage.CUSTOM else PresenceImage.APP_LOGO,
+                smallImage = chosen.smallImage.takeIf { it in PrivateSafeImages } ?: PresenceImage.OFF,
+            )
+            // a name line built on a hidden part says just the app's name instead
+            val hidden = buildList { if (!chosen.showSong) { add("{name}"); add("{album}") }; if (!chosen.showArtist) add("{artist}") }
+            val nameTemplate = if (hidden.any { it in settings.name }) "{app}" else settings.name
+            val (start, end) = if (chosen.showProgress) timesOf(track, settings.kind, nowMs) else null to null
             return PresenceActivity(
                 kind = settings.kind,
                 // the name is the one line Discord insists on
-                name = PresenceText.line(settings.name, track) ?: PresenceText.AppName,
+                name = PresenceText.line(nameTemplate, track) ?: PresenceText.AppName,
                 details = PresenceText.line(settings.details, track),
-                detailsUrl = PresenceButtonTarget.YOUTUBE_MUSIC.linkFor(track).takeIf { track.isYouTube },
+                detailsUrl = if (chosen.showSong) PresenceButtonTarget.YOUTUBE_MUSIC.linkFor(track)?.takeIf { track.isYouTube } else null,
                 state = PresenceText.line(settings.state, track),
                 largeImage = PresenceImages.pick(settings.largeImage, track, nowMs, settings.spin, settings.largeCustomImage, settings.canvasFps, settings.canvasSize) ?: PresencePicture.Logo,
                 largeText = PresenceText.line(settings.largeText, track),
@@ -89,12 +104,18 @@ data class PresenceActivity(
                 smallText = PresenceText.line(settings.smallText, track),
                 startMs = start,
                 endMs = end,
-                buttons = listOf(settings.button1, settings.button2).mapNotNull { button ->
+                buttons = if (!chosen.showButtons) emptyList() else listOf(settings.button1, settings.button2).mapNotNull { button ->
+                    // a button that would give away a hidden song is left off, and so is one with nowhere real to go
+                    if (!chosen.showSong && button.target != PresenceButtonTarget.MOCHY) return@mapNotNull null
+                    val url = button.target.linkFor(track) ?: return@mapNotNull null
                     PresenceText.line(button.text, track, maxLength = 32)
-                        ?.let { Link(label = it, url = button.target.linkFor(track)) }
+                        ?.let { Link(label = it, url = url) }
                 },
             )
         }
+
+        // pictures that never show the song: fine to keep when artwork is switched off
+        private val PrivateSafeImages = setOf(PresenceImage.OFF, PresenceImage.PLAYBACK_STATUS, PresenceImage.APP_LOGO, PresenceImage.CUSTOM)
 
         // listening gets a bar from start to end and playing counts up like a game, a paused song gets neither or discord would carry on moving the bar
         private fun timesOf(track: NowPlaying, kind: PresenceKind, nowMs: Long): Pair<Long?, Long?> {
@@ -107,8 +128,8 @@ data class PresenceActivity(
     }
 }
 
-/** The page a button opens for [track]: the song itself where Mochy knows it, a search otherwise. */
-fun PresenceButtonTarget.linkFor(track: NowPlaying): String {
+/** The page a button opens for [track]: the song itself where ETC Music knows it, a search otherwise; null when there's no real page. */
+fun PresenceButtonTarget.linkFor(track: NowPlaying): String? {
     val query = Uri.encode("${track.title} ${track.artist}".trim())
     return when (this) {
         PresenceButtonTarget.YOUTUBE_MUSIC ->
@@ -117,6 +138,6 @@ fun PresenceButtonTarget.linkFor(track: NowPlaying): String {
         PresenceButtonTarget.SPOTIFY -> "https://open.spotify.com/search/$query"
         PresenceButtonTarget.APPLE_MUSIC -> "https://music.apple.com/search?term=$query"
         PresenceButtonTarget.TIDAL -> "https://listen.tidal.com/search?q=$query"
-        PresenceButtonTarget.MOCHY -> GithubRepoUrl
+        PresenceButtonTarget.MOCHY -> EtcBrand.homeUrl
     }
 }

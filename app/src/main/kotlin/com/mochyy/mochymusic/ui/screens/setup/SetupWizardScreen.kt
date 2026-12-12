@@ -97,7 +97,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Step {
-    Welcome, Terms, BeforeThat,
+    // MochyMigration is ETC Music's: the first page after the terms offers to bring a Mochy library over
+    Welcome, Terms, MochyMigration, BeforeThat,
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
@@ -443,6 +444,19 @@ fun SetupWizardScreen(
                                 entrance = { if (wiping) (wipe.value - CurtainSpan).coerceIn(0f, 1f) else 1f },
                                 onAgree = {
                                     vm.acceptTerms(AppTermsVersion)
+                                    go(Step.MochyMigration)
+                                },
+                            )
+
+                            // ETC Music: a Mochy export goes through the same backup import as "I've used Mochy or ETC Music"
+                            Step.MochyMigration -> com.mochyy.mochymusic.etc.migration.MochyMigrationPage(
+                                error = importError,
+                                onImport = {
+                                    importError = null
+                                    localPicker.launch(ZipTypes)
+                                },
+                                onSkip = {
+                                    importError = null
                                     go(Step.BeforeThat)
                                 },
                             )

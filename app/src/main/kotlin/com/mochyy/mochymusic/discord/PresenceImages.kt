@@ -36,9 +36,13 @@ object PresenceImages {
     const val StatusSteps = 20
 
     // bump with VERSION in the script: Discord keeps its own copy of each address
-    private const val AssetsBase = "https://raw.githubusercontent.com/$GithubOwner/$GithubRepo/main/assets/discord/v1"
+    private const val UpstreamAssetsBase = "https://raw.githubusercontent.com/$GithubOwner/$GithubRepo/main/assets/discord/v1"
 
-    const val LogoUrl = "$AssetsBase/mochy.png"
+    // ETC Music's own copy once ETC_DISCORD_ASSETS_BASE is set; until then the plain play/pause rings come from upstream (they carry no branding)
+    private val AssetsBase: String = com.mochyy.mochymusic.etc.EtcBrand.discordAssetsBase ?: UpstreamAssetsBase
+
+    /** ETC Music's logo, null until it's hosted somewhere public, so Discord shows the app's own icon instead of Mochy's */
+    val LogoUrl: String? = com.mochyy.mochymusic.etc.EtcBrand.discordAssetsBase?.let { "$it/etc-music.png" }
 
     fun statusUrl(status: PresencePicture.Status): String {
         val state = if (status.playing) "playing" else "paused"

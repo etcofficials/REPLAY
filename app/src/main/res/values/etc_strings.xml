@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ETC Labs additions to ETC Music. ETC Music is a fork of Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+     tools/etc-rebrand/rebrand_strings.py never touches etc_* strings, so the Mochy credits here stay as written. -->
+<resources>
+    <!-- credit, shown in About: worded on purpose, keep it -->
+    <string name="etc_credit_upstream">Started life as a fork of Mochy Music by realidkroo →</string>
+    <string name="etc_about_source_upstream">Mochy Music source →</string>
+    <string name="etc_developer">ETC Labs</string>
+
+    <!-- the one-time report after a Mochy (or ETC Music) export is imported -->
+    <string name="etc_migration_report_title">Your library is here</string>
+    <string name="etc_migration_report_from">Imported from %1$s %2$s. Your Mochy app and its data were not changed.</string>
+    <string name="etc_migration_brought">Brought over</string>
+    <string name="etc_migration_songs">%1$d songs in your library</string>
+    <string name="etc_migration_liked">%1$d liked songs</string>
+    <string name="etc_migration_playlists">%1$d playlists, %2$d songs in them</string>
+    <string name="etc_migration_albums">%1$d saved albums</string>
+    <string name="etc_migration_artists">%1$d saved artists</string>
+    <string name="etc_migration_plays">%1$d plays of listening history</string>
+    <string name="etc_migration_settings">Your settings, equalizer and sound tuning, looks, packs and module data</string>
+    <string name="etc_migration_not_brought">Not brought over</string>
+    <string name="etc_migration_no_logins">Sign-ins and keys (YouTube Music, Discord, Last.fm, ListenBrainz and others) never travel in an export. Sign in again in Settings.</string>
+    <string name="etc_migration_no_queue">The play queue that was open when the export was made</string>
+    <string name="etc_migration_no_code_modules">Code modules. Add them again in Settings, Modules.</string>
+    <string name="etc_migration_no_downloads">%1$d downloaded songs weren\'t inside this backup. Download them again from your library.</string>
+    <string name="etc_migration_missing_local">%1$d local songs aren\'t on this phone</string>
+    <string name="etc_migration_ok">Got it</string>
+
+    <!-- first start: bringing a Mochy library over -->
+    <string name="etc_migrate_title">Welcome to ETC Music.</string>
+    <string name="etc_migrate_subtitle">Already using Mochy Music? Bring your music library with you.</string>
+    <string name="etc_migrate_found">Mochy is on this phone. Export from it first: in Mochy open Settings, Storage, and under \"Moving to a new phone?\" tap Export user data. Then come back and pick that .zip.</string>
+    <string name="etc_migrate_how">In Mochy, open Settings, Storage, and under \"Moving to a new phone?\" tap Export user data. Put the .zip on this phone and pick it here. A Mochy cloud backup .zip works too.</string>
+    <string name="etc_migrate_safe">Mochy and its data stay exactly as they are, so keep it until you\'re happy. Nothing is uploaded and you don\'t need an account.</string>
+    <string name="etc_migrate_brings">Brings your playlists, liked songs, saved albums and artists, listening history, downloads in the export and settings. Sign-ins don\'t travel, so you sign in again afterwards.</string>
+    <string name="etc_migrate_open_mochy">Open Mochy to export</string>
+    <string name="etc_migrate_import">Import Mochy Backup</string>
+    <string name="etc_migrate_skip">Continue Without Importing</string>
+
+    <!-- ETC Account and ETC Cloud -->
+    <string name="etc_account">ETC Account</string>
+    <string name="etc_account_subtitle">Optional. Sign in to keep your library in step across your devices. Music plays the same without it.</string>
+    <string name="etc_account_not_configured">ETC Account isn\'t set up in this build of ETC Music yet. Everything else works without it.</string>
+    <string name="etc_account_continue_google">Continue with Google</string>
+    <string name="etc_account_continue_google_desc">On Google\'s own page. ETC Music never sees your Google password.</string>
+    <string name="etc_account_signing_in">Finishing sign-in…</string>
+    <string name="etc_account_waiting_browser">Waiting for Google in your browser…</string>
+    <string name="etc_account_no_browser">No browser on this phone can open Google\'s sign-in page.</string>
+    <string name="etc_account_profile">Your account</string>
+    <string name="etc_account_member_since">ETC Account since %1$s</string>
+    <string name="etc_cloud">ETC Cloud</string>
+    <string name="etc_cloud_sync">Sync with ETC Cloud</string>
+    <string name="etc_cloud_sync_desc">Playlists, liked songs, saved albums and artists, listening history and settings</string>
+    <string name="etc_cloud_sync_now">Sync now</string>
+    <string name="etc_cloud_status_never">Not synced yet</string>
+    <string name="etc_cloud_status_running">Syncing…</string>
+    <string name="etc_cloud_status_done">Last synced %1$s</string>
+    <string name="etc_cloud_status_pending">%1$d changes waiting to go up</string>
+    <string name="etc_cloud_status_failed">%1$s</string>
+    <string name="etc_cloud_restore_settings">Use my ETC Cloud settings here</string>
+    <string name="etc_cloud_restore_settings_desc">Puts the settings saved in ETC Cloud onto this phone</string>
+    <string name="etc_cloud_restored_settings">Settings restored from ETC Cloud</string>
+    <string name="etc_cloud_no_settings">ETC Cloud has no settings saved yet</string>
+    <string name="etc_cloud_what">What ETC Cloud keeps</string>
+    <string name="etc_cloud_what_body">When sync is on, ETC Cloud keeps a private copy of:\n• your playlists and the songs in them\n• liked songs\n• saved albums and saved artists\n• listening history (what you played and when)\n• your app settings\n• this phone\'s name, so you can tell your devices apart\n\nIt never keeps: songs or audio files, streaming links, files on your phone, or sign-ins and keys for YouTube Music, Discord, Last.fm or any other service.\n\nOnly you can read your copy. It\'s stored with Supabase, protected by row level security, and you can delete it or your whole account here at any time.</string>
+    <string name="etc_cloud_first_backup_title">Back up your library?</string>
+    <string name="etc_cloud_first_backup_body">ETC Cloud is empty for this account. Turning sync on uploads this phone\'s playlists, liked songs, saved albums and artists, recent listening history and settings, and keeps them in step from now on.</string>
+    <string name="etc_cloud_first_backup_yes">Back up and sync</string>
+    <string name="etc_cloud_found_title">Your ETC Cloud library</string>
+    <string name="etc_cloud_found_body">This account already has %1$d playlists, %2$d liked songs, %3$d saved albums, %4$d saved artists and %5$d plays from %6$d devices.\n\nTurning sync on merges it with this phone: what\'s only in the cloud is added here, what\'s only here is added to the cloud, the same songs and playlists aren\'t doubled, and nothing is deleted on either side. If a playlist was changed both here and elsewhere, the newer change wins and this phone\'s version is kept as a copy.</string>
+    <string name="etc_cloud_found_yes">Merge and sync</string>
+    <string name="etc_cloud_not_now">Not now</string>
+    <string name="etc_cloud_guard_title">Sync paused for safety</string>
+    <string name="etc_cloud_guard_body">%1$d items disappeared from this phone at once. ETC Cloud hasn\'t deleted them anywhere.</string>
+    <string name="etc_cloud_guard_restore">Bring them back from ETC Cloud</string>
+    <string name="etc_cloud_guard_delete">They\'re really gone, delete them in ETC Cloud too</string>
+    <string name="etc_account_section">Account</string>
+    <string name="etc_account_sign_out">Sign out</string>
+    <string name="etc_account_sign_out_desc">Signs this phone out. Your library here stays, and so does ETC Cloud.</string>
+    <string name="etc_account_disconnect">Disconnect everywhere</string>
+    <string name="etc_account_disconnect_desc">Signs out on every device and unlinks this phone from ETC Cloud. Your cloud copy stays.</string>
+    <string name="etc_cloud_delete">Delete my ETC Cloud data</string>
+    <string name="etc_cloud_delete_desc">Removes your playlists, likes, history and settings from ETC Cloud. Your account and this phone\'s library stay.</string>
+    <string name="etc_cloud_delete_confirm">Delete everything ETC Cloud keeps for this account? This can\'t be undone. Your library on this phone isn\'t touched.</string>
+    <string name="etc_cloud_deleted">Your ETC Cloud data was deleted</string>
+    <string name="etc_account_delete">Delete ETC Account</string>
+    <string name="etc_account_delete_desc">Deletes your account and all of its ETC Cloud data. Music on this phone stays.</string>
+    <string name="etc_account_delete_confirm">Delete your ETC Account and everything ETC Cloud keeps for it? This can\'t be undone. Your music, playlists and history on this phone stay.</string>
+    <string name="etc_account_deleted">Your ETC Account was deleted</string>
+    <string name="etc_account_failed">That didn\'t work: %1$s</string>
+    <!-- Discord: what friends can see -->
+    <string name="etc_discord_privacy">What friends can see</string>
+    <string name="etc_discord_privacy_desc">Anyone who can see your Discord profile sees your status. Everything is shown by default; switch off what you\'d rather keep to yourself.</string>
+    <string name="etc_discord_show_song">Show the song</string>
+    <string name="etc_discord_show_song_desc">Its title and album, and links to it</string>
+    <string name="etc_discord_show_artist">Show the artist</string>
+    <string name="etc_discord_show_artist_desc">Off shows only that you\'re listening on ETC Music</string>
+    <string name="etc_discord_show_artwork">Show album artwork</string>
+    <string name="etc_discord_show_artwork_desc">Off shows the ETC Music logo instead</string>
+    <string name="etc_discord_show_progress">Show playback progress</string>
+    <string name="etc_discord_show_progress_desc">The bar and time left</string>
+    <string name="etc_discord_show_buttons">Show buttons</string>
+    <string name="etc_discord_show_buttons_desc">Buttons friends can press to open the song or ETC Music</string>
+
+    <string name="etc_confirm">Yes, do it</string>
+    <string name="etc_cancel">Cancel</string>
+</resources>

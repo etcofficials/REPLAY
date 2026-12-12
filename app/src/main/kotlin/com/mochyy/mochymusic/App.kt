@@ -1,4 +1,6 @@
 // App.kt
+// ETC Music by ETC Labs. Based on Mochy (github.com/realidkroo/mochy-music) by realidkroo, which grew out of
+// ViviMusic and Metrolist; all of their notices and the GPL-3.0 licence still apply to this code.
 
 package com.mochyy.mochymusic
 
@@ -88,6 +90,14 @@ class App : Application(), SingletonImageLoader.Factory {
 
         if (BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "fast") {
             Timber.plant(Timber.DebugTree())
+        }
+
+        // ETC Music: ETC Cloud catches up shortly after start and each time the app leaves the screen; while it's off this does nothing
+        if (isMainProcess(this)) {
+            com.mochyy.mochymusic.etc.sync.EtcCloudSyncWorker.soon(this)
+            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = com.mochyy.mochymusic.etc.sync.EtcCloudSyncWorker.soon(this@App)
+            })
         }
 
         PreferencesCache.start(this, applicationScope)

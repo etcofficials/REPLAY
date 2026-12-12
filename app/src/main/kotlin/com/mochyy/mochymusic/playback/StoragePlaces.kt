@@ -41,7 +41,7 @@ data class StoragePlace(
 object StoragePlaces {
     private const val Tag = "StoragePlaces"
     private const val LeftoversName = "storage_leftovers.json"
-    private const val PickedFolderName = "Mochy"
+    private const val PickedFolderName = "ETC Music"
     private const val ExternalStorageAuthority = "com.android.externalstorage.documents"
 
     private fun markerOf(context: Context, kind: StoredKind) = File(context.noBackupFilesDir, "storage_place_${kind.folder}.txt")
@@ -140,7 +140,7 @@ object StoragePlaces {
             ?.let(::File)
     }
 
-    // "Music/Mochy" on the phone, "card name/Music/Mochy" on a card
+    // "Music/ETC Music" on the phone, "card name/Music/ETC Music" on a card
     private fun readablePath(context: Context, folder: File): String {
         @Suppress("DEPRECATION")
         val phoneRoot = Environment.getExternalStorageDirectory().path

@@ -326,7 +326,7 @@ class DiscordPresence @Inject constructor(
         null -> emptyList()
         is PresencePicture.Web -> listOf(picture.url)
         is PresencePicture.Status -> listOf(PresenceImages.statusUrl(picture))
-        PresencePicture.Logo -> listOf(PresenceImages.LogoUrl)
+        PresencePicture.Logo -> listOfNotNull(PresenceImages.LogoUrl)
         is PresencePicture.Spinning -> listOfNotNull(spinning.urlFor(picture.sourceUrl, picture.style), stillUrl(picture.sourceUrl))
         is PresencePicture.Local -> listOfNotNull(uploads.urlFor(picture.sourceUrl))
         is PresencePicture.Canvas -> listOfNotNull(

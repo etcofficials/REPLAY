@@ -11,7 +11,8 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "mochy"
+// ETC Music, forked from Mochy Music by realidkroo
+rootProject.name = "etc-music"
 includeBuild("modules/google-drive-backup")
 include(":app")
 include(":providers:lastfm")

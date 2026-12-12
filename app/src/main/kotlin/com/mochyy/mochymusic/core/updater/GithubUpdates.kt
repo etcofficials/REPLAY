@@ -12,8 +12,20 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+// the upstream Mochy repo: ETC Music keeps it for credits, the licence, contributors and the Discord status pictures, never for updates
 const val GithubOwner = "realidkroo"
 const val GithubRepo = "Mochy-Music"
+
+// ETC Music's own update channel, "owner/repo" from ETC_UPDATE_REPO in local.properties. It stays blank until ETC Labs
+// publishes its own releases, and while it's blank update checks fail with a clear message instead of offering a Mochy
+// release, which is a different app signed with a different key
+private val UpdateRepoParts: List<String>? = BuildConfig.ETC_UPDATE_REPO.split('/')
+    .takeIf { parts -> parts.size == 2 && parts.all { it.matches(Regex("[A-Za-z0-9_.-]+")) } }
+val UpdateOwner: String = UpdateRepoParts?.get(0).orEmpty()
+val UpdateRepo: String = UpdateRepoParts?.get(1).orEmpty()
+val UpdatesConfigured: Boolean = UpdateRepoParts != null
+
+class NoUpdateChannelException : java.io.IOException("This ETC Music build has no update channel yet. New versions come from ETC Labs directly.")
 
 const val GithubProfileUrl = "https://github.com/$GithubOwner"
 const val GithubRepoUrl = "https://github.com/$GithubOwner/$GithubRepo"
@@ -23,8 +35,8 @@ const val ThreadsUrl = "https://www.threads.net/@furfurrfoxx"
 // dev spaces hides the discord row while this is blank
 const val DiscordUrl = "https://discord.gg/NTmqVphbRY"
 
-private const val ReleasesApi =
-    "https://api.github.com/repos/$GithubOwner/$GithubRepo/releases?per_page=20"
+private val ReleasesApi =
+    "https://api.github.com/repos/$UpdateOwner/$UpdateRepo/releases?per_page=20"
 
 data class GithubRelease(
     val title: String,
@@ -146,11 +158,12 @@ suspend fun getPreviousRelease(channel: UpdateChannel, force: Boolean = false): 
 
 private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(Dispatchers.IO) {
     runCatching {
+        if (!UpdatesConfigured) throw NoUpdateChannelException()
         val connection = (URL(ReleasesApi).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "mochy-android")
+            setRequestProperty("User-Agent", "etc-music-android")
         }
         val json = connection.inputStream.bufferedReader().use { it.readText() }
         val releases = JSONArray(json)

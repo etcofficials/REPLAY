@@ -25,7 +25,7 @@
     <string name="profile_settings_title">设置</string>
     <string name="profile_open_settings">打开设置</string>
     <string name="profile_edit_title">编辑个人资料</string>
-    <string name="profile_data_privacy_hint">Mochy 绝不会把你的数据存储到网上！</string>
+    <string name="profile_data_privacy_hint">ETC Music 绝不会把你的数据存储到网上！</string>
     <string name="profile_done">完成</string>
     <string name="profile_username_label">用户名</string>
     <string name="profile_username_placeholder">用户名</string>

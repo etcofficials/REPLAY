@@ -102,3 +102,10 @@ output-metadata.json
 vcs.xml
 lint/
 /graphify-out/
+
+# ETC Music: local build outputs and logs
+/build-output/
+# ETC Music: ETC Labs docs and rebrand tools are part of the source
+!docs/etc/
+!/tools/etc-rebrand/
+!/tools/etc-rebrand/*.py

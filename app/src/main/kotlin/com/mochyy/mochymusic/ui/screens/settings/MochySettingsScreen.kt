@@ -435,6 +435,14 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                         onClick = { open(IntegrationsRoute) }
                                     )
 
+                                    // ETC Music
+                                    CategoryBubble(
+                                        title = stringResource(R.string.etc_account),
+                                        iconRes = R.drawable.person,
+                                        selected = selected == com.mochyy.mochymusic.etc.account.EtcAccountRoute,
+                                        onClick = { open(com.mochyy.mochymusic.etc.account.EtcAccountRoute) }
+                                    )
+
                                     CategoryBubble(
                                         title = stringResource(R.string.devices_title),
                                         iconRes = R.drawable.cast_connected,

@@ -1,3 +1,5 @@
+ETC Music is a free, open source music player for Android from ETC Labs. It is forked from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music) and keeps Mochy's features, look and module system, under the same GPL-3.0 licence.
+
 A Material 3 YouTube Music client for Android
 
 <br><b>Features:</b>

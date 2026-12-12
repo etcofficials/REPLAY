@@ -1,1 +1,1 @@
-A Material 3 YouTube Music client for Android
+ETC Music by ETC Labs, a free music player built on Mochy Music

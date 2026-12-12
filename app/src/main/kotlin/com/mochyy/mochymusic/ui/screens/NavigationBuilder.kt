@@ -536,6 +536,11 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
+    // ETC Music: ETC Account and ETC Cloud
+    composable(com.mochyy.mochymusic.etc.account.EtcAccountRoute) {
+        com.mochyy.mochymusic.etc.account.EtcAccountScreen(navController = navController)
+    }
+
     composable(com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute) {
         com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordScreen(navController = navController)
     }

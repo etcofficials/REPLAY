@@ -49,6 +49,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -406,10 +407,10 @@ private fun PictureView(picture: PresencePicture) {
         }
 
         PresencePicture.Logo -> {
-            Box(fill.background(Color(0xFF1A1A1A))) {
+            Box(fill.background(colorResource(R.color.ic_launcher_background))) {
                 Image(
                     painter = painterResource(R.drawable.ic_launcher_mark),
-                    contentDescription = "Mochy",
+                    contentDescription = "ETC Music",
                     contentScale = ContentScale.Crop,
                     // the launcher picture has a safe margin around it, the github copy is cropped the same
                     modifier =
