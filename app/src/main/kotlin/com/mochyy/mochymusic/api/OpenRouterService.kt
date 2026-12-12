@@ -154,7 +154,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     }
                     .addHeader("Content-Type", "application/json")
                     .addHeader("HTTP-Referer", com.mochyy.mochymusic.etc.EtcBrand.homeUrl ?: com.mochyy.mochymusic.etc.EtcBrand.UpstreamUrl)
-                    .addHeader("X-Title", "ETC Music")
+                    .addHeader("X-Title", "REPLAY")
                     .post(jsonBody.toString().toRequestBody(JSON))
                     .build()
 

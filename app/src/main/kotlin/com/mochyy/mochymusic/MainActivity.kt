@@ -300,7 +300,7 @@ class MainActivity : ComponentActivity() {
     /** Bumped when launched from an update notification; the composition opens the version sheet. */
     private var openUpdateRequests by mutableStateOf(0)
 
-    // ETC Music: the once-only report after a Mochy or ETC Music export was imported
+    // REPLAY: the once-only report after a Mochy or REPLAY export was imported
     private var migrationReport by mutableStateOf<com.mochyy.mochymusic.etc.migration.MigrationReport?>(null)
 
     // the device link's notification asks for its sheet through this
@@ -470,7 +470,7 @@ class MainActivity : ComponentActivity() {
         // kept in step with the icon in use, in case it was switched some way other than customisation
         com.mochyy.mochymusic.utils.AppIcons.syncSplash(this)
         // the first start after an import says so once the intro is out of the way
-        // ETC Music: an import that carries a report shows it in full instead of a one-line toast
+        // REPLAY: an import that carries a report shows it in full instead of a one-line toast
         val importReport = com.mochyy.mochymusic.etc.migration.MigrationReport.peek(this)
         com.mochyy.mochymusic.importer.transfer.TransferRestore.takeRestoredNote(this)?.let { note ->
             lifecycleScope.launch {
@@ -1646,7 +1646,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             com.mochyy.mochymusic.ui.component.TopToaster.show(
-                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to ETC Music",
+                if (done == 0) "Couldn't import that" else "Imported $done song${if (done != 1) "s" else ""} to REPLAY",
             )
         }
         return true

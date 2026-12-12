@@ -98,6 +98,7 @@ fun StudioSheets(
                                         FlagshipTransportLayout.THREE -> R.string.flagship_layout_three
                                         FlagshipTransportLayout.TEN_SECONDS -> R.string.flagship_layout_ten
                                         FlagshipTransportLayout.QUEUE_REPEAT -> R.string.flagship_layout_queue_repeat
+                                        FlagshipTransportLayout.REPLAY -> R.string.etc_layout_replay
                                     }
                                 ),
                                 stringResource(
@@ -105,6 +106,7 @@ fun StudioSheets(
                                         FlagshipTransportLayout.THREE -> R.string.flagship_layout_three_caption
                                         FlagshipTransportLayout.TEN_SECONDS -> R.string.flagship_layout_ten_caption
                                         FlagshipTransportLayout.QUEUE_REPEAT -> R.string.flagship_layout_queue_repeat_caption
+                                        FlagshipTransportLayout.REPLAY -> R.string.etc_layout_replay_caption
                                     }
                                 ),
                             )

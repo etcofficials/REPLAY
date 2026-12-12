@@ -1,5 +1,5 @@
 // MigrationReport.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.migration
 
@@ -9,11 +9,11 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * What a Mochy (or ETC Music) export brought over, counted from the imported library itself, and what it couldn't
+ * What a Mochy (or REPLAY) export brought over, counted from the imported library itself, and what it couldn't
  * bring. Shown once after the restart that finishes an import, so nobody is told "everything" moved when it didn't.
  */
 data class MigrationReport(
-    /** "Mochy", "ETC Music" or the raw app id the export came from */
+    /** "Mochy", "REPLAY" or the raw app id the export came from */
     val fromApp: String,
     val fromVersion: String,
     val librarySongs: Int?,
@@ -61,7 +61,7 @@ data class MigrationReport(
             val appId = note.optString("fromAppId")
             return MigrationReport(
                 fromApp = when {
-                    appId.startsWith("com.etclabs.etcmusic") -> "ETC Music"
+                    appId.startsWith("com.etclabs.replay") || appId.startsWith("com.etclabs.etcmusic") -> "REPLAY"
                     appId.startsWith("com.mochy.") || appId.startsWith("com.mochyy.") -> "Mochy"
                     else -> appId.ifBlank { "another app" }
                 },

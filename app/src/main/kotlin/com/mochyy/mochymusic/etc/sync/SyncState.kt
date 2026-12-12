@@ -1,5 +1,5 @@
 // SyncState.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.sync
 
@@ -8,7 +8,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** what ETC Cloud keeps in step: one kind per cloud table */
+/** what REPLAY Cloud keeps in step: one kind per cloud table */
 enum class SyncKind(val table: String, val keyColumn: String) {
     PLAYLIST("etc_playlists", "playlist_id"),
     FAVORITE("etc_favorites", "song_id"),
@@ -21,7 +21,7 @@ enum class SyncKind(val table: String, val keyColumn: String) {
 data class PendingChange(val kind: SyncKind, val key: String, val delete: Boolean, val payload: String?, val updatedAt: Long)
 
 /**
- * ETC Cloud's notes on this phone, in their own small database (etc_sync.db) so Mochy's library schema stays
+ * REPLAY Cloud's notes on this phone, in their own small database (etc_sync.db) so Mochy's library schema stays
  * exactly as it is: what each record looked like when it was last in step with the cloud, the outbox of changes
  * still to send (it survives restarts and offline days), and the pull cursors.
  */

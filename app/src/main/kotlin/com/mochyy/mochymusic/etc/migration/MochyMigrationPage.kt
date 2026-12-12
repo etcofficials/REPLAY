@@ -1,5 +1,5 @@
 // MochyMigrationPage.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.migration
 
@@ -30,10 +30,10 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbCard
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbError
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnboardingPage
 
-/** Mochy's app ids: 10.0.0 on, its debug build, and 8.x's; the manifest's <queries> lets ETC Music see whether one is installed */
+/** Mochy's app ids: 10.0.0 on, its debug build, and 8.x's; the manifest's <queries> lets REPLAY see whether one is installed */
 private val MochyPackages = listOf("com.mochy.mochymusic", "com.mochy.mochymusic.debug", "com.mochyy.mochymusic")
 
-/** the launch intent of an installed Mochy, or null; Android's app sandbox means ETC Music can only open it, never read its data */
+/** the launch intent of an installed Mochy, or null; Android's app sandbox means REPLAY can only open it, never read its data */
 fun mochyLaunchIntent(context: Context): Intent? =
     MochyPackages.firstNotNullOfOrNull { runCatching { context.packageManager.getLaunchIntentForPackage(it) }.getOrNull() }
 

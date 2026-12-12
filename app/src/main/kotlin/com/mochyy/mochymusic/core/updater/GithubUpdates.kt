@@ -12,11 +12,11 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-// the upstream Mochy repo: ETC Music keeps it for credits, the licence, contributors and the Discord status pictures, never for updates
+// the upstream Mochy repo: REPLAY keeps it for credits, the licence, contributors and the Discord status pictures, never for updates
 const val GithubOwner = "realidkroo"
 const val GithubRepo = "Mochy-Music"
 
-// ETC Music's own update channel, "owner/repo" from ETC_UPDATE_REPO in local.properties. It stays blank until ETC Labs
+// REPLAY's own update channel, "owner/repo" from ETC_UPDATE_REPO in local.properties. It stays blank until ETC Labs
 // publishes its own releases, and while it's blank update checks fail with a clear message instead of offering a Mochy
 // release, which is a different app signed with a different key
 private val UpdateRepoParts: List<String>? = BuildConfig.ETC_UPDATE_REPO.split('/')
@@ -25,7 +25,7 @@ val UpdateOwner: String = UpdateRepoParts?.get(0).orEmpty()
 val UpdateRepo: String = UpdateRepoParts?.get(1).orEmpty()
 val UpdatesConfigured: Boolean = UpdateRepoParts != null
 
-class NoUpdateChannelException : java.io.IOException("This ETC Music build has no update channel yet. New versions come from ETC Labs directly.")
+class NoUpdateChannelException : java.io.IOException("This REPLAY build has no update channel yet. New versions come from ETC Labs directly.")
 
 const val GithubProfileUrl = "https://github.com/$GithubOwner"
 const val GithubRepoUrl = "https://github.com/$GithubOwner/$GithubRepo"
@@ -163,7 +163,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "etc-music-android")
+            setRequestProperty("User-Agent", "replay-android")
         }
         val json = connection.inputStream.bufferedReader().use { it.readText() }
         val releases = JSONArray(json)

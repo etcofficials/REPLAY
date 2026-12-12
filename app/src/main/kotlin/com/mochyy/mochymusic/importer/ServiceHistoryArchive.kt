@@ -91,7 +91,7 @@ object ServiceHistoryArchive {
             key = key,
             track = track.copy(playedAtMs = playedAtMs),
             playedAtMs = playedAtMs,
-            contextName = "Played in ETC Music",
+            contextName = "Played in REPLAY",
             contextUrl = track.shareUrl,
             origin = "mochy",
             mirroredToRoom = true,

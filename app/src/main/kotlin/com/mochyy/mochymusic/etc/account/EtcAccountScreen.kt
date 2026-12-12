@@ -1,5 +1,5 @@
 // EtcAccountScreen.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.account
 
@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 
 const val EtcAccountRoute = "etc_account"
 
-/** Settings, ETC Account: optional Google sign-in, ETC Cloud sync, and every way to leave again. */
+/** Settings, REPLAY Account: optional Google sign-in, REPLAY Cloud sync, and every way to leave again. */
 @Composable
 fun EtcAccountScreen(
     navController: NavController,

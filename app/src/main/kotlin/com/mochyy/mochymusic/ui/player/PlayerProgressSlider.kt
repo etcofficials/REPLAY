@@ -222,6 +222,20 @@ fun PlayerProgressSlider(
     )
     val timeColor = remember(expand) { ColorProducer { Color.White.copy(alpha = TimeRestAlpha + (1f - TimeRestAlpha) * expand.value) } }
 
+    // REPLAY: the song's waveform line over the default bar, lit up to where the song is
+    if (seekBarStyle == com.mochyy.mochymusic.ui.component.SeekBarStyle.DEFAULT) {
+        com.mochyy.mochymusic.etc.player.ReplayWaveform(
+            fraction = { fill.fraction },
+            playing = transportState.isPlaying,
+            active = active,
+            accent = com.mochyy.mochymusic.ui.theme.ArtworkPalette.from(artworkColor).accent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+                .padding(horizontal = horizontalPadding),
+        )
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()

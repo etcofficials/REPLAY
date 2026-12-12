@@ -123,7 +123,7 @@ internal class DiscordGateway(
                 put("intents", Intents)
                 put("properties", buildJsonObject {
                     put("os", "Android")
-                    put("browser", "ETC Music")
+                    put("browser", "REPLAY")
                     put("device", "Android")
                 })
             },

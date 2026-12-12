@@ -1,27 +1,28 @@
 <div align="center">
 
-<img src="assets/icon.png" width="96" alt="ETC Music icon"/>
+<img src="assets/icon.png" width="96" alt="REPLAY icon"/>
 
-# ETC Music
+# REPLAY
 
-**A free, open source music player for Android, from ETC Labs.**
+**Your music. Your moment.**  
+A free, open source music player for Android, by ETC Labs.
 
 <sub>Based on <a href="https://github.com/realidkroo/mochy-music">Mochy Music</a> by realidkroo, and kept under the same GPL-3.0 licence.</sub>
 
 </div>
 
 > [!NOTE]
-> ETC Music started life as a fork of **Mochy Music** by [realidkroo](https://github.com/realidkroo/mochy-music).
-> Everything Mochy can do, ETC Music can do: same player, same look, same `.mochypck` module system.
+> REPLAY started life as a fork of **Mochy Music** by [realidkroo](https://github.com/realidkroo/mochy-music).
+> Everything Mochy can do, REPLAY can do: same player, same look, same `.mochypck` module system.
 > What ETC Labs changed is listed in [NOTICE](NOTICE) and [docs/etc/](docs/etc/README.md).
-> Please send ETC Music issues to ETC Labs, not to the Mochy project.
+> Please send REPLAY issues to ETC Labs, not to the Mochy project.
 
-### ETC Music at a glance
+### REPLAY at a glance
 
-- **App id:** `com.etclabs.etcmusic`, so it installs next to Mochy instead of over it.
+- **App id:** `com.etclabs.replay`, so it installs next to Mochy instead of over it.
 - **Coming from Mochy?** Export your library in Mochy (Settings, Storage, *Moving to a new phone?*), then pick
-  *Import Mochy Backup* on ETC Music's first screen. See [docs/etc/MIGRATION.md](docs/etc/MIGRATION.md).
-- **ETC Account and ETC Cloud** are optional: Google sign-in and a private copy of your playlists, likes,
+  *Import Mochy Backup* on REPLAY's first screen. See [docs/etc/MIGRATION.md](docs/etc/MIGRATION.md).
+- **REPLAY Account and REPLAY Cloud** are optional: Google sign-in and a private copy of your playlists, likes,
   history and settings for your other devices. Music plays without them. See [docs/etc/CLOUD.md](docs/etc/CLOUD.md).
 - **Build it:** [docs/etc/BUILD.md](docs/etc/BUILD.md). Discord status setup: [docs/etc/DISCORD.md](docs/etc/DISCORD.md).
 

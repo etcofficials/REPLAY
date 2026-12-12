@@ -68,7 +68,7 @@
         <package android:name="com.facebook.katana" />
         <!-- vivo's music card, so island lyrics know the phone has an origin island and the card can bind on android 11+ -->
         <package android:name="com.vivo.musicwidgetmix" />
-        <!-- Mochy itself (10.0.0 on), so ETC Music's first start can tell a Mochy user how to bring their library over -->
+        <!-- Mochy itself (10.0.0 on), so REPLAY's first start can tell a Mochy user how to bring their library over -->
         <package android:name="com.mochy.mochymusic" />
         <package android:name="com.mochy.mochymusic.debug" />
         <!-- and Mochy before 10.0.0 (8.x), which used this id -->
@@ -1076,7 +1076,7 @@
             </intent-filter>
         </activity>
 
-        <!-- ETC Account: Google's sign-in page (through Supabase Auth) sends the browser back here -->
+        <!-- REPLAY Account: Google's sign-in page (through Supabase Auth) sends the browser back here -->
         <activity
             android:name=".etc.account.EtcAuthActivity"
             android:exported="true"
@@ -1091,7 +1091,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="etc-music-auth" android:host="callback" />
+                <data android:scheme="replay-auth" android:host="callback" />
             </intent-filter>
         </activity>
 
@@ -1110,8 +1110,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <!-- ETC Music's own scheme, so it never catches Mochy's sign-ins when both are installed -->
-                <data android:scheme="etc-music-backup" />
+                <!-- REPLAY's own scheme, so it never catches Mochy's sign-ins when both are installed -->
+                <data android:scheme="replay-backup" />
             </intent-filter>
         </activity>
 
@@ -1130,7 +1130,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="etc-music-modules" android:host="signed-in" />
+                <data android:scheme="replay-modules" android:host="signed-in" />
             </intent-filter>
         </activity>
 

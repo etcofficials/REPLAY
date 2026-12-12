@@ -435,12 +435,19 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                         onClick = { open(IntegrationsRoute) }
                                     )
 
-                                    // ETC Music
+                                    // REPLAY
                                     CategoryBubble(
                                         title = stringResource(R.string.etc_account),
                                         iconRes = R.drawable.person,
                                         selected = selected == com.mochyy.mochymusic.etc.account.EtcAccountRoute,
                                         onClick = { open(com.mochyy.mochymusic.etc.account.EtcAccountRoute) }
+                                    )
+
+                                    CategoryBubble(
+                                        title = stringResource(R.string.etc_performance),
+                                        iconRes = R.drawable.speed,
+                                        selected = selected == com.mochyy.mochymusic.etc.settings.PerformanceRoute,
+                                        onClick = { open(com.mochyy.mochymusic.etc.settings.PerformanceRoute) }
                                     )
 
                                     CategoryBubble(

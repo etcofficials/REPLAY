@@ -1,5 +1,5 @@
 // Supabase.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.cloud
 
@@ -14,7 +14,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * The ETC Cloud backend as this build knows it: a Supabase project's address and its public anon key, both from
+ * The REPLAY Cloud backend as this build knows it: a Supabase project's address and its public anon key, both from
  * local.properties (ETC_SUPABASE_URL, ETC_SUPABASE_ANON_KEY). The anon key is meant to be public; what keeps data
  * private is Row Level Security on every table plus the signed-in user's own access token on every call.
  * No service-role key ever ships in the app.
@@ -23,7 +23,7 @@ object Supabase {
     val url: String = BuildConfig.ETC_SUPABASE_URL
     private val anonKey: String = BuildConfig.ETC_SUPABASE_ANON_KEY
 
-    /** false in a build without an ETC Cloud project: the account page says so and nothing ever goes online */
+    /** false in a build without a REPLAY Cloud project: the account page says so and nothing ever goes online */
     val isConfigured: Boolean = url.startsWith("https://") && anonKey.isNotBlank()
 
     val client: OkHttpClient by lazy {
@@ -40,7 +40,7 @@ object Supabase {
         val ok: Boolean get() = code in 200..299
     }
 
-    class HttpException(val code: Int, body: String) : IOException("ETC Cloud answered $code: ${body.take(300)}")
+    class HttpException(val code: Int, body: String) : IOException("REPLAY Cloud answered $code: ${body.take(300)}")
 
     private val Json = "application/json; charset=utf-8".toMediaType()
 
@@ -55,12 +55,12 @@ object Supabase {
         body: String? = null,
         headers: Map<String, String> = emptyMap(),
     ): Reply = withContext(Dispatchers.IO) {
-        check(isConfigured) { "ETC Cloud isn't set up in this build" }
+        check(isConfigured) { "REPLAY Cloud isn't set up in this build" }
         val request = Request.Builder()
             .url(url + path)
             .header("apikey", anonKey)
             .header("Authorization", "Bearer ${token ?: anonKey}")
-            .header("X-Client-Info", "etc-music-android/${BuildConfig.VERSION_NAME}")
+            .header("X-Client-Info", "replay-android/${BuildConfig.VERSION_NAME}")
             .apply { headers.forEach { (name, value) -> header(name, value) } }
             .method(method, body?.toRequestBody(Json) ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody(Json))
             .build()

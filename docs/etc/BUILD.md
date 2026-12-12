@@ -1,6 +1,6 @@
-# Building ETC Music
+# Building REPLAY
 
-ETC Music builds exactly like Mochy Music, which it is forked from. Nothing extra is needed for a working build;
+REPLAY builds exactly like Mochy Music, which it is forked from. Nothing extra is needed for a working build;
 every ETC Labs setting below is optional and only switches its own feature on.
 
 ## What you need
@@ -20,19 +20,19 @@ Create `local.properties` in the project root (it is never committed):
 sdk.dir=G:/studiofile
 
 # all optional, ETC Labs
-ETC_WEBSITE_URL=https://...           # About and "Open ETC Music" links; blank hides them
-ETC_SOURCE_URL=https://...            # where ETC Music's source is published (GPL-3.0 asks for it next to binaries)
-ETC_UPDATE_REPO=owner/repo            # GitHub repo ETC Music releases come from; blank turns update checks off
-ETC_DISCORD_ASSETS_BASE=https://...   # public folder with etc-music.png and the status pictures (assets/discord/v1)
+ETC_WEBSITE_URL=https://...           # About and "Open REPLAY" links; blank hides them
+ETC_SOURCE_URL=https://...            # where REPLAY's source is published (GPL-3.0 asks for it next to binaries)
+ETC_UPDATE_REPO=owner/repo            # GitHub repo REPLAY releases come from; blank turns update checks off
+ETC_DISCORD_ASSETS_BASE=https://...   # public folder with replay.png and the status pictures (assets/discord/v1)
 ETC_SUPABASE_URL=https://xxxx.supabase.co
 ETC_SUPABASE_ANON_KEY=...             # the public anon key, never the service-role key
 
 # optional, inherited from Mochy
-DISCORD_CLIENT_ID=...                 # ETC Music's Discord application (docs/etc/DISCORD.md)
+DISCORD_CLIENT_ID=...                 # REPLAY's Discord application (docs/etc/DISCORD.md)
 LASTFM_API_KEY=...
 LASTFM_SECRET=...
-DROPBOX_APP_KEY=...                   # redirect URI: etc-music-backup://dropbox
-ONEDRIVE_CLIENT_ID=...                # redirect URI: etc-music-backup://onedrive
+DROPBOX_APP_KEY=...                   # redirect URI: replay-backup://dropbox
+ONEDRIVE_CLIENT_ID=...                # redirect URI: replay-backup://onedrive
 ```
 
 ## Build a debug APK
@@ -61,14 +61,14 @@ Cast, `Fdroid` without the self-update permission, `Release` instead of `Debug` 
 
 | Build | Application id | Installs next to |
 |---|---|---|
-| debug | `com.etclabs.etcmusic.debug` | Mochy, Mochy debug, ETC Music release |
-| release | `com.etclabs.etcmusic` | Mochy (`com.mochy.mochymusic`) |
+| debug | `com.etclabs.replay.debug` | Mochy, Mochy debug, REPLAY release |
+| release | `com.etclabs.replay` | Mochy (`com.mochy.mochymusic`) |
 
 ## Install on a phone
 
 ```bash
-G:/studiofile/platform-tools/adb.exe install -r build-output/ETC-Music-*-debug.apk
-G:/studiofile/platform-tools/adb.exe shell am start -n com.etclabs.etcmusic.debug/com.mochyy.mochymusic.MainActivity
+G:/studiofile/platform-tools/adb.exe install -r build-output/REPLAY-debug.apk
+G:/studiofile/platform-tools/adb.exe shell am start -n com.etclabs.replay.debug/com.mochyy.mochymusic.MainActivity
 ```
 
 (The activity class keeps Mochy's Kotlin package name on purpose, see [CHANGES.md](CHANGES.md).)
@@ -77,7 +77,7 @@ G:/studiofile/platform-tools/adb.exe shell am start -n com.etclabs.etcmusic.debu
 
 Debug builds use the standard Android debug key from the user's `.android` folder. A release build needs ETC Labs'
 own key in `app/keystore/release.keystore` plus `STORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` in local.properties;
-without it Gradle signs release with the debug key. ETC Labs' key is not, and can never be, Mochy's key, so ETC Music
+without it Gradle signs release with the debug key. ETC Labs' key is not, and can never be, Mochy's key, so REPLAY
 can never install as an update over Mochy (see [MIGRATION.md](MIGRATION.md)).
 
 ## Re-applying the rebrand after merging upstream

@@ -55,6 +55,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.PI
@@ -131,6 +141,14 @@ private const val SplashTimeoutMillis = 1_500L
 
 // blur through the middle of the morph, in the mark's own units (it scales with the mark)
 private const val BlurPeak = 8f
+
+// REPLAY: the mark stands for at least this long with its waves moving and the wordmark coming up, then flies; the
+// app starts underneath the whole time, so a fast start takes about 1.3 s in all and a slow one is never held longer
+private const val MinBrandMillis = 650L
+private const val RevealMillis = 620
+// radians per second the waves travel, and where the wordmark sits under the mark
+private const val WaveSpeed = 9f
+private val WordmarkOffset = 92.dp
 
 // the anime icon bouncing out into the mark, ripple and all
 private const val PreludeMillis = 1_100
@@ -260,8 +278,19 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
     val context = LocalContext.current
     // read once for the first frame: it has to match what the splash showed
     val iconArt = remember { state.icon?.let { LaunchIconArt(context, it) } }
+    // REPLAY: the waves' travel and the wordmark's reveal, only ever running while the intro is on screen
+    val wavePhase = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val reveal = remember { Animatable(if (state.plays) 0f else 1f) }
 
     LaunchedEffect(state) {
+        launch { reveal.animateTo(1f, tween(RevealMillis, easing = LinearEasing)) }
+        launch {
+            val start = withFrameNanos { it }
+            while (!state.landed) {
+                val now = withFrameNanos { it }
+                wavePhase.floatValue = (now - start) / 1_000_000_000f * WaveSpeed
+            }
+        }
         // while Who's Listening is on screen, hold the mark still instead of letting the essentials timeout fly underneath it
         if (currentHold) snapshotFlow { !currentHold }.first { it }
         val shownAt = SystemClock.uptimeMillis()
@@ -270,6 +299,9 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
         } != null
         // the system splash still covers us until the first frame is up, and flying unnder it would spend the start of the flight where nobody can see it
         LaunchGate.awaitSplashGone(SplashTimeoutMillis)
+        // the REPLAY moment: never shorter than this, never adding to a slow start
+        val stood = SystemClock.uptimeMillis() - shownAt
+        if (stood < MinBrandMillis) delay(MinBrandMillis - stood)
         Timber.tag("LaunchIntro").d(
             "take-off after %dms, essentials %s (player+theme=%b home=%b logo=%b)",
             SystemClock.uptimeMillis() - shownAt, if (inTime) "ready" else "timed out",
@@ -396,11 +428,48 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
                         native.save()
                         native.translate(-LayerBounds.left * baseUnit, -LayerBounds.top * baseUnit)
                         native.scale(baseUnit, baseUnit)
-                        art.draw(native, filledAlpha, outlineAlpha)
+                        val phase = wavePhase.floatValue
+                        art.draw(native, filledAlpha, outlineAlpha, wavePhase = phase, wavePulse = 1f + 0.35f * sin(phase * 0.6f) * reveal.value)
                         native.restore()
                     }
                 }
         )
+
+        // REPLAY: the wordmark, then "by ETC Labs", rise in under the mark and leave with the black as the mark flies
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(y = WordmarkOffset)
+                .graphicsLayer { alpha = 1f - smoothstep(0f, 0.32f, state.flight.value) },
+        ) {
+            Text(
+                text = "REPLAY",
+                color = Color(0xFFEEE8F7),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.42.em,
+                // the tracking also follows the last letter, so the word is nudged back to the true centre
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .graphicsLayer {
+                        val shown = smoothstep(0.2f, 0.7f, reveal.value)
+                        alpha = shown
+                        translationY = (1f - shown) * 14.dp.toPx()
+                    },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "BY ETC LABS",
+                color = Color(0xFFA9A1B8),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.32.em,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .graphicsLayer { alpha = smoothstep(0.55f, 1f, reveal.value) },
+            )
+        }
     }
 }
 
@@ -433,35 +502,74 @@ private fun Density.placementAt(state: LaunchIntroState, size: IntSize): MarkPla
 
 /** the two marks, in the splash drawable's units, ready to draw at any scale */
 private class LaunchMarkArt {
-    // ETC Music's mark (tools/etc-rebrand/make_icons.py draws the same shapes into ic_splash_mark and ic_mochy_mark):
-    // an E of a spine and three bars, and the dot beside its middle bar
-    private val body = path(
-        "M80 60H152A12 12 0 0 1 152 84H100A8 8 0 0 0 92 92V98A8 8 0 0 0 100 106H128A12 12 0 0 1 128 130" +
-            "H100A8 8 0 0 0 92 138V144A8 8 0 0 0 100 152H152A12 12 0 0 1 152 176H80A12 12 0 0 1 68 164V72" +
-            "A12 12 0 0 1 80 60Z"
-    )
-    private val dot = path("M148 118A10 10 0 1 0 168 118A10 10 0 1 0 148 118Z")
+    // REPLAY's mark (tools/etc-rebrand/make_icons.py draws the same shapes into ic_splash_mark and ic_mochy_mark):
+    // a play triangle drawn as a ribbon with its lower edge lit violet, between two short audio waves
+    private val lightEdges = path("M96 158 L96 78 L156 118")
+    private val litEdge = path("M156 118 L96 158")
+    private val triangle = path("M96 158 L96 78 L156 118Z")
+    private val leftWave = Path()
+    private val rightWave = Path()
     private val mask = Path().apply { addCircle(Pivot.x, Pivot.y, SplashMaskRadius, Path.Direction.CW) }
 
-    // both ic_splash_mark and ic_mochy_mark are the mark filled white
-    private val fill = paint(android.graphics.Color.WHITE) { style = Paint.Style.FILL }
+    private val ribbon = stroke(0xFFEEE8F7.toInt(), 14f)
+    private val lit = stroke(0xFFA07BFF.toInt(), 14f)
+    private val wave = stroke(0xFFA07BFF.toInt(), 3.6f)
+    // ic_mochy_mark, home's logo: the triangle alone, white
+    private val homeMark = stroke(android.graphics.Color.WHITE, 15f)
 
-    fun draw(canvas: android.graphics.Canvas, filledAlpha: Float, outlineAlpha: Float, filledScale: Float = 1f) {
+    /**
+     * [wavePhase] moves the waves along and [wavePulse] scales them (1 is the splash's still drawing), so the splash
+     * hands over to an identical first frame and the waves start moving from there
+     */
+    fun draw(
+        canvas: android.graphics.Canvas,
+        filledAlpha: Float,
+        outlineAlpha: Float,
+        filledScale: Float = 1f,
+        wavePhase: Float = 0f,
+        wavePulse: Float = 1f,
+    ) {
         // each mark is faded as a whole, so the two never show through each other
         if (filledAlpha > 0.002f) {
             canvas.saveLayerAlpha(LayerBounds, (filledAlpha * 255f).toInt())
             canvas.scale(filledScale, filledScale, Pivot.x, Pivot.y)
             canvas.clipPath(mask)
-            canvas.drawPath(body, fill)
-            canvas.drawPath(dot, fill)
+            waveInto(leftWave, 44f, 84f, 2.5f, 15f * wavePulse, wavePhase)
+            waveInto(rightWave, 194f, 168f, 1.6f, 11f * wavePulse, -wavePhase * 0.8f)
+            canvas.drawPath(leftWave, wave)
+            canvas.drawPath(rightWave, wave)
+            canvas.drawPath(lightEdges, ribbon)
+            canvas.drawPath(litEdge, lit)
             canvas.restore()
         }
         if (outlineAlpha > 0.002f) {
             canvas.saveLayerAlpha(ArtBounds, (outlineAlpha * 255f).toInt())
-            canvas.drawPath(body, fill)
-            canvas.drawPath(dot, fill)
+            canvas.drawPath(triangle, homeMark)
             canvas.restore()
         }
+    }
+
+    // a short burst, tallest beside the triangle and fading at the far end; the same formula as make_icons.py's wave_points
+    private fun waveInto(out: Path, xOuter: Float, xInner: Float, cycles: Float, amp: Float, phase: Float) {
+        out.rewind()
+        for (i in 0..WaveSteps) {
+            val s = i / WaveSteps.toFloat()
+            val x = xOuter + (xInner - xOuter) * s
+            val envelope = sin(PI.toFloat() * s) * (0.35f + 0.65f * s)
+            val y = 118f - amp * envelope * sin(2f * PI.toFloat() * cycles * s + phase)
+            if (i == 0) out.moveTo(x, y) else out.lineTo(x, y)
+        }
+    }
+
+    private fun stroke(color: Int, width: Float) = paint(color) {
+        style = Paint.Style.STROKE
+        strokeWidth = width
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    private companion object {
+        const val WaveSteps = 40
     }
 
     private fun path(data: String): Path = PathParser.createPathFromPathData(data)

@@ -921,6 +921,8 @@ enum class FlagshipTransportLayout {
     TEN_SECONDS,
     // queue and repeat on the outside, play in a white circle
     QUEUE_REPEAT,
+    // REPLAY's own and its default: shuffle and repeat as glass chips, compact skips, play in a glass circle with an artwork-lit ring
+    REPLAY,
 }
 
 val FlagshipTransportLayoutKey = stringPreferencesKey("flagshipTransportLayout")

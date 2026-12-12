@@ -39,10 +39,10 @@ enum class CloudProblem { Offline, SignedOut, WrongLogin, BadAddress, NotFound, 
 
 class CloudException(val problem: CloudProblem, cause: Throwable? = null) : Exception(problem.name, cause)
 
-/** how backups are named: etc-music-backup-<phone>-<date>-<time>.zip, so each phone keeps and trims only its own */
+/** how backups are named: replay-backup-<phone>-<date>-<time>.zip, so each phone keeps and trims only its own */
 object BackupNames {
-    // ETC Music writes its own prefix so it never trims a Mochy backup sitting in a shared folder; Mochy's are still listed so they can be restored here
-    private const val Prefix = "etc-music-backup-"
+    // REPLAY writes its own prefix so it never trims a Mochy backup sitting in a shared folder; Mochy's are still listed so they can be restored here
+    private const val Prefix = "replay-backup-"
     private const val MochyPrefix = "mochy-backup-"
     private const val Suffix = ".zip"
     private val Stamp = Regex("-\\d{8}-\\d{6}$")
@@ -53,10 +53,10 @@ object BackupNames {
 
     fun newName(device: String, stamp: String): String = "$Prefix$device-$stamp$Suffix"
 
-    /** true for any ETC Music or Mochy backup, whichever phone made it */
+    /** true for any REPLAY or Mochy backup, whichever phone made it */
     fun isBackup(name: String): Boolean = (name.startsWith(Prefix) || name.startsWith(MochyPrefix)) && name.endsWith(Suffix) && Stamp.containsMatchIn(name.removeSuffix(Suffix))
 
-    /** true for an ETC Music backup this phone made, the only ones it ever deletes */
+    /** true for a REPLAY backup this phone made, the only ones it ever deletes */
     fun isFrom(name: String, device: String): Boolean = name.startsWith(Prefix) && isBackup(name) && deviceOf(name) == device
 
     fun deviceOf(name: String): String = name.removePrefix(Prefix).removePrefix(MochyPrefix).removeSuffix(Suffix).replace(Stamp, "")

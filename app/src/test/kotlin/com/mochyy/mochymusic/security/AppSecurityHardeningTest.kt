@@ -175,20 +175,20 @@ class AppSecurityHardeningTest {
 
     @Test
     fun apkVerifierUrlAllowlistAndSafeFilename() {
-        // ETC Music: updates only ever come from ETC Labs' own channel (ETC_UPDATE_REPO), never from Mochy's releases
+        // REPLAY: updates only ever come from ETC Labs' own channel (ETC_UPDATE_REPO), never from Mochy's releases
         assertFalse(ApkVerifier.isAllowedUpdateUrl("https://github.com/realidkroo/Mochy-Music/releases/download/v8.4.0/mochy.apk"))
         if (UpdatesConfigured) {
             val repo = "$UpdateOwner/$UpdateRepo"
-            assertTrue(ApkVerifier.isAllowedUpdateUrl("https://github.com/$repo/releases/download/v8.4.0/etc-music.apk"))
-            assertTrue(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/etc-music.apk"))
-            assertTrue(ApkVerifier.isAllowedUpdateUrl("https://release-assets.githubusercontent.com/abc/etc-music.apk"))
-            assertFalse(ApkVerifier.isAllowedUpdateUrl("http://github.com/$repo/releases/download/v8.4.0/etc-music.apk"))
+            assertTrue(ApkVerifier.isAllowedUpdateUrl("https://github.com/$repo/releases/download/v8.4.0/replay.apk"))
+            assertTrue(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/replay.apk"))
+            assertTrue(ApkVerifier.isAllowedUpdateUrl("https://release-assets.githubusercontent.com/abc/replay.apk"))
+            assertFalse(ApkVerifier.isAllowedUpdateUrl("http://github.com/$repo/releases/download/v8.4.0/replay.apk"))
             assertFalse(ApkVerifier.isAllowedUpdateUrl("https://user:pass@github.com/$repo/releases/download/v1/a.apk"))
             assertFalse(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/$repo/workflows/nightly.yml/main/app.zip"))
             assertTrue(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/$repo/workflows/nightly.yml/main/app.zip", allowNightlyLink = true))
         } else {
             // no channel set up in this build: nothing at all is accepted as an update
-            assertFalse(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/etc-music.apk"))
+            assertFalse(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/replay.apk"))
             assertFalse(ApkVerifier.isAllowedUpdateUrl("https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/app.zip", allowNightlyLink = true))
         }
         assertFalse(ApkVerifier.isAllowedUpdateUrl("https://github.com/attacker/Mochy-Music/releases/download/v9.0/evil.apk"))

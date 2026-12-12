@@ -1,9 +1,9 @@
-# ETC Account and ETC Cloud
+# REPLAY Account and REPLAY Cloud
 
-Both are optional. ETC Music plays music, keeps its library and works offline exactly the same without them.
+Both are optional. REPLAY plays music, keeps its library and works offline exactly the same without them.
 
 ```
-ETC Music (Android)
+REPLAY (Android)
   ├─ EtcAccount        Google sign-in through Supabase Auth, session sealed with the keystore
   ├─ EtcCloudSync      detect local changes → pull others' changes → push the outbox
   │    ├─ LocalLibrary  reads/writes Mochy's library tables (through Room's transactions)
@@ -18,31 +18,31 @@ Supabase: Auth (Google provider) ── PostgREST + RLS ── PostgreSQL (etc_*
 Code: `app/src/main/kotlin/com/mochyy/mochymusic/etc/` (`account/`, `cloud/`, `sync/`).
 Backend: `supabase/migrations/20261212000000_etc_cloud.sql`, `supabase/functions/delete-account/index.ts`.
 
-## ETC Account (sign-in)
+## REPLAY Account (sign-in)
 
 - **Continue with Google** opens Supabase Auth's Google sign-in in the browser with OAuth 2.0 + PKCE. The person types
-  their password into Google's page; ETC Music never sees it and ships no client secret.
+  their password into Google's page; REPLAY never sees it and ships no client secret.
 - Google's answer goes to Supabase, which checks it server side and issues its own session. The app receives a
-  one-time code at `etc-music-auth://callback` and swaps it, with the PKCE verifier, for the session.
-- Every ETC Cloud request carries that access token. Supabase verifies it, and Row Level Security only lets a request
+  one-time code at `replay-auth://callback` and swaps it, with the PKCE verifier, for the session.
+- Every REPLAY Cloud request carries that access token. Supabase verifies it, and Row Level Security only lets a request
   touch rows whose `user_id` is that user. The app holds only the public anon key; the service-role key exists only
   inside the delete-account Edge Function.
 - The session is sealed with `SecretVault` (Android Keystore) in `etc_account.xml`, which is excluded from Android
   backup and device transfer and never goes into a Mochy/ETC export.
 - No Google Play Services or extra SDK is needed, so it works on the FOSS and F-Droid flavours too.
 
-The account page (Settings, **ETC Account**) shows the name, email, picture and join date, and offers:
+The account page (Settings, **REPLAY Account**) shows the name, email, picture and join date, and offers:
 
 | Action | What it does |
 |---|---|
 | Sign out | Ends the session on this phone. Library and cloud copy stay; signing back in with the same account carries on. |
-| Disconnect everywhere | Supabase global sign-out (every device's refresh token is revoked) and unlinks this phone from ETC Cloud. Cloud copy stays. |
-| Delete my ETC Cloud data | `etc_delete_my_cloud_data()`: removes every cloud row for the user; account stays; sync turns off. |
-| Delete ETC Account | Edge Function `delete-account`: verifies the caller's token, then deletes that user; every `etc_*` row cascades. Local library stays. |
-| Sync with ETC Cloud (switch) | On/off at any time. |
-| What ETC Cloud keeps | Plain-language list of what is and isn't uploaded. |
+| Disconnect everywhere | Supabase global sign-out (every device's refresh token is revoked) and unlinks this phone from REPLAY Cloud. Cloud copy stays. |
+| Delete my REPLAY Cloud data | `etc_delete_my_cloud_data()`: removes every cloud row for the user; account stays; sync turns off. |
+| Delete REPLAY Account | Edge Function `delete-account`: verifies the caller's token, then deletes that user; every `etc_*` row cascades. Local library stays. |
+| Sync with REPLAY Cloud (switch) | On/off at any time. |
+| What REPLAY Cloud keeps | Plain-language list of what is and isn't uploaded. |
 
-## What ETC Cloud keeps
+## What REPLAY Cloud keeps
 
 | Data | Cloud table | Local source |
 |---|---|---|
@@ -92,24 +92,24 @@ made separately on two phones with the same name and exactly the same songs is r
 - deletes in the cloud are tombstones (`deleted_at`), restorable for 30 days before `etc_purge_tombstones()` removes them;
 - a record is only ever deleted in the cloud if it was in step before and then disappeared from this phone;
 - if 10 or more items, and at least half of what was in step, disappear at once (a wiped library, a failed restore),
-  the deletes are **held back** and the account page asks: *Bring them back from ETC Cloud* or *They're really gone*;
+  the deletes are **held back** and the account page asks: *Bring them back from REPLAY Cloud* or *They're really gone*;
 - a different account signing in on the phone starts from a clean slate, so one account's data never lands in another.
 
 ## First sign-in on a phone
 
 - **Empty cloud:** "Back up your library?" uploads playlists, likes, saved albums and artists, recent history and
   settings, then keeps them in step.
-- **Existing cloud library:** "Your ETC Cloud library" shows the counts and device count, and explains the merge before
+- **Existing cloud library:** "Your REPLAY Cloud library" shows the counts and device count, and explains the merge before
   anything happens: cloud-only items are added here, phone-only items are added to the cloud, nothing is deleted on
   either side, and a playlist changed on both sides keeps this phone's version as a copy.
-- Settings are uploaded but never applied automatically; **Use my ETC Cloud settings here** applies them on request.
+- Settings are uploaded but never applied automatically; **Use my REPLAY Cloud settings here** applies them on request.
 
 ## Setting up the backend (ETC Labs, once)
 
 1. Create a Supabase project.
 2. Authentication, Providers, **Google**: enable it with a Google Cloud OAuth client of type *Web application*,
    whose authorised redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
-3. Authentication, URL Configuration, **Redirect URLs**: add `etc-music-auth://callback`.
+3. Authentication, URL Configuration, **Redirect URLs**: add `replay-auth://callback`.
 4. Run the migration: `supabase db push` (or paste `supabase/migrations/20261212000000_etc_cloud.sql` into the SQL editor).
 5. Deploy the function: `supabase functions deploy delete-account`.
 6. Optional: enable `pg_cron` and schedule `select public.etc_purge_tombstones()` daily.
@@ -120,5 +120,5 @@ Never put the service-role key in `local.properties`, the app, or git.
 ## Testing status
 
 Everything here compiles, but none of it has run against a live Supabase project yet: no project URL or keys exist
-for this build, so a build without them shows "ETC Account isn't set up in this build". The test plan and results are
+for this build, so a build without them shows "REPLAY Account isn't set up in this build". The test plan and results are
 tracked in [STATUS.md](STATUS.md).

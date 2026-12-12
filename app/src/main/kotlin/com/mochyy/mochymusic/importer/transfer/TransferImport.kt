@@ -70,7 +70,7 @@ class TransferImporter @Inject constructor(
         // only reject upfront when Android reports a positive free-space figure that is genuinely smaller than needed; if the ROM returns 0/unknown (or huge 1TB+ statvfs quirk), proceed and rely on real ENOSPC
         if (externalDownloadsRoot == null && internalAvail in 1L until needed) {
             val needMb = ((needed + 999_999L) / 1_000_000L).coerceAtLeast(1L)
-            throw TransferException("Not enough free space. ETC Music needs about $needMb MB free to import this.")
+            throw TransferException("Not enough free space. REPLAY needs about $needMb MB free to import this.")
         }
         val dbNeeded = MinSpareBytes
         if (externalDownloadsRoot != null && isTightOnInternalSpace(dbNeeded)) {
@@ -106,7 +106,7 @@ class TransferImporter @Inject constructor(
         val hasStagedExternalDownloads = downloadsStage != null && downloadsStage.listFiles()?.isNotEmpty() == true
         if (!hasStagedExternalDownloads) downloadsStage?.deleteRecursively()
 
-        // ETC Music: what this import brings and what it can't, counted from the library itself, for the report after the restart
+        // REPLAY: what this import brings and what it can't, counted from the library itself, for the report after the restart
         val downloadsIncluded = hasStagedExternalDownloads ||
             File(staging, TransferArchive.FilesPrefix + com.mochyy.mochymusic.playback.StoredKind.Downloads.folder).exists()
         val report = runCatching {
@@ -210,11 +210,11 @@ class TransferImporter @Inject constructor(
         }
         val manifest = TransferManifest.fromJson(json) ?: throw NotAnExport()
         if (manifest.formatVersion > TransferArchive.FormatVersion || manifest.databaseVersion > MusicDatabaseVersion) {
-            throw TransferException("This export comes from a newer version of Mochy or ETC Music than this one can read. Update ETC Music first, then import it again.")
+            throw TransferException("This export comes from a newer version of Mochy or REPLAY than this one can read. Update REPLAY first, then import it again.")
         }
         // without a path room would fall back to an empty library, so refuse before touching anything
         if (!hasMigrationPath(manifest.databaseVersion, MusicDatabaseVersion)) {
-            throw TransferException("This export is too old for ETC Music to read. Update your old app, export again and import that.")
+            throw TransferException("This export is too old for REPLAY to read. Update your old app, export again and import that.")
         }
         return manifest
     }
@@ -420,7 +420,7 @@ class TransferImporter @Inject constructor(
             .any { it.message?.contains("ENOSPC", ignoreCase = true) == true || it.message?.contains("No space left", ignoreCase = true) == true }
         throw when {
             error is TransferException -> error
-            error is NotAnExport -> TransferException("That isn't a Mochy or ETC Music export. Pick the .zip you exported from your old app.")
+            error is NotAnExport -> TransferException("That isn't a Mochy or REPLAY export. Pick the .zip you exported from your old app.")
             noSpace -> TransferException("Not enough free space to finish importing this backup.", error)
             else -> TransferException("Couldn't import that file. Try exporting again or picking the file again.", error)
         }

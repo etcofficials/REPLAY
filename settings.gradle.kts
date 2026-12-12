@@ -11,8 +11,8 @@ dependencyResolutionManagement {
     }
 }
 
-// ETC Music, forked from Mochy Music by realidkroo
-rootProject.name = "etc-music"
+// REPLAY by ETC Labs, forked from Mochy Music by realidkroo
+rootProject.name = "replay"
 includeBuild("modules/google-drive-backup")
 include(":app")
 include(":providers:lastfm")

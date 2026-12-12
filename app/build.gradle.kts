@@ -1,6 +1,6 @@
-// ETC Music by ETC Labs, a fork of Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// REPLAY by ETC Labs (formerly ETC Music), a fork of Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 // Mochy itself started from ViviMusic and Metrolist; their notices stay in LICENSE, NOTICE and the README.
-// ETC Labs changes to this file: the ETC application id and the ETC_* build settings below.
+// ETC Labs changes to this file: the REPLAY application id and the ETC_* build settings below.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
@@ -33,9 +33,10 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        // ETC Music's own id, so it installs next to Mochy (com.mochy.mochymusic) instead of replacing it; the kotlin
+        // REPLAY's own id, so it installs next to Mochy (com.mochy.mochymusic, and com.mochyy.mochymusic for 8.x); Android only
+        // lets an app update another with the same id AND signing key, and Mochy's keys are private to its maintainer. The kotlin
         // namespace above stays com.mochyy.mochymusic on purpose, since .mochypck packs are compiled against those class names
-        applicationId = "com.etclabs.etcmusic"
+        applicationId = "com.etclabs.replay"
         minSdk = 24
         targetSdk = 37
         versionCode = 81
@@ -133,7 +134,7 @@ extensions.configure<ApplicationExtension> {
             ?: System.getenv("DISCORD_CLIENT_ID") ?: ""
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
         manifestPlaceholders["discordRedirectScheme"] =
-            if (discordClientId.isNotBlank()) "discord-$discordClientId" else "etc-music-discord-unset"
+            if (discordClientId.isNotBlank()) "discord-$discordClientId" else "replay-discord-unset"
 
         // the dropbox and microsoft apps cloud backups sign in through (setup in docs/notes/backup.md), a blank one shows "not set up"
         val dropboxAppKey = localProperties.getProperty("DROPBOX_APP_KEY") ?: System.getenv("DROPBOX_APP_KEY") ?: ""
@@ -148,6 +149,7 @@ extensions.configure<ApplicationExtension> {
         fun etcSetting(name: String) = (localProperties.getProperty(name) ?: System.getenv(name) ?: "").trim()
         buildConfigField("String", "ETC_WEBSITE_URL", "\"${etcSetting("ETC_WEBSITE_URL")}\"")
         buildConfigField("String", "ETC_SOURCE_URL", "\"${etcSetting("ETC_SOURCE_URL")}\"")
+        buildConfigField("String", "ETC_COMMUNITY_URL", "\"${etcSetting("ETC_COMMUNITY_URL")}\"")
         buildConfigField("String", "ETC_UPDATE_REPO", "\"${etcSetting("ETC_UPDATE_REPO")}\"")
         buildConfigField("String", "ETC_DISCORD_ASSETS_BASE", "\"${etcSetting("ETC_DISCORD_ASSETS_BASE")}\"")
         buildConfigField("String", "ETC_SUPABASE_URL", "\"${etcSetting("ETC_SUPABASE_URL").trimEnd('/')}\"")

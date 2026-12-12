@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- ETC Account's sealed session and ETC Cloud's per-phone sync state never leave the phone -->
+    <!-- REPLAY Account's sealed session and REPLAY Cloud's per-phone sync state never leave the phone -->
         <exclude
             domain="sharedpref"
             path="etc_account.xml" />

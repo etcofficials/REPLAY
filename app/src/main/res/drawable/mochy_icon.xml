@@ -1,20 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ETC Music mark, drawn by tools/etc-rebrand/make_icons.py (ETC Labs); ETC Music is built on Mochy Music by realidkroo -->
+<!-- REPLAY mark, drawn by tools/etc-rebrand/make_icons.py (ETC Labs); REPLAY is built on Mochy Music by realidkroo -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24.0"
     android:viewportHeight="24.0">
     <group
-        android:scaleX="0.17241"
-        android:scaleY="0.17241"
-        android:translateX="-8.3448"
-        android:translateY="-8.3448">
+        android:scaleX="0.13750"
+        android:scaleY="0.13750"
+        android:translateX="-4.3625"
+        android:translateY="-4.2250">
         <path
-            android:pathData="M80 60H152A12 12 0 0 1 152 84H100A8 8 0 0 0 92 92V98A8 8 0 0 0 100 106H128A12 12 0 0 1 128 130H100A8 8 0 0 0 92 138V144A8 8 0 0 0 100 152H152A12 12 0 0 1 152 176H80A12 12 0 0 1 68 164V72A12 12 0 0 1 80 60Z"
-            android:fillColor="#FFFFFF" />
+            android:pathData="M44 118 L44.8 117.9 L45.7 117.6 L46.5 117 L47.3 116.5 L48.2 116 L49 115.7 L49.8 115.8 L50.7 116.3 L51.5 117.2 L52.3 118.6 L53.2 120.2 L54 121.8 L54.8 123.3 L55.7 124.4 L56.5 124.8 L57.3 124.4 L58.2 123.1 L59 121.1 L59.8 118.6 L60.7 115.7 L61.5 112.8 L62.3 110.4 L63.2 108.6 L64 107.9 L64.8 108.2 L65.7 109.7 L66.5 112.2 L67.3 115.3 L68.2 118.7 L69 122 L69.8 124.8 L70.7 126.8 L71.5 127.7 L72.3 127.6 L73.2 126.3 L74 124.3 L74.8 121.7 L75.7 119 L76.5 116.6 L77.3 114.7 L78.2 113.5 L79 113.1 L79.8 113.5 L80.7 114.5 L81.5 115.7 L82.3 116.8 L83.2 117.7 L84 118 M194 118 L193.5 117.9 L192.9 117.8 L192.4 117.5 L191.8 117.1 L191.3 116.7 L190.8 116.3 L190.2 115.8 L189.7 115.5 L189.1 115.3 L188.6 115.2 L188 115.3 L187.5 115.7 L187 116.2 L186.4 117 L185.9 118 L185.3 119.1 L184.8 120.3 L184.2 121.5 L183.7 122.7 L183.2 123.7 L182.6 124.5 L182.1 125 L181.5 125.2 L181 125.1 L180.5 124.5 L179.9 123.7 L179.4 122.5 L178.8 121.2 L178.3 119.6 L177.8 118 L177.2 116.4 L176.7 115 L176.1 113.7 L175.6 112.7 L175 112.1 L174.5 111.8 L174 111.9 L173.4 112.2 L172.9 112.9 L172.3 113.8 L171.8 114.7 L171.2 115.7 L170.7 116.7 L170.2 117.4 L169.6 118 L169.1 118.3 L168.5 118.3 L168 118"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
         <path
-            android:pathData="M148 118A10 10 0 1 0 168 118A10 10 0 1 0 148 118Z"
-            android:fillColor="#FFFFFF" />
+            android:pathData="M96 158 L96 78 L156 118Z"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="13"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
     </group>
 </vector>

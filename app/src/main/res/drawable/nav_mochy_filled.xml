@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ETC Music mark, drawn by tools/etc-rebrand/make_icons.py (ETC Labs); ETC Music is built on Mochy Music by realidkroo -->
+<!-- REPLAY mark, drawn by tools/etc-rebrand/make_icons.py (ETC Labs); REPLAY is built on Mochy Music by realidkroo -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -9,10 +9,14 @@
         android:translateX="-55.67"
         android:translateY="-50.42">
         <path
-            android:pathData="M80 60H152A12 12 0 0 1 152 84H100A8 8 0 0 0 92 92V98A8 8 0 0 0 100 106H128A12 12 0 0 1 128 130H100A8 8 0 0 0 92 138V144A8 8 0 0 0 100 152H152A12 12 0 0 1 152 176H80A12 12 0 0 1 68 164V72A12 12 0 0 1 80 60Z"
+            android:pathData="M96 158 L96 78 L156 118Z"
             android:fillColor="#FFFFFF" />
         <path
-            android:pathData="M148 118A10 10 0 1 0 168 118A10 10 0 1 0 148 118Z"
-            android:fillColor="#FFFFFF" />
+            android:pathData="M96 158 L96 78 L156 118Z"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="13"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
     </group>
 </vector>

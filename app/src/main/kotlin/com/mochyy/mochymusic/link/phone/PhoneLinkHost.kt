@@ -181,7 +181,7 @@ class PhoneLinkHost @Inject constructor(
         advert = LinkAdvert(
             context,
             LinkWire.PhoneServiceType,
-            "ETC Music ${LinkIdentity.name(context)}",
+            "REPLAY ${LinkIdentity.name(context)}",
             port,
             mapOf(
                 LinkWire.AttrId to LinkIdentity.id(context),
@@ -438,7 +438,7 @@ class PhoneLinkHost @Inject constructor(
 
     private fun route(request: LinkRequest): LinkResponse {
         // a device still on the old protocol sends its key in a header; told to update rather than turned away as unpaired, which made it forget this phone
-        if (request.header(LinkWire.OldKeyHeader) != null) return LinkResponse.status(426, "update ETC Music on that device")
+        if (request.header(LinkWire.OldKeyHeader) != null) return LinkResponse.status(426, "update REPLAY on that device")
         // the call must be signed by a paired device's key; the key itself is never in the call
         val verdict = verifier.check(request) { id -> _devices.value.firstOrNull { it.id == id }?.key }
         val device = verdict.id?.let { id -> _devices.value.firstOrNull { it.id == id } }
@@ -516,7 +516,7 @@ class PhoneLinkHost @Inject constructor(
     private fun controlled(request: LinkRequest, device: PairedDevice): LinkResponse {
         if (device.kind.isTv) return LinkResponse.status(404)
         if (!device.remoteControl) return LinkResponse.status(403, "remote control is off on this phone")
-        val connection = LinkPlayer.current() ?: return LinkResponse.status(409, "ETC Music isn't open on this phone")
+        val connection = LinkPlayer.current() ?: return LinkResponse.status(409, "REPLAY isn't open on this phone")
         return control.handle(request, connection)
     }
 

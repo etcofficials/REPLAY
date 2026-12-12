@@ -52,7 +52,7 @@ internal class LinkPairingDoor(
         advert = LinkAdvert(
             context,
             LinkWire.PairServiceType,
-            "ETC Music $name",
+            "REPLAY $name",
             port,
             mapOf(
                 LinkWire.AttrId to LinkIdentity.id(context),

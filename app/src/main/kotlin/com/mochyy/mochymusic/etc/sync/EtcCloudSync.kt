@@ -1,5 +1,5 @@
 // EtcCloudSync.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.sync
 
@@ -47,7 +47,7 @@ data class CloudSummary(val playlists: Int, val favorites: Int, val albums: Int,
 }
 
 /**
- * ETC Cloud: keeps the signed-in user's playlists, liked songs, saved albums and artists, listening history and
+ * REPLAY Cloud: keeps the signed-in user's playlists, liked songs, saved albums and artists, listening history and
  * settings in step across their devices, through their own rows in Supabase.
  *
  * Each run: (1) compare the library with what was last in step and queue only what changed, (2) pull what other
@@ -111,7 +111,7 @@ class EtcCloudSync @Inject constructor(
         EtcCloudSyncWorker.cancel(context)
     }
 
-    /** forgets the link between this phone and the account (sign out of ETC Account, or disconnect) */
+    /** forgets the link between this phone and the account (sign out of REPLAY Account, or disconnect) */
     fun unlink() {
         prefs.edit().remove(EnabledKey).remove(LinkedUserKey).remove(LastSyncKey).apply()
         state.reset()
@@ -120,7 +120,7 @@ class EtcCloudSync @Inject constructor(
         _pending.value = 0
     }
 
-    /** deletes everything in ETC Cloud for this account (the account itself stays) and turns sync off */
+    /** deletes everything in REPLAY Cloud for this account (the account itself stays) and turns sync off */
     suspend fun deleteCloudData() {
         val token = account.validToken() ?: throw IOException("Not signed in")
         val reply = Supabase.call("POST", "/rest/v1/rpc/etc_delete_my_cloud_data", token, "{}")
@@ -158,7 +158,7 @@ class EtcCloudSync @Inject constructor(
 
     // ---- settings
 
-    /** puts the settings saved in ETC Cloud onto this phone (sign-ins and keys are never in there) */
+    /** puts the settings saved in REPLAY Cloud onto this phone (sign-ins and keys are never in there) */
     suspend fun restoreSettings(): Boolean {
         val token = account.validToken() ?: return false
         val userId = account.session.value?.userId ?: return false
@@ -189,8 +189,8 @@ class EtcCloudSync @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(Tag).w(e, "ETC Cloud sync failed")
-            SyncStatus.Failed(if (e is IOException) "Couldn't reach ETC Cloud. It'll try again when you're online." else "Sync stopped: ${e.message}")
+            Timber.tag(Tag).w(e, "REPLAY Cloud sync failed")
+            SyncStatus.Failed(if (e is IOException) "Couldn't reach REPLAY Cloud. It'll try again when you're online." else "Sync stopped: ${e.message}")
         }
         _pending.value = state.pendingCount()
         _status.value = outcome
@@ -447,7 +447,7 @@ class EtcCloudSync @Inject constructor(
                 // a bad row shouldn't hold up the rest; it's retried next run and given up on after a few tries
                 state.failed(change)
                 if (e.code == 401 || e.code >= 500) throw e
-                Timber.tag(Tag).w(e, "ETC Cloud turned down %s %s", change.kind, change.key)
+                Timber.tag(Tag).w(e, "REPLAY Cloud turned down %s %s", change.kind, change.key)
             }
         }
         return sent
@@ -560,7 +560,7 @@ class EtcCloudSync @Inject constructor(
         // settings that only make sense on the phone they were set on stay out of the cloud copy
         private val DeviceOnlyKeys = setOf<String>()
 
-        /** quick check for App start and the worker: is ETC Cloud switched on at all, without building the whole graph */
+        /** quick check for App start and the worker: is REPLAY Cloud switched on at all, without building the whole graph */
         fun enabledOnThisPhone(context: Context): Boolean =
             context.getSharedPreferences(PrefsName, Context.MODE_PRIVATE).getBoolean(EnabledKey, false)
     }

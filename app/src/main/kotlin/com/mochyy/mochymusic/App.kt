@@ -1,5 +1,5 @@
 // App.kt
-// ETC Music by ETC Labs. Based on Mochy (github.com/realidkroo/mochy-music) by realidkroo, which grew out of
+// REPLAY by ETC Labs. Based on Mochy (github.com/realidkroo/mochy-music) by realidkroo, which grew out of
 // ViviMusic and Metrolist; all of their notices and the GPL-3.0 licence still apply to this code.
 
 package com.mochyy.mochymusic
@@ -92,11 +92,14 @@ class App : Application(), SingletonImageLoader.Factory {
             Timber.plant(Timber.DebugTree())
         }
 
-        // ETC Music: ETC Cloud catches up shortly after start and each time the app leaves the screen; while it's off this does nothing
+        // REPLAY: REPLAY Cloud catches up shortly after start and each time the app leaves the screen; while it's off this does
+        // nothing. The check reads a preferences file, so it runs off the main thread and never adds to the start
         if (isMainProcess(this)) {
-            com.mochyy.mochymusic.etc.sync.EtcCloudSyncWorker.soon(this)
+            applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) { com.mochyy.mochymusic.etc.sync.EtcCloudSyncWorker.soon(this@App) }
             androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-                override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = com.mochyy.mochymusic.etc.sync.EtcCloudSyncWorker.soon(this@App)
+                override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                    applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) { com.mochyy.mochymusic.etc.sync.EtcCloudSyncWorker.soon(this@App) }
+                }
             })
         }
 

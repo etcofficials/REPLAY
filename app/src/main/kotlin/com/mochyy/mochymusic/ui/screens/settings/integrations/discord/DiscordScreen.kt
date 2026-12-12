@@ -285,7 +285,7 @@ private fun CustomizeSection(
         onCheckedChange = { on -> edit { copy(clearOnPause = on) } },
     )
 
-    // ETC Music: anyone who can see the profile sees the status, so each part can be kept private
+    // REPLAY: anyone who can see the profile sees the status, so each part can be kept private
     DiscordSectionTitle(stringResource(R.string.etc_discord_privacy))
     IntegrationPageSubtitle(stringResource(R.string.etc_discord_privacy_desc))
     DiscordSwitchCard(stringResource(R.string.etc_discord_show_song), stringResource(R.string.etc_discord_show_song_desc), settings.showSong, { on -> edit { copy(showSong = on) } })
@@ -315,7 +315,7 @@ private fun CustomizeSection(
         )
     }
     Spacer(gap)
-    DiscordTextCard(stringResource(R.string.discord_activity_name_title), settings.name, { text -> edit { copy(name = text) } }, hint = "ETC Music")
+    DiscordTextCard(stringResource(R.string.discord_activity_name_title), settings.name, { text -> edit { copy(name = text) } }, hint = "REPLAY")
 
     DiscordSectionTitle(stringResource(R.string.discord_section_strings))
     DiscordNoticeCard(stringResource(R.string.discord_empty_to_hide))

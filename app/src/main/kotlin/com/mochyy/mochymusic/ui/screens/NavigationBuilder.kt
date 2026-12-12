@@ -536,7 +536,12 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
-    // ETC Music: ETC Account and ETC Cloud
+    // REPLAY: REPLAY Account and REPLAY Cloud
+    // REPLAY: Performance & Battery
+    composable(com.mochyy.mochymusic.etc.settings.PerformanceRoute) {
+        com.mochyy.mochymusic.etc.settings.PerformanceScreen(navController = navController)
+    }
+
     composable(com.mochyy.mochymusic.etc.account.EtcAccountRoute) {
         com.mochyy.mochymusic.etc.account.EtcAccountScreen(navController = navController)
     }

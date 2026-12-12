@@ -1,6 +1,6 @@
-# Music providers in ETC Music (all preserved from Mochy)
+# Music providers in REPLAY (all preserved from Mochy)
 
-ETC Music changes no provider. Everything below is Mochy's, in the same place, working the same way. ETC Labs added
+REPLAY changes no provider. Everything below is Mochy's, in the same place, working the same way. ETC Labs added
 no streaming service and removed none.
 
 ## How Mochy gets music: "bring your own source"
@@ -9,7 +9,7 @@ Mochy's core app has **no built-in online catalog**. `backend/CatalogBackend.kt`
 browse, home, radio, lyrics and stream requests to whichever installed **source pack** (`.mochypck`) is active. With
 none installed, the app runs as an offline/local player. Packs are signed binaries described in
 `docs/notes/mochypck.md`, run in an isolated sandbox process (`modules/pack/sandbox/`), and talk to the app over AIDL
-through the module API in `modules/api` (`com.mochyy.mochymusic.module.*`). That API's class names are why ETC Music
+through the module API in `modules/api` (`com.mochyy.mochymusic.module.*`). That API's class names are why REPLAY
 keeps Mochy's Kotlin namespace: packs are compiled against it.
 
 ## Inventory
@@ -46,11 +46,11 @@ InnerTube code is compiled into the essentials pack.
 | Spotify / Apple Music import | the user's own account, on the service's own page, after installing the pack |
 | Last.fm | `LASTFM_API_KEY` / `LASTFM_SECRET` at build time, then user sign-in. Libre.fm works without keys |
 | ListenBrainz | the user's token |
-| Dropbox / OneDrive backup | `DROPBOX_APP_KEY` / `ONEDRIVE_CLIENT_ID` registered by ETC Labs with the `etc-music-backup://` redirects |
-| Discord status | `DISCORD_CLIENT_ID` of ETC Music's Discord application ([DISCORD.md](DISCORD.md)) |
+| Dropbox / OneDrive backup | `DROPBOX_APP_KEY` / `ONEDRIVE_CLIENT_ID` registered by ETC Labs with the `replay-backup://` redirects |
+| Discord status | `DISCORD_CLIENT_ID` of REPLAY's Discord application ([DISCORD.md](DISCORD.md)) |
 | Mochy Module Store / Mochy's Bar module feed | **not available**: they only answer official Mochy builds, which carry a key that isn't in the public code (`cpp/store_guard.cpp`, `modules/browser/ModuleFeed.kt`). Upstream's own design, unchanged |
 
-## Pack trust in ETC Music
+## Pack trust in REPLAY
 
 Pack signatures are checked against the public key of Mochy's maintainer that's built into the app, so the bundled
 essentials pack and official Mochy packs are accepted as "official" exactly as in Mochy. ETC Labs can't sign packs

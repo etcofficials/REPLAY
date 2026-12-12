@@ -319,7 +319,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                 }
                                             }
                                         } else {
-                                            val urlToDownload = currentStatus.apkUrl ?: "https://github.com/$UpdateOwner/$UpdateRepo/releases/download/${currentStatus.version}/etc-music.apk"
+                                            val urlToDownload = currentStatus.apkUrl ?: "https://github.com/$UpdateOwner/$UpdateRepo/releases/download/${currentStatus.version}/replay.apk"
                                             val downloadRequest = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
                                                 .setInputData(workDataOf("apk_url" to urlToDownload, "version" to currentStatus.version, "file_size" to currentStatus.size))
                                                 .addTag("update_download")
@@ -706,7 +706,7 @@ suspend fun checkForUpdate(
                 changelogList.add(ChangelogSection(context.getString(R.string.changelog), listOf(subjectLine)))
 
                 val formattedReleaseDate = formatGitHubDate(runUpdatedAt)
-                val apkDownloadUrl = "https://nightly.link/$UpdateOwner/$UpdateRepo/workflows/nightly.yml/main/etc-music-gms-nightly.zip"
+                val apkDownloadUrl = "https://nightly.link/$UpdateOwner/$UpdateRepo/workflows/nightly.yml/main/replay-gms-nightly.zip"
 
                 withContext(Dispatchers.Main) {
                     onSuccess(displayTag, true, changelogList, "~30", formattedReleaseDate, "Bleeding-edge nightly build from main branch.", null, apkDownloadUrl)
@@ -800,7 +800,7 @@ suspend fun checkForUpdate(
                     for (j in 0 until assets.length()) {
                         val asset = assets.getJSONObject(j)
                         val assetName = asset.getString("name")
-                        if (assetName == "etc-music.apk") {
+                        if (assetName == "replay.apk") {
                             val apkSizeInBytes = asset.getLong("size")
                             apkSizeInMB = String.format("%.1f", apkSizeInBytes / (1024.0 * 1024.0))
                             apkDownloadUrl = asset.getString("browser_download_url")

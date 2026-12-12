@@ -42,7 +42,7 @@ class ListenBrainzClientTest {
         assertEquals("Discovery", (meta["release_name"] as JsonPrimitive).content)
         val extra = meta["additional_info"] as JsonObject
         assertEquals(227_000L, (extra["duration_ms"] as JsonPrimitive).longOrNull)
-        assertEquals("ETC Music", (extra["media_player"] as JsonPrimitive).content)
+        assertEquals("REPLAY", (extra["media_player"] as JsonPrimitive).content)
 
         val bare = ListenBrainzClient.buildNowPlayingPayload(
             ScrobbleTrack(artist = "Artist", track = "Song", album = "  ", durationSeconds = 0),

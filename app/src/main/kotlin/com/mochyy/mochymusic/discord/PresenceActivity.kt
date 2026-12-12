@@ -75,7 +75,7 @@ data class PresenceActivity(
         private const val TimeSlackMs = 2_500L
 
         fun build(playing: NowPlaying, chosen: PresenceSettings, nowMs: Long): PresenceActivity {
-            // ETC Music: what the user keeps private is taken out before anything is built, so it can't reach Discord
+            // REPLAY: what the user keeps private is taken out before anything is built, so it can't reach Discord
             val track = playing.copy(
                 title = if (chosen.showSong) playing.title else "",
                 album = if (chosen.showSong) playing.album else null,
@@ -128,7 +128,7 @@ data class PresenceActivity(
     }
 }
 
-/** The page a button opens for [track]: the song itself where ETC Music knows it, a search otherwise; null when there's no real page. */
+/** The page a button opens for [track]: the song itself where REPLAY knows it, a search otherwise; null when there's no real page. */
 fun PresenceButtonTarget.linkFor(track: NowPlaying): String? {
     val query = Uri.encode("${track.title} ${track.artist}".trim())
     return when (this) {

@@ -917,14 +917,17 @@ fun ProfileScreen(navController: NavController) {
                             hasUpdate = hasUpdate,
                             onCardClick = { zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace) },
                         )
-                        Spacer(Modifier.height(12.dp))
-                        MascotBannerCard(
-                            mascotRes = R.drawable.mochy_discord,
-                            eyebrow = stringResource(R.string.profile_join_bar_eyebrow),
-                            title = stringResource(R.string.profile_join_bar_title),
-                            contentDescription = stringResource(R.string.profile_discord_cd),
-                            onClick = { context.openDevUrl(DiscordUrl) },
-                        )
+                        // REPLAY: the community banner goes to REPLAY's own community, and stays hidden until there is one (ETC_COMMUNITY_URL)
+                        com.mochyy.mochymusic.etc.EtcBrand.communityUrl?.let { community ->
+                            Spacer(Modifier.height(12.dp))
+                            MascotBannerCard(
+                                mascotRes = R.drawable.mochy_discord,
+                                eyebrow = stringResource(R.string.profile_join_bar_eyebrow),
+                                title = stringResource(R.string.profile_join_bar_title),
+                                contentDescription = stringResource(R.string.profile_discord_cd),
+                                onClick = { context.openDevUrl(community) },
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                         DeveloperCard(onClick = { zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace) })
                         Spacer(Modifier.height(12.dp))

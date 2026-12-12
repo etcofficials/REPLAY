@@ -55,7 +55,7 @@ object ApkVerifier {
         return file
     }
 
-    /** True only for HTTPS URLs pointing at ETC Music's configured GitHub release channel. */
+    /** True only for HTTPS URLs pointing at REPLAY's configured GitHub release channel. */
     fun isAllowedUpdateUrl(url: String, allowNightlyLink: Boolean = false): Boolean {
         val parsed = url.trim().toHttpUrlOrNull() ?: return false
         if (!parsed.isHttps) return false
@@ -100,7 +100,7 @@ object ApkVerifier {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "etc-music-android")
+                setRequestProperty("User-Agent", "replay-android")
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {

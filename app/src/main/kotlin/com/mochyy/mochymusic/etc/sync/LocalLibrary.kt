@@ -1,5 +1,5 @@
 // LocalLibrary.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.sync
 
@@ -31,7 +31,7 @@ internal fun sha256(text: String): String =
     MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
 /**
- * Reads the parts of Mochy's library ETC Cloud carries and writes cloud records back into it. Only songs from
+ * Reads the parts of Mochy's library REPLAY Cloud carries and writes cloud records back into it. Only songs from
  * online sources travel: a local file's id is a path on one phone and means nothing on another, so local songs,
  * local albums and local artists stay out (playlists keep their other songs).
  */

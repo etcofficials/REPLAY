@@ -410,7 +410,7 @@ private fun PictureView(picture: PresencePicture) {
             Box(fill.background(colorResource(R.color.ic_launcher_background))) {
                 Image(
                     painter = painterResource(R.drawable.ic_launcher_mark),
-                    contentDescription = "ETC Music",
+                    contentDescription = "REPLAY",
                     contentScale = ContentScale.Crop,
                     // the launcher picture has a safe margin around it, the github copy is cropped the same
                     modifier =

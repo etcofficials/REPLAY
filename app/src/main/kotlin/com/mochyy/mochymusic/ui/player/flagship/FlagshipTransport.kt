@@ -7,6 +7,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -85,6 +89,16 @@ private const val TenSecondsMs = 10_000L
 private val ButtonTouch = 76.dp
 private val TenSkipTouch = 58.dp
 
+// REPLAY's row: where each control's centre sits, and its sizes. Compact, but every target stays at least 48dp
+private val ReplayCentres = floatArrayOf(0.1f, 0.295f, 0.5f, 0.705f, 0.9f)
+private val ReplayPlayCircle = 64.dp
+private val ReplayPlayTouch = 72.dp
+private val ReplayPlayGlyph = 22.dp
+private val ReplaySkipGlyph = 18.dp
+private val ReplaySkipTouch = 52.dp
+private val ReplayChipTouch = 48.dp
+private val ReplayChip = 40.dp
+
 // the play buttons and both skips, as the new flagship lays them out; reads the player itself
 @Composable
 fun FlagshipTransportRow(
@@ -145,6 +159,52 @@ fun FlagshipTransportRow(
                         holdLabel = "2×", holdPulseMs = 420L,
                         description = stringResource(R.string.flagship_next),
                         touch = threeTouch,
+                    )
+                }
+            }
+            FlagshipTransportLayout.REPLAY -> {
+                val accent = com.mochyy.mochymusic.ui.theme.ArtworkPalette.from(com.mochyy.mochymusic.LocalArtworkColor.current).accent
+                // the glyphs keep the flagship's own shapes, sized for the smaller row
+                val skipUnit = ReplaySkipGlyph / shapes.skipSize.height
+                val playUnit = ReplayPlayGlyph / shapes.playSize.height
+                SlotRow(ReplayCentres) {
+                    ReplayChipButton(
+                        icon = R.drawable.shuffle,
+                        active = transportState.shuffleModeEnabled,
+                        accent = accent,
+                        onClick = playerConnection::toggleShuffle,
+                        description = stringResource(R.string.shuffle),
+                    )
+                    SkipButton(
+                        shapes = shapes, unit = skipUnit, backwards = true,
+                        enabled = transportState.canSkipPrevious,
+                        onClick = playerConnection::seekToPrevious,
+                        onHoldStart = { holdSpeed.start(HoldSlowFactor) },
+                        onHoldEnd = holdSpeed::end,
+                        holdLabel = "0.5\u00D7", holdPulseMs = 900L,
+                        description = stringResource(R.string.flagship_previous),
+                        touch = ReplaySkipTouch,
+                    )
+                    ReplayPlayButton(
+                        shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
+                        accent = accent, onClick = onPlayPause,
+                    )
+                    SkipButton(
+                        shapes = shapes, unit = skipUnit, backwards = false,
+                        enabled = transportState.canSkipNext,
+                        onClick = playerConnection::seekToNext,
+                        onHoldStart = { holdSpeed.start(HoldFastFactor) },
+                        onHoldEnd = holdSpeed::end,
+                        holdLabel = "2\u00D7", holdPulseMs = 420L,
+                        description = stringResource(R.string.flagship_next),
+                        touch = ReplaySkipTouch,
+                    )
+                    ReplayChipButton(
+                        icon = if (transportState.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat,
+                        active = transportState.repeatMode != Player.REPEAT_MODE_OFF,
+                        accent = accent,
+                        onClick = playerConnection::toggleRepeat,
+                        description = stringResource(R.string.flagship_repeat),
                     )
                 }
             }
@@ -219,6 +279,150 @@ fun FlagshipTransportRow(
                     }
                 }
             }
+        }
+    }
+}
+
+// REPLAY: play in a glass circle; its ring takes the artwork's colour, turns once and brightens when the music
+// starts or stops, and is otherwise still, so it draws nothing extra while a song plays or the player is closed
+@Composable
+private fun ReplayPlayButton(
+    shapes: TransportShapes,
+    unit: Dp,
+    playing: Boolean,
+    ended: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val press = pressScale(source)
+    val glyph = rememberPlayGlyph(playing)
+    val description = stringResource(if (playing) R.string.flagship_pause else R.string.flagship_play)
+    val spin = remember { Animatable(0f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(playing) {
+        if (first) {
+            first = false
+            return@LaunchedEffect
+        }
+        spin.snapTo(0f)
+        spin.animateTo(1f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+    }
+    val glow by animateFloatAsState(
+        targetValue = if (playing) 1f else 0.5f,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "replayRingGlow",
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(ReplayPlayTouch)
+            .graphicsLayer {
+                val s = press()
+                scaleX = s
+                scaleY = s
+            }
+            .clickable(interactionSource = source, indication = RemoteFocus, onClick = onClick)
+            .semantics {
+                contentDescription = description
+                role = Role.Button
+            }
+            .drawBehind {
+                val ringWidth = 2.dp.toPx()
+                rotate(spin.value * 360f) {
+                    drawCircle(
+                        brush = Brush.sweepGradient(
+                            listOf(
+                                accent.copy(alpha = 0f),
+                                accent.copy(alpha = 0.85f * glow),
+                                Color.White.copy(alpha = 0.75f * glow),
+                                accent.copy(alpha = 0.35f * glow),
+                                accent.copy(alpha = 0f),
+                            ),
+                        ),
+                        radius = size.minDimension / 2f - ringWidth,
+                        style = Stroke(width = ringWidth),
+                    )
+                }
+            },
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(ReplayPlayCircle)
+                .graphicsLayer {
+                    val s = glyph.squash.value
+                    scaleX = 0.9f + 0.1f * s
+                    scaleY = 0.9f + 0.1f * s
+                }
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.07f))))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+        ) {
+            if (ended) {
+                Image(
+                    painter = painterResource(R.drawable.replay),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.size(ReplayPlayGlyph),
+                )
+            } else {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBehind { drawPlayGlyph(shapes, glyph, unit.toPx(), Color.White) },
+                )
+            }
+        }
+    }
+}
+
+// REPLAY: shuffle and repeat as small glass chips, lit with the artwork's colour while on
+@Composable
+private fun ReplayChipButton(
+    icon: Int,
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    description: String,
+) {
+    val source = remember { MutableInteractionSource() }
+    val press = pressScale(source)
+    val lit by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "replayChipLit",
+    )
+    val chipShape = RoundedCornerShape(13.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(ReplayChipTouch)
+            .graphicsLayer {
+                val s = press()
+                scaleX = s
+                scaleY = s
+            }
+            .clickable(interactionSource = source, indication = RemoteFocus, onClick = onClick)
+            .semantics {
+                contentDescription = description
+                role = Role.Switch
+            },
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(ReplayChip)
+                .clip(chipShape)
+                .background(androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.07f), accent.copy(alpha = 0.3f), lit))
+                .border(1.dp, Color.White.copy(alpha = 0.1f + 0.2f * lit), chipShape),
+        ) {
+            Image(
+                painter = painterResource(icon),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.72f + 0.28f * lit)),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -627,6 +831,7 @@ fun TransportLayoutPreview(layout: FlagshipTransportLayout, modifier: Modifier =
         when (layout) {
             FlagshipTransportLayout.TEN_SECONDS -> TenSecondsIcon(DpSize(unit * TenIconWidth, unit * TenIconHeight))
             FlagshipTransportLayout.QUEUE_REPEAT -> QueueIcon(DpSize(unit * QueueIconSize, unit * QueueIconSize))
+            FlagshipTransportLayout.REPLAY -> SmallIcon(R.drawable.shuffle)
             FlagshipTransportLayout.THREE -> {}
         }
         StillSkip(shapes, unit, backwards = true)
@@ -649,6 +854,7 @@ fun TransportLayoutPreview(layout: FlagshipTransportLayout, modifier: Modifier =
         when (layout) {
             FlagshipTransportLayout.TEN_SECONDS -> TenSecondsIcon(DpSize(unit * TenIconWidth, unit * TenIconHeight))
             FlagshipTransportLayout.QUEUE_REPEAT -> RepeatIcon(DpSize(unit * RepeatIconWidth, unit * RepeatIconHeight))
+            FlagshipTransportLayout.REPLAY -> SmallIcon(R.drawable.repeat)
             FlagshipTransportLayout.THREE -> {}
         }
     }
@@ -676,10 +882,10 @@ internal fun TransportStill(layout: FlagshipTransportLayout, modifier: Modifier 
         }
         val circle = (unit * TenCircle).coerceAtMost(maxWidth * 0.19f)
         SlotRow(TenCentres) {
-            if (layout == FlagshipTransportLayout.TEN_SECONDS) {
-                TenSecondsIcon(DpSize(unit * TenIconWidth, unit * TenIconHeight))
-            } else {
-                QueueIcon(DpSize(unit * QueueIconSize, unit * QueueIconSize))
+            when (layout) {
+                FlagshipTransportLayout.TEN_SECONDS -> TenSecondsIcon(DpSize(unit * TenIconWidth, unit * TenIconHeight))
+                FlagshipTransportLayout.REPLAY -> SmallIcon(R.drawable.shuffle)
+                else -> QueueIcon(DpSize(unit * QueueIconSize, unit * QueueIconSize))
             }
             StillSkip(shapes, unit, backwards = true)
             Box(
@@ -697,6 +903,16 @@ internal fun TransportStill(layout: FlagshipTransportLayout, modifier: Modifier 
             }
         }
     }
+}
+
+@Composable
+private fun SmallIcon(icon: Int) {
+    Image(
+        painter = painterResource(icon),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.8f)),
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable

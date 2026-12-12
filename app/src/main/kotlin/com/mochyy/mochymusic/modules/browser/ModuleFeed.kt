@@ -174,13 +174,13 @@ class ModuleFeed @Inject constructor(
             .build()
     }
 
-    /** back from the browser with etc-music-modules://signed-in; true when it carried a session from the sign-in started here */
+    /** back from the browser with replay-modules://signed-in; true when it carried a session from the sign-in started here */
     fun finishSignIn(redirect: Uri): Boolean {
         if (!isSetUp || !isAllowed()) {
             prefs.edit { remove(StateKey) }
             return false
         }
-        if (redirect.scheme != "etc-music-modules" || redirect.host != "signed-in") return false
+        if (redirect.scheme != "replay-modules" || redirect.host != "signed-in") return false
         val stored = prefs.getString(StateKey, null) ?: return false
         val sep = stored.indexOf('|')
         val createdAt = if (sep > 0) stored.substring(0, sep).toLongOrNull() ?: 0L else 0L
@@ -404,7 +404,8 @@ class ModuleFeed @Inject constructor(
 
     companion object {
         // the worker's address (see the mochy-module-feed project); blank makes the browser say it isn't set up
-        const val FeedUrl = "https://feed.mochy.fun"
+        // REPLAY: blank, as upstream asks of forks: the feed only answers official Mochy builds, so its card and store stay out of REPLAY
+        const val FeedUrl = ""
         // Discord OAuth2 callback is registered on the workers.dev host; /login shares the same worker and session store
         const val LoginUrl = "https://mochy-module-feed.mochyy.workers.dev"
         // public r2 host for store icons and pictures so image loads skip the worker

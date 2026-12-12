@@ -1,7 +1,7 @@
-ETC Music
+REPLAY
 Copyright (C) 2026 ETC Labs, for the ETC Labs modifications listed below.
 
-ETC Music is a modified version of Mochy Music by realidkroo
+REPLAY is a modified version of Mochy Music by realidkroo
 (https://github.com/realidkroo/mochy-music), forked at upstream commit 9c90c46d
 (Mochy 10.2.1, build 1321, December 2026). It is distributed under the GNU General
 Public License version 3, the same licence as Mochy; the full text is in LICENSE.
@@ -18,14 +18,14 @@ Mochy, and from the projects Mochy is built on, keeps its original authors and n
 What ETC Labs changed (see docs/etc/ for the details and the full file list):
 
   - the app's name, icon, splash, launcher label, store text and in-app branding
-    (Mochy -> ETC Music), with credit to Mochy kept in the README, About screen,
+    (Mochy -> REPLAY), with credit to Mochy kept in the README, About screen,
     store text, this file and the source headers
-  - its own Android application id (com.etclabs.etcmusic), so it installs next to Mochy
+  - its own Android application id (com.etclabs.replay), so it installs next to Mochy
   - its own update channel, Discord presence branding and URL schemes, so it never
     offers Mochy's releases as its own or catches Mochy's sign-ins
   - a first-start screen for bringing a Mochy library over from a Mochy export or backup
-  - ETC Account (optional Google sign-in) and ETC Cloud (optional sync of playlists,
+  - REPLAY Account (optional Google sign-in) and REPLAY Cloud (optional sync of playlists,
     likes, saved albums and artists, history and settings through Supabase)
 
-Under GPL-3.0, anyone who receives an ETC Music binary is entitled to its complete
+Under GPL-3.0, anyone who receives a REPLAY binary is entitled to its complete
 corresponding source code, including these changes.

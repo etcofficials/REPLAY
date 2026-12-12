@@ -582,7 +582,7 @@ private fun ColumnScope.AboutSheetContent(
                     text = stringResource(R.string.about_support_me),
                     onClick = { popup.showSupportSheet() },
                 )
-                // ETC Music's own source once ETC_SOURCE_URL is set; until then the button says it's Mochy's
+                // REPLAY's own source once ETC_SOURCE_URL is set; until then the button says it's Mochy's
                 val etcSource = com.mochyy.mochymusic.etc.EtcBrand.sourceUrl
                 AboutPillRow(
                     text = stringResource(if (etcSource != null) R.string.about_github else R.string.etc_about_source_upstream),

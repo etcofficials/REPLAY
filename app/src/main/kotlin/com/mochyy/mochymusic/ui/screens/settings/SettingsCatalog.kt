@@ -42,8 +42,9 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("storage", "storage_settings", R.string.storage, R.drawable.storage),
     SettingsCategoryDef("security", SecuritySettingsRoute, R.string.security_settings, R.drawable.security),
     SettingsCategoryDef("integrations", IntegrationsRoute, R.string.integrations, R.drawable.integration),
-    // ETC Music
+    // REPLAY
     SettingsCategoryDef("etc_account", com.mochyy.mochymusic.etc.account.EtcAccountRoute, R.string.etc_account, R.drawable.person),
+    SettingsCategoryDef("etc_performance", com.mochyy.mochymusic.etc.settings.PerformanceRoute, R.string.etc_performance, R.drawable.speed),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
     SettingsCategoryDef("module_store", ModuleBrowserRoute, R.string.settings_module_store, R.drawable.puzzle),
@@ -239,8 +240,9 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Provider order", "Audio Lab", "audio_quality", "source order apple music monochrome youtube priority"),
     SettingsEntry("YouTube Music", "Audio Lab", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
 
-    // ETC Music
-    SettingsEntry("ETC Account", "ETC Account", com.mochyy.mochymusic.etc.account.EtcAccountRoute, "etc account cloud sync google sign in backup devices delete", R.string.etc_account),
+    // REPLAY
+    SettingsEntry("Performance & Battery", "Performance & Battery", com.mochyy.mochymusic.etc.settings.PerformanceRoute, "performance battery speed lag smooth animation waveform background sync cache data power", R.string.etc_performance),
+    SettingsEntry("REPLAY Account", "REPLAY Account", com.mochyy.mochymusic.etc.account.EtcAccountRoute, "etc account cloud sync google sign in backup devices delete", R.string.etc_account),
 
     // Integrations
     SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),

@@ -1,5 +1,5 @@
 // EtcAccount.kt
-// ETC Labs addition. ETC Music is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
+// ETC Labs addition. REPLAY is built on Mochy Music by realidkroo (github.com/realidkroo/mochy-music), GPL-3.0.
 
 package com.mochyy.mochymusic.etc.account
 
@@ -25,7 +25,7 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Where signing in to an ETC Account is, for the account page. */
+/** Where signing in to a REPLAY Account is, for the account page. */
 sealed interface EtcSignIn {
     data object Idle : EtcSignIn
     /** Google's page is open in the browser */
@@ -35,7 +35,7 @@ sealed interface EtcSignIn {
     data class Failed(val message: String) : EtcSignIn
 }
 
-/** a signed-in ETC Account: Supabase's session for it, and what Google shared about the person */
+/** a signed-in REPLAY Account: Supabase's session for it, and what Google shared about the person */
 data class EtcSession(
     val accessToken: String,
     val refreshToken: String,
@@ -82,13 +82,13 @@ data class EtcSession(
 }
 
 /**
- * ETC Account: optional sign-in with Google, through Supabase Auth.
+ * REPLAY Account: optional sign-in with Google, through Supabase Auth.
  *
- * The sign-in happens on Google's own page in the browser (OAuth with PKCE), so ETC Music never sees a Google
+ * The sign-in happens on Google's own page in the browser (OAuth with PKCE), so REPLAY never sees a Google
  * password and ships no secret. Supabase checks Google's answer on its server and hands back its own session for
- * the user; every ETC Cloud call carries that session's access token, which Supabase verifies before Row Level
+ * the user; every REPLAY Cloud call carries that session's access token, which Supabase verifies before Row Level
  * Security lets the call near any data. Tokens are kept sealed with the app's keystore-backed SecretVault.
- * Nothing in ETC Music needs an account: playback and the local library work the same without one.
+ * Nothing in REPLAY needs an account: playback and the local library work the same without one.
  */
 @Singleton
 class EtcAccount @Inject constructor(
@@ -106,7 +106,7 @@ class EtcAccount @Inject constructor(
 
     val isConfigured: Boolean get() = Supabase.isConfigured
 
-    /** the page to open in the browser; the pkce verifier is saved first since android may close ETC Music meanwhile */
+    /** the page to open in the browser; the pkce verifier is saved first since android may close REPLAY meanwhile */
     fun signInUri(): Uri {
         val verifier = Pkce.randomCode(48)
         prefs.edit(commit = true) { putString(VerifierKey, SecretVault.seal(verifier, VaultDomain)) }
@@ -128,7 +128,7 @@ class EtcAccount @Inject constructor(
         if (_signIn.value is EtcSignIn.Failed) _signIn.value = EtcSignIn.Idle
     }
 
-    /** called by EtcAuthActivity with etc-music-auth://callback?code=... */
+    /** called by EtcAuthActivity with replay-auth://callback?code=... */
     fun handleRedirect(redirect: Uri) {
         scope.launch { finish(redirect) }
     }
@@ -161,7 +161,7 @@ class EtcAccount @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(Tag).w(e, "ETC Account sign-in failed")
+            Timber.tag(Tag).w(e, "REPLAY Account sign-in failed")
             _signIn.value = EtcSignIn.Failed("Couldn't finish signing in. Check your connection and try again.")
         }
     }
@@ -217,7 +217,7 @@ class EtcAccount @Inject constructor(
     }
 
     /**
-     * Deletes the ETC Account and everything ETC Cloud holds for it, through the delete-account Edge Function (the
+     * Deletes the REPLAY Account and everything REPLAY Cloud holds for it, through the delete-account Edge Function (the
      * only place the service-role key exists). Local music, playlists and history on this phone stay.
      */
     suspend fun deleteAccount(): Result<Unit> = runCatching {
@@ -251,6 +251,6 @@ class EtcAccount @Inject constructor(
         private const val VaultDomain = "etc_account"
 
         /** must be listed under Authentication, URL Configuration, Redirect URLs in the Supabase project */
-        const val RedirectUri = "etc-music-auth://callback"
+        const val RedirectUri = "replay-auth://callback"
     }
 }

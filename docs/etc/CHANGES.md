@@ -22,9 +22,9 @@ work is on branch **`etc-music`**. `git diff upstream/main` shows every change b
 
 | File | Change |
 |---|---|
-| `app/build.gradle.kts` | credit header; `applicationId` `com.mochy.mochymusic` → `com.etclabs.etcmusic` (namespace unchanged); Discord placeholder scheme `etc-music-discord-unset`; new optional `ETC_*` BuildConfig fields |
+| `app/build.gradle.kts` | credit header; `applicationId` `com.mochy.mochymusic` → `com.etclabs.replay` (namespace unchanged); Discord placeholder scheme `etc-music-discord-unset`; new optional `ETC_*` BuildConfig fields |
 | `settings.gradle.kts` | root project name `etc-music` |
-| `app/src/main/AndroidManifest.xml` | `etc-music-backup://` and `etc-music-modules://` schemes so ETC never catches Mochy's sign-ins; `EtcAuthActivity` for `etc-music-auth://callback`; comment on the Mochy package query |
+| `app/src/main/AndroidManifest.xml` | `replay-backup://` and `replay-modules://` schemes so ETC never catches Mochy's sign-ins; `EtcAuthActivity` for `replay-auth://callback`; comment on the Mochy package query |
 | `res/xml/shortcuts.xml`, `src/debug/res/xml/shortcuts.xml` | shortcut target package → ETC ids (the debug one was wrong upstream) |
 | `res/xml/backup_rules.xml`, `data_extraction_rules.xml` | ETC session and sync state never backed up or transferred |
 | `etc/EtcBrand.kt` (new) | ETC name and configurable links |
@@ -33,34 +33,34 @@ work is on branch **`etc-music`**. `git diff upstream/main` shows every change b
 
 | File | Change |
 |---|---|
-| `res/values*/**/*.xml` (39 English files, 272 translation files) | "Mochy" → "ETC Music" where it means this app, by `tools/etc-rebrand/rebrand_strings.py`; upstream-only mentions (Mochy's Bar, Module Store, pack signing key, credits, donation) kept; hand-written text for mixed strings |
+| `res/values*/**/*.xml` (39 English files, 272 translation files) | "Mochy" → "REPLAY" where it means this app, by `tools/etc-rebrand/rebrand_strings.py`; upstream-only mentions (Mochy's Bar, Module Store, pack signing key, credits, donation) kept; hand-written text for mixed strings |
 | `res/values/etc_strings.xml` (new) | ETC credit, migration, account, cloud and Discord privacy strings |
 | `res/drawable/ic_launcher_mark, ic_launcher_foreground, ic_launcher_monochrome, ic_launcher_outline_dark, ic_mochy_mark, mochy_notification, ic_splash_mark, nav_mochy_outline, nav_mochy_filled, mochy_icon` | ETC "E" mark, same file names and coordinate boxes, by `tools/etc-rebrand/make_icons.py` |
 | `res/values/ic_launcher_background.xml` | ETC violet `#5B34F2` |
 | `res/mipmap-*/ic_launcher*.png`, `tv_banner.png`, `ic_launcher-playstore.png`, `assets/icon.png`, `fastlane/.../icon.png` | rendered ETC icons and TV banner |
-| `assets/discord/v1/etc-music.png` (new) | Discord logo picture |
+| `assets/discord/v1/replay.png` (new) | Discord logo picture |
 | `ui/launch/LaunchIntro.kt` | splash-to-home animation draws the ETC mark |
 | `ui/screens/update/AboutSheet.kt` | source button opens ETC's source (or says it's Mochy's); "Started life as a fork of Mochy Music by realidkroo" row |
-| `App.kt` | credit header; ETC Cloud scheduling on start/leave |
+| `App.kt` | credit header; REPLAY Cloud scheduling on start/leave |
 | `README.md`, `NOTICE` (new), `fastlane/metadata/android/en-US/*.txt` | ETC description with credit; original README kept below |
-| User-visible Kotlin text: `MainActivity.kt`, `backend/CatalogBackend.kt`, `importer/transfer/TransferImport.kt`, `importer/ServiceHistoryArchive.kt`, `modules/pack/sandbox/PackSandboxService.kt`, `modules/web/WebModule.kt`, `link/LinkPairingDoor.kt`, `link/phone/PhoneLinkHost.kt`, `link/phone/PhonePairing.kt`, `link/tv/TvControl.kt`, `link/tv/TvPairing.kt` | messages and device names say ETC Music |
-| Folders and tags: `link/phone/ComputerCopy.kt`, `playback/StoragePlaces.kt`, `playback/DownloadExporter.kt`, `playback/ExportTags.kt`, `backup/WebDavCloud.kt` | `Music/ETC Music`, `etc-music-preserve`, `ETC Music Backups`, vendor tag |
-| `backup/BackupNames` in `backup/BackupCloud.kt`, `backup/CloudOAuth.kt` | ETC writes and trims only `etc-music-backup-*`, so it never deletes a Mochy backup in a shared folder; still lists Mochy's |
-| User agents / app names sent to services: `scrobble/ListenBrainzClient.kt`, `api/OpenRouter*.kt`, `eq/autoeq/AutoEqRepository.kt`, `modules/GitHubReleases.kt`, `modules/web/WebModule.kt` | identify as ETC Music |
-| `playback/voice/VoiceRequest.kt` | "play … on ETC Music" (and still "on Mochy") |
+| User-visible Kotlin text: `MainActivity.kt`, `backend/CatalogBackend.kt`, `importer/transfer/TransferImport.kt`, `importer/ServiceHistoryArchive.kt`, `modules/pack/sandbox/PackSandboxService.kt`, `modules/web/WebModule.kt`, `link/LinkPairingDoor.kt`, `link/phone/PhoneLinkHost.kt`, `link/phone/PhonePairing.kt`, `link/tv/TvControl.kt`, `link/tv/TvPairing.kt` | messages and device names say REPLAY |
+| Folders and tags: `link/phone/ComputerCopy.kt`, `playback/StoragePlaces.kt`, `playback/DownloadExporter.kt`, `playback/ExportTags.kt`, `backup/WebDavCloud.kt` | `Music/REPLAY`, `replay-preserve`, `REPLAY Backups`, vendor tag |
+| `backup/BackupNames` in `backup/BackupCloud.kt`, `backup/CloudOAuth.kt` | ETC writes and trims only `replay-backup-*`, so it never deletes a Mochy backup in a shared folder; still lists Mochy's |
+| User agents / app names sent to services: `scrobble/ListenBrainzClient.kt`, `api/OpenRouter*.kt`, `eq/autoeq/AutoEqRepository.kt`, `modules/GitHubReleases.kt`, `modules/web/WebModule.kt` | identify as REPLAY |
+| `playback/voice/VoiceRequest.kt` | "play … on REPLAY" (and still "on Mochy") |
 
 ## Updates
 
 | File | Change |
 |---|---|
-| `core/updater/GithubUpdates.kt`, `mochyupdater.kt`, `ApkVerifier.kt` | updates come only from `ETC_UPDATE_REPO`; blank means no update checks and no update URL is accepted, so a Mochy release is never offered as ETC Music's |
+| `core/updater/GithubUpdates.kt`, `mochyupdater.kt`, `ApkVerifier.kt` | updates come only from `ETC_UPDATE_REPO`; blank means no update checks and no update URL is accepted, so a Mochy release is never offered as REPLAY's |
 
 ## Discord
 
 `discord/PresenceText.kt`, `PresenceSettings.kt`, `PresenceActivity.kt`, `PresenceImages.kt`, `DiscordPresence.kt`,
 `DiscordGateway.kt`, `DiscordAuth.kt`, `SpinningArtwork.kt`, `UploadedPictures.kt`,
 `ui/screens/settings/integrations/discord/DiscordScreen.kt`, `DiscordPreview.kt`, `etc/EtcPreferenceKeys.kt` (new):
-ETC Music name, logo and button; buttons without a real page are dropped; privacy switches. Details in
+REPLAY name, logo and button; buttons without a real page are dropped; privacy switches. Details in
 [DISCORD.md](DISCORD.md).
 
 ## Migration
@@ -69,7 +69,7 @@ ETC Music name, logo and button; buttons without a real page are dropped; privac
 `ui/screens/setup/SetupWizardScreen.kt` (new first-start step); `importer/transfer/TransferImport.kt` (report counts);
 `MainActivity.kt` (report dialog). Details in [MIGRATION.md](MIGRATION.md).
 
-## ETC Account and ETC Cloud
+## REPLAY Account and REPLAY Cloud
 
 `etc/account/*`, `etc/cloud/Supabase.kt`, `etc/sync/*` (new); `ui/screens/NavigationBuilder.kt`,
 `ui/screens/settings/SettingsCatalog.kt`, `ui/screens/settings/MochySettingsScreen.kt` (settings entry);
@@ -79,7 +79,7 @@ ETC Music name, logo and button; buttons without a real page are dropped; privac
 ## Tests
 
 `app/src/test/.../security/AppSecurityHardeningTest.kt` (update URLs follow the ETC channel, Mochy's are refused),
-`app/src/test/.../scrobble/ListenBrainzClientTest.kt` (player name ETC Music).
+`app/src/test/.../scrobble/ListenBrainzClientTest.kt` (player name REPLAY).
 
 ## Repository
 
@@ -95,3 +95,21 @@ ETC Music name, logo and button; buttons without a real page are dropped; privac
   where the packs Mochy offers during setup come from.
 - Mochy's support/donation page, lead-developer credits and contributor list stay Mochy's and are labelled as such.
 - fastlane phone screenshots still show Mochy's UI (identical layout, Mochy branding) until ETC screenshots are taken.
+
+## REPLAY phase (after tag `etc-music-phase1`)
+
+Run `git diff etc-music-phase1` for the exact changes. In short:
+
+| Area | Files |
+|---|---|
+| Identity | `app/build.gradle.kts` (id `com.etclabs.replay`, `ETC_COMMUNITY_URL`), `settings.gradle.kts`, `AndroidManifest.xml` (`replay-*` schemes), `res/xml/shortcuts.xml`, `src/debug/res/xml/shortcuts.xml`, `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`, `etc/EtcBrand.kt` |
+| Strings | `res/values*/**/*.xml` (39 English files + 272 translation files via `tools/etc-rebrand/rebrand_strings.py`), `res/values/etc_strings.xml` |
+| Code text and names | the 60 Kotlin files that said ETC Music, ETC Account or ETC Cloud (folders, backup names, user agents, Discord, updater asset names, cloud and account messages) |
+| Logo | `tools/etc-rebrand/make_icons.py`; `res/drawable/ic_launcher_*`, `ic_mochy_mark`, `mochy_notification`, `ic_splash_mark`, `nav_mochy_*`, `mochy_icon`; `res/values/ic_launcher_background.xml`; `res/mipmap-*/*.png`; `ic_launcher-playstore.png`; `assets/icon.png`; `assets/discord/v1/replay.png` (replaces `etc-music.png`); fastlane icon |
+| Opening animation | `ui/launch/LaunchIntro.kt` |
+| Player | `constants/PreferenceKeys.kt` (`FlagshipTransportLayout.REPLAY`), `ui/player/flagship/FlagshipTransport.kt`, `ui/player/PlayerProgressSlider.kt`, `etc/player/ReplayWaveform.kt` (new), defaults in `ui/player/BottomSheetPlayer.kt`, `ui/player/studio/StudioPreviews.kt`, `ui/screens/setup/onboarding/TutorialPlayer.kt`, labels in `ui/player/studio/StudioSheets.kt` |
+| Performance & Battery | `etc/settings/PerformanceScreen.kt` (new), `etc/EtcPreferenceKeys.kt`, `etc/sync/EtcCloudSyncWorker.kt` (schedule choice), `App.kt` (start-up check off the main thread), settings entry in `ui/screens/NavigationBuilder.kt`, `ui/screens/settings/SettingsCatalog.kt`, `ui/screens/settings/MochySettingsScreen.kt` |
+| Mochy-only services | `modules/browser/ModuleFeed.kt` (`FeedUrl` blank), `ui/screens/settings/ProfileScreen.kt` (community banner only with `ETC_COMMUNITY_URL`) |
+| Migration wording | `res/values/etc_strings.xml` ("Switching from Mochy?", "Import Existing Backup"), `etc/migration/MochyMigrationPage.kt` and `MigrationReport.kt` (recognise Mochy 8.x and REPLAY exports) |
+| Voice | `playback/voice/VoiceRequest.kt` ("play … on REPLAY") |
+| Docs | `README.md`, `NOTICE`, fastlane text, `docs/etc/*` (new `REPLAY.md`, `STATUS.md`) |
