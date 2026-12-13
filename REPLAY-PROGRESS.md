@@ -36,13 +36,13 @@ Last updated: 13 Dec 2026, phase 6, autonomous run.
       (`replay6-unit-tests.log`)
 - [x] Merge SQL: 17/17 (`replay6-merge-sql-test.log`)
 - [x] Edge Functions parse: 5/5 (`replay6-edge-syntax.log`)
-- [ ] Lint (`replay6-lint.log`): running
+- [ ] Lint (`replay6-lint.log`): **not finished.** Claude Code stopped it twice because the PC ran critically low on memory (it was still in the Kotlin compile step, about 30 min in)
 
 ### Remaining
 - [ ] Lint result: fix anything new in REPLAY code
-- [ ] Compare remaining reference images with the screens (Settings in particular) and close the gaps
+- [x] All 10 reference images checked against the screens (Home, Welcome, profile creation, REPLAY ID card, Profile, Library, Search, Lyrics, Now Playing, icon). There's no Settings reference: Settings keeps Mochy's layout, REPLAY-branded, with the REPLAY sections
 - [ ] Regression compile and unit tests after any further change
-- [ ] Commit phase 6
+- [x] Committed phase 6 (`22ff0218`)
 - [ ] Final FAST build → `build-output/REPLAY-fast.apk` (phase 5 is already backed up as `REPLAY-fast-phase5-backup.apk`)
 - [ ] Verify the APK: package `com.etclabs.replay`, label REPLAY, signature, SHA-256, size
 - [ ] BUILD-REPORT.md, PERFORMANCE-REPORT.md; update TEST-REPORT.md with lint and build results
@@ -67,6 +67,10 @@ Last updated: 13 Dec 2026, phase 6, autonomous run.
 `reports/`: RECOMMENDATION-REPORT.md, MIGRATION-REPORT.md, INTEGRATION-REPORT.md, TEST-REPORT.md,
 PHYSICAL-DEVICE-TESTS.md. BUILD-REPORT.md and PERFORMANCE-REPORT.md are written after the final build.
 
-## Exact next step
-Read `build-output/replay6-lint.log` (it ends with `GRADLE_EXIT n`). If lint ran, look at
-`app/build/reports/lint-results-arm64FossFast.*` for issues in `etc/` files.
+## Exact next step (memory permitting: close other apps first; run ONE Gradle job at a time)
+1. When asked, rerun lint: `./gradlew :app:lintArm64FossFast -Pkotlin.compiler.execution.strategy=in-process > build-output/replay6-lint.log`.
+   If memory keeps running out, skip lint and record that, since the compile and unit tests have passed.
+2. Final FAST build: `./gradlew :app:assembleArm64FossFast -Pkotlin.compiler.execution.strategy=in-process > build-output/replay-fast-build-7.log`,
+   then copy `app/build/outputs/apk/arm64Foss/fast/*.apk` to `build-output/REPLAY-fast.apk` (the phase 5 APK is already backed up).
+3. Verify the APK (aapt2 dump badging: package and label; apksigner verify; sha256sum; size), then write BUILD-REPORT.md and
+   PERFORMANCE-REPORT.md, and fill in the lint and build rows of TEST-REPORT.md.
