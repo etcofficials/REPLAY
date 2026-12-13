@@ -11,7 +11,10 @@ a real phone. Nothing is listed as working that wasn't watched.
 | ETC Music debug (previous phase) | built, installed on a Galaxy A36 (Android 17) | `build-output/ETC-Music-10.2.1-arm64-foss-debug-build2.apk` |
 | REPLAY debug, arm64, FOSS flavour | **built** 12 Dec 2026 22:20 (35 min, no compile errors), package `com.etclabs.replay.debug`, label "REPLAY Debug", v2-signed with the debug key, SHA-256 `4fc3dcc1e6d1b939d52bf46d70620f20ffc978614fe39ff39eb98485b6fb627d` | `build-output/REPLAY-debug.apk` (log `build-output/replay-build-1.log`) |
 
-The REPLAY APK was built only. On ETC Labs' instruction it was **not installed or run on any device** in this phase.
+| REPLAY fast, arm64, FOSS flavour | **built** 13 Dec 2026 06:39 (40 min, no compile errors), package `com.etclabs.replay.fast`, label "REPLAY Fast", not debuggable, profileable, baseline profile included, no R8, v2-signed with the debug key, SHA-256 `ea1f96a05ee8ee76a4ee92b02424693beaac0c49ac13f3c0d77426a359bea68c` | `build-output/REPLAY-fast.apk` (log `build-output/replay-fast-build-1.log`) |
+
+The REPLAY APKs were built only. On ETC Labs' instruction they were **not installed or run on any device** in this phase.
+The fast build is the one to judge smoothness on; it installs next to the debug build as a separate app.
 
 ## Seen working (ETC Music build, previous phase, Galaxy A36 / Android 17)
 
