@@ -376,7 +376,10 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
     val showing = rememberStyleShowing()
     val obscured = LocalAppContentObscured.current
     val running by remember(preview) { derivedStateOf { !preview && showing() && !obscured.value } }
-    val clock = rememberAmbientClock(running = running)
+    val connection = LocalPlayerConnection.current
+    val playing = connection?.isPlaying?.collectAsState()?.value == true
+    // everything keeps moving while paused, at 15 steps a second instead of 30, so a paused player left open costs half
+    val clock = rememberAmbientClock(running = running, paceMillis = if (playing) 30L else 62L)
     val colors = rememberAmbientColors()
     FollowPicture(colors, track.artwork)
     val paletteState = remember(colors) { derivedStateOf { paletteOf(colors) } }
@@ -384,8 +387,6 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
     val motion by com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.etc.EtcWaveformMotionKey, true)
     val pulse = rememberReplayPulse(enabled = !preview && motion)
     val position = rememberLivePosition(animated = !preview)
-    val connection = LocalPlayerConnection.current
-    val playing = connection?.isPlaying?.collectAsState()?.value == true
 
     val transportLook = remember(palette, clock, pulse) {
         ReplayTransportLook(
@@ -778,8 +779,9 @@ private fun ReplayTabs(state: TabState, palette: () -> ReplayPalette, modifier: 
 
 // ---- artwork ------------------------------------------------------------------------------------
 
-// the cover, rounded and lit round its edge in the song's colours, on a dark record whose rim catches the light on
-// either side; the light turns slowly with the music while it plays, from the backdrop's clock
+// the cover, rounded, inside one continuous living light: an organic outline all the way round it that breathes and
+// slowly ripples, coloured by an unbroken band of the song's palette that turns round the frame, pulsing gently and
+// swelling with the bass where the sound can be read; behind it a dark record whose rim carries the same turning light
 @Composable
 private fun ReplayArtwork(
     carousel: com.mochyy.mochymusic.ui.player.SongCarousel?,
@@ -795,8 +797,9 @@ private fun ReplayArtwork(
     val px = with(density) { size.roundToPx() }.coerceIn(256, 1200)
     val corner = size * 0.1f
     val shape = RoundedCornerShape(corner)
-    // the light's angle while paused; a plain holder, since a state written while drawing would ask for another frame
-    val frozen = remember { floatArrayOf(0f) }
+    val light = remember { LivingLight() }
+    // the record is centred differently, so it keeps its own shader rather than rebuilding a shared one every frame
+    val recordLight = remember { LivingLight() }
     val record = size * 1.3f
     Box(
         contentAlignment = Alignment.Center,
@@ -807,18 +810,14 @@ private fun ReplayArtwork(
             Modifier
                 .size(record)
                 .graphicsLayer()
-                .drawBehind {
-                    val p = palette()
-                    if (playing) frozen[0] = clock()
-                    val turn = frozen[0] * 9f
-                    drawRecord(p, turn, artHeight = size.toPx())
-                },
+                .drawBehind { drawRecord(palette(), recordLight, clock(), artHeight = size.toPx()) },
         )
+        // the glow, under the picture: only its outer half shows, so it reads as light coming off the cover's edge
         Spacer(
             Modifier
                 .size(size)
                 .graphicsLayer()
-                .drawBehind { drawEdgeGlow(palette(), corner.toPx(), pulse.level()) },
+                .drawBehind { drawLivingEdge(palette(), light, corner.toPx(), clock(), pulse.level(), playing) },
         )
         Box(
             Modifier
@@ -839,41 +838,141 @@ private fun ReplayArtwork(
                 )
             }
         }
-        // a thin bright rim over the picture's edge
+        // the bright rim over the picture's edge, carrying the same turning colours
         Spacer(
             Modifier
                 .size(size)
+                .graphicsLayer()
                 .drawBehind {
-                    val p = palette()
                     val r = corner.toPx()
                     drawRoundRect(
-                        Brush.sweepGradient(listOf(p.primary, Color.White.copy(alpha = 0.9f), p.accent, p.secondary, p.primary)),
+                        light.brush(palette(), center, clock()),
                         cornerRadius = CornerRadius(r, r),
-                        style = Stroke(width = 1.4.dp.toPx()),
-                        alpha = 0.85f,
+                        style = Stroke(width = 1.5.dp.toPx()),
+                        alpha = 0.9f,
                     )
                 },
         )
     }
 }
 
-private fun DrawScope.drawEdgeGlow(p: ReplayPalette, radius: Float, level: Float) {
-    val brush = Brush.sweepGradient(listOf(p.primary, p.accent, p.secondary, p.primary.copy(alpha = 0.6f), p.primary))
-    // a few widening strokes, faint to fainter: a soft glow without a blur pass
-    for (i in 1..4) {
-        val grow = i * 3.5.dp.toPx()
-        drawRoundRect(
-            brush,
-            topLeft = Offset(-grow, -grow),
-            size = Size(size.width + grow * 2, size.height + grow * 2),
-            cornerRadius = CornerRadius(radius + grow, radius + grow),
-            style = Stroke(width = 3.5.dp.toPx()),
-            alpha = (0.2f + 0.12f * level) / i,
-        )
+/**
+ * What the living light keeps between frames, so drawing it allocates nothing: the frame's outline sampled evenly
+ * all the way round (points and outward normals, rebuilt only when the size changes), the path it's drawn with, and
+ * one sweep shader of the palette that's turned by its matrix each frame (rebuilt only when the colours change).
+ */
+private class LivingLight {
+    private var forW = -1f
+    private var forH = -1f
+    private var forR = -1f
+    private var xs = FloatArray(0)
+    private var ys = FloatArray(0)
+    private var nxs = FloatArray(0)
+    private var nys = FloatArray(0)
+    val path = Path()
+
+    private var shaderFor: ReplayPalette? = null
+    private var shaderCx = 0f
+    private var shaderCy = 0f
+    private var shader: android.graphics.SweepGradient? = null
+    private var shaderBrush: androidx.compose.ui.graphics.ShaderBrush? = null
+    private val matrix = android.graphics.Matrix()
+
+    /** an unbroken band of the palette, turning round [center] about 14 degrees a second */
+    fun brush(p: ReplayPalette, center: Offset, time: Float): Brush {
+        if (shaderFor !== p || shaderCx != center.x || shaderCy != center.y || shader == null) {
+            val colors = intArrayOf(
+                p.primary.toArgb(), p.accent.toArgb(), p.secondary.toArgb(),
+                lerp(p.secondary, p.primary, 0.5f).toArgb(), p.primary.toArgb(),
+            )
+            val made = android.graphics.SweepGradient(center.x, center.y, colors, null)
+            shader = made
+            shaderBrush = androidx.compose.ui.graphics.ShaderBrush(made)
+            shaderFor = p
+            shaderCx = center.x
+            shaderCy = center.y
+        }
+        matrix.setRotate((time * 14f) % 360f, center.x, center.y)
+        shader?.setLocalMatrix(matrix)
+        return shaderBrush!!
+    }
+
+    fun outline(w: Float, h: Float, r: Float) {
+        if (w == forW && h == forH && r == forR) return
+        forW = w
+        forH = h
+        forR = r
+        val n = ContourPoints
+        xs = FloatArray(n)
+        ys = FloatArray(n)
+        nxs = FloatArray(n)
+        nys = FloatArray(n)
+        val straightW = (w - 2 * r).coerceAtLeast(0f)
+        val straightH = (h - 2 * r).coerceAtLeast(0f)
+        val arc = (PI.toFloat() / 2f) * r
+        val total = 2 * straightW + 2 * straightH + 4 * arc
+        for (i in 0 until n) {
+            var d = total * i / n
+            // walk round from the top edge clockwise: edge, corner, edge, corner...
+            fun corner(cx: Float, cy: Float, from: Float) {
+                val a = from + (d / arc.coerceAtLeast(0.0001f)) * (PI.toFloat() / 2f)
+                nxs[i] = cos(a)
+                nys[i] = sin(a)
+                xs[i] = cx + r * nxs[i]
+                ys[i] = cy + r * nys[i]
+            }
+            when {
+                d < straightW -> { xs[i] = r + d; ys[i] = 0f; nxs[i] = 0f; nys[i] = -1f }
+                (d - straightW).also { d = it } < arc -> corner(w - r, r, -PI.toFloat() / 2f)
+                (d - arc).also { d = it } < straightH -> { xs[i] = w; ys[i] = r + d; nxs[i] = 1f; nys[i] = 0f }
+                (d - straightH).also { d = it } < arc -> corner(w - r, h - r, 0f)
+                (d - arc).also { d = it } < straightW -> { xs[i] = w - r - d; ys[i] = h; nxs[i] = 0f; nys[i] = 1f }
+                (d - straightW).also { d = it } < arc -> corner(r, h - r, PI.toFloat() / 2f)
+                (d - arc).also { d = it } < straightH -> { xs[i] = 0f; ys[i] = h - r - d; nxs[i] = -1f; nys[i] = 0f }
+                else -> { d -= straightH; corner(r, r, PI.toFloat()) }
+            }
+        }
+    }
+
+    /** the outline pushed out by [base] plus a slow ripple; the ripple's waves fit the frame a whole number of times, so it has no seam */
+    fun ripple(base: Float, amplitude: Float, time: Float) {
+        path.reset()
+        val n = xs.size
+        if (n == 0) return
+        val tau = 2f * PI.toFloat()
+        for (i in 0..n) {
+            val k = i % n
+            val s = k / n.toFloat()
+            val wave = 0.55f * sin(s * tau * 3f + time * 0.8f) +
+                0.3f * sin(s * tau * 5f - time * 1.3f + 1.7f) +
+                0.15f * sin(s * tau * 2f + time * 0.5f)
+            val off = base + amplitude * wave
+            val x = xs[k] + nxs[k] * off
+            val y = ys[k] + nys[k] * off
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
     }
 }
 
-private fun DrawScope.drawRecord(p: ReplayPalette, turn: Float, artHeight: Float) {
+private const val ContourPoints = 144
+
+private fun DrawScope.drawLivingEdge(p: ReplayPalette, light: LivingLight, radius: Float, time: Float, level: Float, playing: Boolean) {
+    light.outline(size.width, size.height, radius)
+    // breathing a little faster and fuller while the music plays, and swelling with the bass when it can be heard
+    val breath = 0.5f + 0.5f * sin(time * (if (playing) 1.7f else 0.9f))
+    val strength = (0.78f + 0.22f * breath) * (1f + 0.5f * level)
+    light.ripple(base = 1.5.dp.toPx(), amplitude = (2.4f + 2.6f * level).dp.toPx(), time = time)
+    val brush = light.brush(p, center, time)
+    val style = { width: Float -> Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round) }
+    // widening, fainter strokes of the same continuous outline: a soft glow with no blur pass
+    drawPath(light.path, brush, alpha = (0.10f * strength).coerceAtMost(1f), style = style(26.dp.toPx()))
+    drawPath(light.path, brush, alpha = (0.16f * strength).coerceAtMost(1f), style = style(16.dp.toPx()))
+    drawPath(light.path, brush, alpha = (0.26f * strength).coerceAtMost(1f), style = style(9.dp.toPx()))
+    drawPath(light.path, brush, alpha = (0.55f * strength).coerceAtMost(1f), style = style(3.5.dp.toPx()))
+}
+
+private fun DrawScope.drawRecord(p: ReplayPalette, light: LivingLight, time: Float, artHeight: Float) {
     val r = size.minDimension / 2f
     val c = center
     // the record's body shows only beside the cover, so only that band is filled
@@ -888,33 +987,15 @@ private fun DrawScope.drawRecord(p: ReplayPalette, turn: Float, artHeight: Float
             drawCircle(Color.White.copy(alpha = 0.035f), radius = gr, center = c, style = Stroke(width = 0.8.dp.toPx()))
             gr -= 3.2.dp.toPx()
         }
-    }
-    // the rim catching the light, brightest at the sides and gone at the top and bottom
-    rotate(turn, pivot = c) {
-        drawCircle(
-            Brush.sweepGradient(
-                listOf(
-                    p.primary.copy(alpha = 0.9f),
-                    Color.Transparent,
-                    p.accent.copy(alpha = 0.85f),
-                    Color.Transparent,
-                    p.secondary.copy(alpha = 0.9f),
-                    Color.Transparent,
-                    p.primary.copy(alpha = 0.9f),
-                ),
-                center = c,
-            ),
-            radius = r - 1.dp.toPx(),
-            center = c,
-            style = Stroke(width = 2.dp.toPx()),
-        )
-    }
-    clipRect(top = c.y - artHeight * 0.42f, bottom = c.y + artHeight * 0.42f) {
         drawCircle(
             Brush.radialGradient(listOf(Color.Transparent, p.primary.copy(alpha = 0.18f)), center = c, radius = r),
             radius = r, center = c,
         )
     }
+    // the rim: one unbroken ring of the same turning colours, a soft halo and a fine line
+    val brush = light.brush(p, c, time)
+    drawCircle(brush, radius = r - 2.dp.toPx(), center = c, alpha = 0.18f, style = Stroke(width = 7.dp.toPx()))
+    drawCircle(brush, radius = r - 2.dp.toPx(), center = c, alpha = 0.6f, style = Stroke(width = 1.6.dp.toPx()))
 }
 
 // ---- song info ----------------------------------------------------------------------------------

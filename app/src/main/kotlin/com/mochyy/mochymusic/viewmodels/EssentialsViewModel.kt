@@ -74,4 +74,7 @@ class EssentialsViewModel @Inject constructor(
 
     /** true when an essential pack is already on this phone, so setup can skip straight past picking one */
     suspend fun hasOne(): Boolean = essentials.hasOne()
+
+    /** REPLAY: waits for the bundled REPLAY Essentials and makes it the essential pack; false only if it couldn't go in */
+    suspend fun ensureReady(): Boolean = essentials.ensureReady()
 }

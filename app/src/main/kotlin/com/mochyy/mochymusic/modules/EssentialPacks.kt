@@ -128,6 +128,25 @@ class EssentialPacks @Inject constructor(
         registry.all().any { it.info.id == picked } || registry.installedPacks.value.any { it.packId == picked }
     }
 
+    /**
+     * ETC Labs: REPLAY Essentials comes inside the app and nobody should have to pick the only pack there is. This
+     * waits for the start-up install to finish (it runs once per app install or update, never on an ordinary start),
+     * records the bundled pack as the essential one, and says whether an essential pack is now in. False only when
+     * the bundled pack genuinely couldn't go in; the reason is in the log, and nothing pretends it's there.
+     */
+    suspend fun ensureReady(): Boolean = withContext(Dispatchers.IO) {
+        registry.awaitStartup()
+        if (hasOne()) return@withContext true
+        registry.all()
+        val bundled = registry.installedPacks.value.firstOrNull { it.preinstalled }
+        if (bundled != null) {
+            remember(bundled.packId)
+            return@withContext true
+        }
+        timber.log.Timber.w("REPLAY Essentials isn't installed after start-up; the app runs without an online source until it is")
+        hasAnyPack()
+    }
+
     /** true when any essential pack, .mochypck pack, or active catalog source is installed on this phone */
     suspend fun hasAnyPack(): Boolean = withContext(Dispatchers.IO) {
         registry.awaitStartup()

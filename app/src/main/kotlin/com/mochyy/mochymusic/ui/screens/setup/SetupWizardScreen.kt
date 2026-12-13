@@ -175,7 +175,9 @@ fun SetupWizardScreen(
             cardNumber = profile.cardNumber ?: vm.cardNumber,
             joinedText = vm.joinedText(profile.joinedEpochDay),
         )
-        history.add(if (essentials.hasOne()) Step.TutorialEditor else Step.ModulePack)
+        // REPLAY: the bundled REPLAY Essentials goes in by itself; nothing to pick, no tutorial pages
+        essentials.ensureReady()
+        history.add(Step.Done)
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -374,9 +376,14 @@ fun SetupWizardScreen(
 
     val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = vm.cardNumber, joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText))
 
-    // someone who already has an essential pack (setup run again, say) goes straight on to the tutorial
+    // REPLAY: REPLAY Essentials is set up automatically (waited for here, installed once per app install or update),
+    // so nobody is asked to pick the only pack there is; then straight to the finish and the home screen. If the
+    // bundled pack genuinely couldn't go in, the app opens in its offline mode and the log says why
     fun afterSettings(replaceCurrent: Boolean = false) {
-        scope.launch { go(if (essentials.hasOne()) Step.TutorialEditor else Step.ModulePack, replaceCurrent = replaceCurrent) }
+        scope.launch {
+            essentials.ensureReady()
+            go(Step.Done, replaceCurrent = replaceCurrent)
+        }
     }
 
     // after hello: the blur warning only on a phone that struggles with it, then on to the packs
@@ -461,7 +468,7 @@ fun SetupWizardScreen(
                                 },
                                 onSkip = {
                                     importError = null
-                                    go(Step.BeforeThat)
+                                    go(Step.Profile)
                                 },
                             )
 

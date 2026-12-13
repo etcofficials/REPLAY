@@ -962,18 +962,17 @@ class MainActivity : ComponentActivity() {
                         showModulePackPrompt = false
                         return@LaunchedEffect
                     }
-                    if (essentialPacks.hasAnyPack()) {
-                        dataStore.updateData { prefs ->
-                            prefs.toMutablePreferences().apply {
-                                set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
-                            }
-                        }
-                        showModulePackPrompt = false
-                    } else {
-                        com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
-                        delay(120)
-                        showModulePackPrompt = true
+                    // REPLAY: REPLAY Essentials is set up automatically, so the picker is never shown; if the bundled
+                    // pack genuinely couldn't go in, the app stays in its offline mode and the log records why
+                    if (!essentialPacks.ensureReady() && !essentialPacks.hasAnyPack()) {
+                        timber.log.Timber.w("No essential pack after automatic setup; REPLAY runs offline until one is added")
                     }
+                    dataStore.updateData { prefs ->
+                        prefs.toMutablePreferences().apply {
+                            set(com.mochyy.mochymusic.constants.ModulePackPromptedKey, true)
+                        }
+                    }
+                    showModulePackPrompt = false
                 }
 
 

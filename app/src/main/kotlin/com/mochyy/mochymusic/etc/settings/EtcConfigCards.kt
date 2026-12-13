@@ -19,18 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 
-/**
- * What a feature that needs ETC Labs' own registration is waiting for, said plainly where the feature would be:
- * a title, why it can't work in this build, and the exact steps that switch it on. Nothing on it pretends to work.
- */
+/** a plain card saying a feature isn't available in this version: a title and one sentence, nothing technical */
 @Composable
-fun AwaitingConfigurationCard(title: String, body: String, steps: List<String>, modifier: Modifier = Modifier) {
+fun UnavailableCard(title: String, body: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(22.dp)
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
@@ -38,46 +34,26 @@ fun AwaitingConfigurationCard(title: String, body: String, steps: List<String>, 
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        Text(
-            stringResource(R.string.etc_awaiting_label),
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-        )
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        steps.forEachIndexed { i, step ->
-            Text("${i + 1}. $step", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
+/** Discord status when this build has no REPLAY Discord application (what's needed is in docs/etc/CONFIGURATION.md) */
 @Composable
 fun DiscordAwaitingCard() {
-    AwaitingConfigurationCard(
-        title = stringResource(R.string.etc_discord_awaiting_title),
-        body = stringResource(R.string.etc_discord_awaiting_body),
-        steps = listOf(
-            stringResource(R.string.etc_discord_awaiting_step1),
-            stringResource(R.string.etc_discord_awaiting_step2),
-            stringResource(R.string.etc_discord_awaiting_step3),
-            stringResource(R.string.etc_discord_awaiting_step4),
-        ),
+    UnavailableCard(
+        title = stringResource(R.string.discord_status_not_configured),
+        body = stringResource(R.string.etc_discord_unavailable_body),
     )
 }
 
+/** REPLAY Account when this build has no REPLAY Cloud project (what's needed is in docs/etc/CONFIGURATION.md) */
 @Composable
 fun GoogleAwaitingCard(modifier: Modifier = Modifier) {
-    AwaitingConfigurationCard(
-        title = stringResource(R.string.etc_google_awaiting_title),
-        body = stringResource(R.string.etc_google_awaiting_body),
-        steps = listOf(
-            stringResource(R.string.etc_google_awaiting_step1),
-            stringResource(R.string.etc_google_awaiting_step2),
-            stringResource(R.string.etc_google_awaiting_step3),
-            stringResource(R.string.etc_google_awaiting_step4),
-        ),
+    UnavailableCard(
+        title = stringResource(R.string.etc_google_unavailable_title),
+        body = stringResource(R.string.etc_google_unavailable_body),
         modifier = modifier,
     )
 }

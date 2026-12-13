@@ -27,6 +27,12 @@ object EtcBrand {
     /** REPLAY's community (a Discord invite or forum), or null until ETC_COMMUNITY_URL is set; the profile's community banner hides without it */
     val communityUrl: String? = BuildConfig.ETC_COMMUNITY_URL.takeIf { it.startsWith("https://") }
 
+    /** the bundled essentials pack's id, and the name REPLAY shows for it (its signed manifest says "Mochy Essentials Pack"; its author, ryukeicii, is still credited) */
+    const val EssentialsPackId = "mochy.essentials"
+    const val EssentialsName = "REPLAY Essentials"
+
+    fun packName(packId: String, raw: String): String = if (packId == EssentialsPackId) EssentialsName else raw
+
     /** ETC Labs' official contact details, shown under "Connect with ETC Labs" on the profile page */
     const val ContactEmail = "etcofficials028@gmail.com"
     const val InstagramHandle = "@etcofficials"

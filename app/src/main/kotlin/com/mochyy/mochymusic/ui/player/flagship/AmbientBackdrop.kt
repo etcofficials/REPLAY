@@ -130,15 +130,16 @@ private const val AmbientWakeMillis = 30L
 
 // its own clock for a backdrop with no player clock to share (a selector card, an alternate style's page)
 @Composable
-fun rememberAmbientClock(running: Boolean): () -> Float {
+fun rememberAmbientClock(running: Boolean, paceMillis: Long = AmbientWakeMillis): () -> Float {
     val time = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running) {
+    // ETC Labs: [paceMillis] lets a caller step it less often (REPLAY's player while paused); the time is absolute, so it never jumps
+    LaunchedEffect(running, paceMillis) {
         if (!running) return@LaunchedEffect
         while (isActive) {
             withInfiniteAnimationFrameNanos { nanos ->
                 time.floatValue = ((nanos / 1_000_000L) % (LoopSeconds * 1000f).toLong()) / 1000f
             }
-            kotlinx.coroutines.delay(AmbientWakeMillis)
+            kotlinx.coroutines.delay(paceMillis)
         }
     }
     return { time.floatValue }

@@ -247,7 +247,7 @@ internal object MochyPackManager {
         val now = System.currentTimeMillis()
         val info = InstalledPackInfo(
             packId = prepared.index.packId,
-            name = prepared.index.name,
+            name = com.mochyy.mochymusic.etc.EtcBrand.packName(prepared.index.packId, prepared.index.name),
             version = prepared.index.version,
             author = prepared.index.author,
             description = prepared.index.description,
@@ -519,7 +519,7 @@ internal object MochyPackManager {
         }
         return InstalledPackInfo(
             packId = packId,
-            name = obj.optString("name", packId),
+            name = com.mochyy.mochymusic.etc.EtcBrand.packName(packId, obj.optString("name", packId)),
             version = obj.optString("version", "1.0.0"),
             author = obj.optString("author", ""),
             description = obj.optString("description", ""),
