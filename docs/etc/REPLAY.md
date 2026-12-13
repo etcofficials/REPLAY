@@ -117,3 +117,58 @@ Re-checked for this phase:
   validates the file, refuses unsupported versions with a reason, never touches Mochy, and ends with a report of what
   came over and what didn't. Details: [MIGRATION.md](MIGRATION.md).
 - Not yet tested with a real Mochy export on a device.
+
+---
+
+# Phase 3: REPLAY's own player, account onboarding, legacy profiles
+
+Backup of the state before this phase: git tag `replay-phase3-start`.
+
+## 8. REPLAY's own player (the default)
+
+A new player style, **REPLAY** (`etc/player/ReplayPlayer.kt`), drawn after the reference image
+`G:\ETC MUSIC\Neon Replay Music Player UI.png`. It's the default for new installs and the first card in the
+player selector. Mochy's other styles, Flagship included, are all still there. It sits inside the real player
+sheet like Mochy's own alternate styles: swipe down to close, swipe sideways to change songs, double-tap to pause.
+Top to bottom:
+
+| Part | What it does |
+|---|---|
+| Close, REPLAY wordmark, BY ETC LABS, more | The wordmark is drawn, not typed: thin geometric strokes, a spineless E, and the A as the logo's play triangle with its lit violet edge. The same wordmark is in the opening animation and the welcome page. *More* opens Mochy's full player menu. |
+| Playing / Lyrics / Details | A glass pill whose highlight slides to the tab. Lyrics opens Mochy's lyrics page, Details the song details, and the pill slides back to Playing when they close. |
+| Cover | Large and rounded, on a dark record whose rim catches the song's colours either side. The rim light turns slowly while the music plays. The cover's edge glows in the palette, swelling a little with the bass when the sound can be read. Songs change with Mochy's sliding crossfade. Tap for details. |
+| Title, artist, format | The title is in Playfair Display, a high-contrast serif bundled under the SIL OFL, next to small bars that move while playing. The format chip (for example "AAC 256 kbps") comes from the decoder and the stream's own record, and isn't shown until it's known. The heart likes the song, with a warm glow and a pop; the other button adds to a playlist. |
+| Timeline | A crest over a thin line lit to the playhead, with the times below. Tap or drag anywhere to seek. While Mochy's analyser can hear the music, the crest is the **real live spectrum** (low notes left, high notes right). Otherwise it's the song's own shape lit to the playhead: its real loudness once Mochy's crossmix has analysed the song, or a decorative shape that's the same every time for that song. The two fade into each other; nothing claims to be audio data that isn't. |
+| Controls | Shuffle, previous, play/pause, next, repeat. The glass chips are lit when shuffle or repeat is on. Play is a 74 dp glass circle in a liquid glow of the song's colours that moves with the backdrop's clock and the bass. Holding a skip still plays at 0.5×/2×. |
+| Utility row | Output (Mochy's output/cast sheet), Equalizer (Mochy's EQ), Speed and pitch, Sleep timer (lit while set). Every button opens a real sheet. |
+| Up Next | A glass panel with the design's raised tab, showing the real next song, a button that plays it now, and an arrow to the full queue. Tap it and it opens upwards with the next four songs, any of which plays when tapped. |
+| Background | Mochy's moving artwork colours, plus two soft pools of the song's palette that drift and swell a little with the bass, plus a veil that keeps text readable. |
+
+**Palette:** each song gets a primary (the artwork's most colourful tone), a secondary (one far round the colour
+wheel, or a neighbour for single-hue art), a light accent between them, and charcoal and silver for colourless
+artwork. It's worked out from the tones Mochy's backdrop already reads and caches per picture (48 pictures), so no
+picture is analysed twice. A new song's colours fade over 1.4 s.
+
+**Sideways:** the cover and tabs sit on the left, everything else on the right; the queue button replaces the sleep
+timer there.
+
+## 9. Efficiency of the new player
+
+- Every loop stops while the player is collapsed, covered by the lyrics page, or the app is out of sight.
+- The colours and motion follow the backdrop's existing 30-steps-a-second clock. The live spectrum steps at most
+  about 60 times a second, whatever the screen rate. With no readable sound it checks twice a second and redraws
+  nothing.
+- Each moving part has its own layer, so a step re-records only that part. The background pools are drawn at
+  quarter resolution like Mochy's backdrop. Glows are layered strokes, never a blur pass. Drawing allocates no
+  arrays.
+- The Flagship's waveform (earlier phase) now sleeps between its 30 steps instead of waking on every frame, and
+  reuses its array.
+
+## 10. First start: Welcome to REPLAY
+
+After the terms there's a new page with *Continue with Google* and *Continue as guest*; see [CLOUD.md](CLOUD.md).
+
+## 11. Legacy profiles
+
+Kurox's 33 h 24 min from Mochy 8.5.2 can be restored to their REPLAY Account with a server-checked, single-use
+recovery code. The code is in no file. See [CLOUD.md](CLOUD.md#reserved-legacy-profiles-kurox).

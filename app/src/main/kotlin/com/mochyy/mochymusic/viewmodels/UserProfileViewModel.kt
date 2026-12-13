@@ -38,6 +38,8 @@ data class ListenTotal(val label: String, val songs: Int, val playTimeMs: Long) 
 @HiltViewModel
 class UserProfileViewModel @Inject constructor(
     private val database: MusicDatabase,
+    // ETC Labs: a reserved legacy profile this REPLAY Account claimed adds its verified total to all time
+    private val legacy: com.mochyy.mochymusic.etc.account.EtcLegacy,
 ) : ViewModel() {
 
     val recentSongs: StateFlow<List<Song>?> = database.recentlyPlayedSongs(limit = 20)
@@ -55,9 +57,11 @@ class UserProfileViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // the total play time changes with every logged play, which is exactly when these go stale
-    val listens: StateFlow<List<ListenTotal>?> = database.totalListeningTimeMs()
-        .distinctUntilChanged()
-        .mapLatest { countListens() }
+    val listens: StateFlow<List<ListenTotal>?> = kotlinx.coroutines.flow.combine(
+        database.totalListeningTimeMs().distinctUntilChanged(),
+        legacy.profile,
+    ) { _, profile -> profile?.listeningMs ?: 0L }
+        .mapLatest { legacyMs -> countListens(legacyMs) }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -66,7 +70,7 @@ class UserProfileViewModel @Inject constructor(
         merge(recentSongs, playlists, likedCount, topArtists, listens).collect { }
     }
 
-    private suspend fun countListens(): List<ListenTotal> {
+    private suspend fun countListens(legacyMs: Long = 0L): List<ListenTotal> {
         val today = LocalDate.now()
         val monthStart = today.withDayOfMonth(1).toStoredMillis()
         val weekStart = today.with(DayOfWeek.MONDAY).toStoredMillis()
@@ -84,6 +88,7 @@ class UserProfileViewModel @Inject constructor(
             return ListenTotal(label, songs.size, ms)
         }
 
-        return listOf(total("ALL TIME", 0L), total("THIS MONTH", monthStart), total("THIS WEEK", weekStart))
+        val allTime = total("ALL TIME", 0L).let { it.copy(playTimeMs = it.playTimeMs + legacyMs) }
+        return listOf(allTime, total("THIS MONTH", monthStart), total("THIS WEEK", weekStart))
     }
 }

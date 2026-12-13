@@ -98,6 +98,25 @@ private val ReplaySkipGlyph = 18.dp
 private val ReplaySkipTouch = 52.dp
 private val ReplayChipTouch = 48.dp
 private val ReplayChip = 40.dp
+// REPLAY's own player: a bigger play button with room round it for its glow, and wider chips
+private val ReplayLargeCircle = 74.dp
+private val ReplayLargeTouch = 92.dp
+private val ReplayLargeGlyph = 25.dp
+private val ReplayLargeChip = DpSize(48.dp, 38.dp)
+
+/**
+ * ETC Labs: how REPLAY's own player dresses the REPLAY row: the song's colours, and the clock and sound level its play
+ * button's liquid glow follows. Everything is read while drawing, so the glow redraws the button alone.
+ */
+@androidx.compose.runtime.Stable
+class ReplayTransportLook(
+    val accent: () -> Color,
+    val secondary: () -> Color,
+    /** seconds, from the backdrop's own clock (it already ticks while the player shows, at 30 steps a second) */
+    val time: () -> Float,
+    /** 0 quiet to 1 loud, from the live spectrum's low end, 0 when there's none */
+    val level: () -> Float,
+)
 
 // the play buttons and both skips, as the new flagship lays them out; reads the player itself
 @Composable
@@ -108,6 +127,8 @@ fun FlagshipTransportRow(
     onQueue: () -> Unit = {},
     // tighter sizing for compact landscape columns so buttons never collide
     compact: Boolean = false,
+    // ETC Labs: set by REPLAY's own player
+    replayLook: ReplayTransportLook? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val transportState by playerConnection.uiState.transportState.collectAsState()
@@ -163,10 +184,11 @@ fun FlagshipTransportRow(
                 }
             }
             FlagshipTransportLayout.REPLAY -> {
-                val accent = com.mochyy.mochymusic.ui.theme.ArtworkPalette.from(com.mochyy.mochymusic.LocalArtworkColor.current).accent
+                val accent = replayLook?.accent?.invoke()
+                    ?: com.mochyy.mochymusic.ui.theme.ArtworkPalette.from(com.mochyy.mochymusic.LocalArtworkColor.current).accent
                 // the glyphs keep the flagship's own shapes, sized for the smaller row
                 val skipUnit = ReplaySkipGlyph / shapes.skipSize.height
-                val playUnit = ReplayPlayGlyph / shapes.playSize.height
+                val playUnit = (if (replayLook != null) ReplayLargeGlyph else ReplayPlayGlyph) / shapes.playSize.height
                 SlotRow(ReplayCentres) {
                     ReplayChipButton(
                         icon = R.drawable.shuffle,
@@ -174,6 +196,7 @@ fun FlagshipTransportRow(
                         accent = accent,
                         onClick = playerConnection::toggleShuffle,
                         description = stringResource(R.string.shuffle),
+                        wide = replayLook != null,
                     )
                     SkipButton(
                         shapes = shapes, unit = skipUnit, backwards = true,
@@ -188,6 +211,7 @@ fun FlagshipTransportRow(
                     ReplayPlayButton(
                         shapes = shapes, unit = playUnit, playing = transportState.isPlaying, ended = ended,
                         accent = accent, onClick = onPlayPause,
+                        look = replayLook,
                     )
                     SkipButton(
                         shapes = shapes, unit = skipUnit, backwards = false,
@@ -205,6 +229,7 @@ fun FlagshipTransportRow(
                         accent = accent,
                         onClick = playerConnection::toggleRepeat,
                         description = stringResource(R.string.flagship_repeat),
+                        wide = replayLook != null,
                     )
                 }
             }
@@ -293,10 +318,14 @@ private fun ReplayPlayButton(
     ended: Boolean,
     accent: Color,
     onClick: () -> Unit,
+    look: ReplayTransportLook? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val press = pressScale(source)
     val glyph = rememberPlayGlyph(playing)
+    val circleSize = if (look != null) ReplayLargeCircle else ReplayPlayCircle
+    val glyphSize = if (look != null) ReplayLargeGlyph else ReplayPlayGlyph
+    val auraPath = remember { androidx.compose.ui.graphics.Path() }
     val description = stringResource(if (playing) R.string.flagship_pause else R.string.flagship_play)
     val spin = remember { Animatable(0f) }
     var first by remember { mutableStateOf(true) }
@@ -316,7 +345,7 @@ private fun ReplayPlayButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(ReplayPlayTouch)
+            .size(if (look != null) ReplayLargeTouch else ReplayPlayTouch)
             .graphicsLayer {
                 val s = press()
                 scaleX = s
@@ -328,6 +357,7 @@ private fun ReplayPlayButton(
                 role = Role.Button
             }
             .drawBehind {
+                if (look != null) drawReplayAura(auraPath, look, circleSize.toPx() / 2f, glow)
                 val ringWidth = 2.dp.toPx()
                 rotate(spin.value * 360f) {
                     drawCircle(
@@ -340,7 +370,7 @@ private fun ReplayPlayButton(
                                 accent.copy(alpha = 0f),
                             ),
                         ),
-                        radius = size.minDimension / 2f - ringWidth,
+                        radius = if (look != null) circleSize.toPx() / 2f + ringWidth else size.minDimension / 2f - ringWidth,
                         style = Stroke(width = ringWidth),
                     )
                 }
@@ -349,7 +379,7 @@ private fun ReplayPlayButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(ReplayPlayCircle)
+                .size(circleSize)
                 .graphicsLayer {
                     val s = glyph.squash.value
                     scaleX = 0.9f + 0.1f * s
@@ -364,7 +394,7 @@ private fun ReplayPlayButton(
                     painter = painterResource(R.drawable.replay),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(Color.White),
-                    modifier = Modifier.size(ReplayPlayGlyph),
+                    modifier = Modifier.size(glyphSize),
                 )
             } else {
                 Spacer(
@@ -385,6 +415,7 @@ private fun ReplayChipButton(
     accent: Color,
     onClick: () -> Unit,
     description: String,
+    wide: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val press = pressScale(source)
@@ -393,7 +424,7 @@ private fun ReplayChipButton(
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "replayChipLit",
     )
-    val chipShape = RoundedCornerShape(13.dp)
+    val chipShape = RoundedCornerShape(if (wide) 14.dp else 13.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -412,7 +443,7 @@ private fun ReplayChipButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(ReplayChip)
+                .then(if (wide) Modifier.size(ReplayLargeChip) else Modifier.size(ReplayChip))
                 .clip(chipShape)
                 .background(androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = 0.07f), accent.copy(alpha = 0.3f), lit))
                 .border(1.dp, Color.White.copy(alpha = 0.1f + 0.2f * lit), chipShape),
@@ -425,6 +456,60 @@ private fun ReplayChipButton(
             )
         }
     }
+}
+
+// REPLAY's own player: a soft liquid light round the play button, its edge a few slow waves that swell with the low end
+// of the music, in the song's two colours; drawn with the button from the backdrop's clock, so nothing else redraws
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawReplayAura(
+    path: androidx.compose.ui.graphics.Path,
+    look: ReplayTransportLook,
+    radius: Float,
+    glow: Float,
+) {
+    val t = look.time()
+    val level = look.level().coerceIn(0f, 1f)
+    val accent = look.accent()
+    val secondary = look.secondary()
+    val c = center
+    path.reset()
+    val points = 72
+    for (i in 0..points) {
+        val a = (i % points) / points.toFloat() * 2f * Math.PI.toFloat()
+        val wobble = 0.07f * kotlin.math.sin(3f * a + t * 0.9f) +
+            0.05f * kotlin.math.sin(5f * a - t * 1.3f + 1.1f) +
+            0.04f * kotlin.math.sin(2f * a + t * 0.6f + 2.3f)
+        // leaning a little to the right and down, the way the light falls in the design
+        val lean = 0.10f * (0.5f + 0.5f * kotlin.math.cos(a - 0.6f))
+        val r = radius * (1.16f + wobble * (0.6f + 0.4f * glow) + lean + 0.14f * level)
+        val x = c.x + r * kotlin.math.cos(a)
+        val y = c.y + r * kotlin.math.sin(a)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    drawPath(
+        path,
+        Brush.radialGradient(
+            0f to accent.copy(alpha = 0.34f * glow),
+            0.62f to secondary.copy(alpha = 0.22f * glow),
+            1f to secondary.copy(alpha = 0f),
+            center = c,
+            radius = radius * 1.55f,
+        ),
+    )
+    drawPath(
+        path,
+        Brush.sweepGradient(
+            listOf(
+                accent.copy(alpha = 0.55f * glow),
+                Color.White.copy(alpha = 0.35f * glow),
+                secondary.copy(alpha = 0.6f * glow),
+                accent.copy(alpha = 0.1f * glow),
+                accent.copy(alpha = 0.55f * glow),
+            ),
+            center = c,
+        ),
+        style = Stroke(width = 1.2.dp.toPx()),
+    )
 }
 
 // each child centred on its share of the width, all on one centre line

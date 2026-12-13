@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,7 +33,16 @@ sealed interface EtcAccountPrompt {
 class EtcAccountViewModel @Inject constructor(
     private val account: EtcAccount,
     private val sync: EtcCloudSync,
+    private val legacyProfiles: EtcLegacy,
+    database: com.mochyy.mochymusic.db.MusicDatabase,
 ) : ViewModel() {
+    /** a reserved legacy profile this account has claimed, if any */
+    val legacy: StateFlow<LegacyProfile?> = legacyProfiles.profile
+
+    /** everything listened to in REPLAY on this phone, synced plays from other phones included */
+    val replayListeningMs: StateFlow<Long> = database.totalListeningTimeMs()
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), 0L)
+
     val isConfigured: Boolean get() = account.isConfigured
     val session: StateFlow<EtcSession?> = account.session
     val signIn: StateFlow<EtcSignIn> = account.signIn

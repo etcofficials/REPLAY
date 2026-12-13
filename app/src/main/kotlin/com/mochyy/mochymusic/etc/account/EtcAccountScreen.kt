@@ -73,6 +73,9 @@ fun EtcAccountScreen(
     val prompt by viewModel.prompt.collectAsState()
     val message by viewModel.message.collectAsState()
     val busy by viewModel.busy.collectAsState()
+    val legacy by viewModel.legacy.collectAsState()
+    val replayListeningMs by viewModel.replayListeningMs.collectAsState()
+    var restoringLegacy by remember { mutableStateOf(false) }
 
     // the first time an account is signed in on this phone, ask whether to back up or merge
     var wasSignedIn by remember { mutableStateOf(session != null) }
@@ -193,6 +196,35 @@ fun EtcAccountScreen(
                 ),
             )
 
+            Spacer(Modifier.height(12.dp))
+            val owned = legacy
+            SettingsGroup(
+                title = stringResource(R.string.etc_account_listening),
+                items = listOf(
+                    SettingsItem(
+                        icon = painterResource(R.drawable.history),
+                        title = { Text(stringResource(R.string.etc_account_total)) },
+                        descriptionText = if (owned != null) {
+                            stringResource(
+                                R.string.etc_account_total_with_legacy,
+                                hoursMinutes(replayListeningMs + owned.listeningMs), hoursMinutes(owned.listeningMs), owned.sourceApp, owned.sourceVersion,
+                            )
+                        } else hoursMinutes(replayListeningMs),
+                    ),
+                    if (owned != null) SettingsItem(
+                        icon = painterResource(R.drawable.person),
+                        title = { Text(owned.username) },
+                        descriptionText = stringResource(R.string.etc_legacy_restored_desc, owned.username, hoursMinutes(owned.listeningMs), owned.sourceApp, owned.sourceVersion),
+                    ) else SettingsItem(
+                        icon = painterResource(R.drawable.restore),
+                        title = { Text(stringResource(R.string.etc_legacy_restore)) },
+                        descriptionText = stringResource(R.string.etc_legacy_restore_desc),
+                        enabled = !busy,
+                        onClick = { restoringLegacy = true },
+                    ),
+                ),
+            )
+
             if (guarded != null) {
                 Spacer(Modifier.height(12.dp))
                 SettingsGroup(
@@ -244,6 +276,7 @@ fun EtcAccountScreen(
     }
 
     prompt?.let { asked -> PromptDialog(asked, viewModel) }
+    if (restoringLegacy) LegacyRestoreDialog(onDismiss = { restoringLegacy = false })
 }
 
 @Composable
@@ -264,6 +297,7 @@ private fun ProfileCard(session: EtcSession) {
         Column(Modifier.weight(1f)) {
             Text(session.name ?: session.email ?: stringResource(R.string.etc_account), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             session.email?.takeIf { it != session.name }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.etc_account_status_google), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             session.createdAt?.take(10)?.let { Text(stringResource(R.string.etc_account_member_since, it), style = MaterialTheme.typography.bodySmall) }
         }
     }
@@ -285,7 +319,7 @@ private fun statusLine(status: SyncStatus, pending: Int, on: Boolean, lastSyncMs
 }
 
 @Composable
-private fun PromptDialog(prompt: EtcAccountPrompt, viewModel: EtcAccountViewModel) {
+internal fun PromptDialog(prompt: EtcAccountPrompt, viewModel: EtcAccountViewModel) {
     val context = LocalContext.current
     val (title, body, yes) = when (prompt) {
         EtcAccountPrompt.FirstBackup -> Triple(

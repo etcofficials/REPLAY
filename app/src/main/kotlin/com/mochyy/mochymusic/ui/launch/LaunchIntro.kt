@@ -443,15 +443,11 @@ fun LaunchIntroOverlay(state: LaunchIntroState, essentialsReady: Boolean, hold: 
                 .offset(y = WordmarkOffset)
                 .graphicsLayer { alpha = 1f - smoothstep(0f, 0.32f, state.flight.value) },
         ) {
-            Text(
-                text = "REPLAY",
+            // the drawn wordmark the player's header uses, with the A as the logo's play triangle
+            com.mochyy.mochymusic.etc.player.ReplayWordmark(
                 color = Color(0xFFEEE8F7),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.42.em,
-                // the tracking also follows the last letter, so the word is nudged back to the true centre
                 modifier = Modifier
-                    .padding(start = 12.dp)
+                    .height(24.dp)
                     .graphicsLayer {
                         val shown = smoothstep(0.2f, 0.7f, reveal.value)
                         alpha = shown

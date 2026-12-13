@@ -282,7 +282,9 @@ fun ProfileScreen(navController: NavController) {
         com.mochyy.mochymusic.backend.CatalogBackend.accountInfo().onSuccess { liveAccountName = it.name }
     }
     val accountName = localUsername.ifBlank { liveAccountName.orEmpty() }
-    val totalListeningMs by remember(database) { database.totalListeningTimeMs() }.collectAsState(initial = 0L)
+    val replayListeningMs by remember(database) { database.totalListeningTimeMs() }.collectAsState(initial = 0L)
+    // ETC Labs: a restored legacy total (a reserved profile claimed by this REPLAY Account) counts toward all time
+    val totalListeningMs = replayListeningMs + com.mochyy.mochymusic.etc.account.rememberLegacyListeningMs()
 
     // the onboarding writes the card's number and join date; an install from before it gets them once, here
     LaunchedEffect(cardNumberPref, joinedEpochDay) {

@@ -327,7 +327,7 @@ private fun PlayerSheet(
     var coverStyle by rememberEnumPreference(PlayerCoverStyleKey, DefaultPlayerCoverStyle)
     val (savedPlayerStyle, savePlayerStyle) = rememberEnumPreference(
         com.mochyy.mochymusic.constants.PlayerStyleKey,
-        com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP,
+        com.mochyy.mochymusic.constants.DefaultPlayerStyle,
     )
     // a style picked in the studio shows at once, waiting for the saved one landed mid spring and made the player stutter as it grew back out
     var pickedPlayerStyle by remember { mutableStateOf<PlayerStyle?>(null) }

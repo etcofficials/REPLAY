@@ -38,6 +38,24 @@ Discord app installed on an Android phone. That path needs Discord's closed-sour
 developer portal under Discord's own terms, which can't be committed to a GPL-3.0 repository, so REPLAY keeps
 Mochy's method. It is not a self-bot and uses no user token.
 
+Re-checked 13 Dec 2026 against Discord's documentation:
+- Rich Presence on Android is supported from Social SDK 1.10.
+- On Android it can be set without authentication, as on desktop.
+- It needs the Discord app installed and signed in, an application registered with Discord with a valid Application
+  ID, and Android 7.0 or newer.
+
+Sources: [Discord Social SDK on Mobile](https://docs.discord.com/developers/discord-social-sdk/core-concepts/mobile),
+[Setting Rich Presence](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence),
+[Platform Compatibility](https://docs.discord.com/developers/discord-social-sdk/core-concepts/platform-compatibility),
+[1.10 announcement](https://discord.com/blog/mobile-platform-support-arrives-in-discord-social-sdk).
+
+Using that route would mean downloading Discord's SDK with ETC Labs' own developer account and adding a JNI bridge.
+That's a separate decision for ETC Labs; Mochy's method needs only REPLAY's Application ID.
+
+**Clearing the status:** it comes down when playback stops or the queue is cleared, and when the switch is turned
+off. *Clear status when paused* takes it down as soon as you pause; otherwise a paused song stays up, frozen, for up
+to 10 minutes.
+
 ## What ETC Labs changed
 
 | Where | Mochy | REPLAY |

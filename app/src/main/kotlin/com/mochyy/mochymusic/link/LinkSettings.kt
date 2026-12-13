@@ -252,7 +252,7 @@ internal class LinkSettings(context: Context) {
             title = R.string.link_setting_player_style,
             follows = false,
             options = { context, _ -> stylesOn(context).map { it.name to it.selectorName } },
-            read = { prefs, _ -> prefs[PlayerStyleKey] ?: PlayerStyle.FLAGSHIP.name },
+            read = { prefs, _ -> prefs[PlayerStyleKey] ?: com.mochyy.mochymusic.constants.DefaultPlayerStyle.name },
             write = { context, _, value ->
                 val style = stylesOn(context).first { it.name == value }
                 context.dataStore.edit { it[PlayerStyleKey] = style.name }

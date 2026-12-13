@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -35,10 +36,10 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
-private const val Bins = 48
+internal const val Bins = 48
 
 /** the shape over a song: its real loudness when ETC knows it, and whether that's real */
-private class WaveShape(val levels: FloatArray, val real: Boolean, val bpm: Float?)
+internal class WaveShape(val levels: FloatArray, val real: Boolean, val bpm: Float?)
 
 /**
  * The line above REPLAY's seek bar. When the song has been analysed (the crossmix analysis Mochy already keeps on
@@ -55,14 +56,8 @@ fun ReplayWaveform(
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    val connection = LocalPlayerConnection.current ?: return
-    val metadata by connection.mediaMetadata.collectAsState()
-    val id = metadata?.id
-
-    // the analysis lives on disk: read off the main thread, once per song
-    val shape by produceState(initialValue = null as WaveShape?, id) {
-        value = if (id == null) null else withContext(Dispatchers.IO) { shapeFor(id, connection.cachedTrackAnalysis(id)) }
-    }
+    if (LocalPlayerConnection.current == null) return
+    val shape = rememberWaveShape()
 
     // a new song's line grows out of the last one rather than jumping
     val shown = remember { mutableStateOf(FloatArray(Bins) { 0.2f }) }
@@ -85,19 +80,20 @@ fun ReplayWaveform(
         val radiansPerSecond = if (bpm != null && bpm in 50f..220f) (bpm / 60f) * PI.toFloat() else 1.8f
         var last = withFrameNanos { it }
         while (true) {
+            // sleeps between steps, so a 120 Hz screen isn't woken four times for every step that's drawn
+            kotlinx.coroutines.delay(MotionStepMs)
             val now = withFrameNanos { it }
-            val dt = (now - last) / 1_000_000_000f
-            if (dt >= 1f / 30f) {
-                phase.floatValue += dt * radiansPerSecond
-                last = now
-            }
+            phase.floatValue += ((now - last) / 1_000_000_000f).coerceAtMost(0.1f) * radiansPerSecond
+            last = now
         }
     }
 
     val path = remember { Path() }
+    val levels = remember { FloatArray(Bins) }
     Spacer(
-        modifier = modifier.drawBehind {
-            val levels = mix(from.value, shown.value, morph.value)
+        // its own layer, so its steps redraw only the line and not the player round it
+        modifier = modifier.graphicsLayer().drawBehind {
+            mixInto(levels, from.value, shown.value, morph.value)
             val top = 2.dp.toPx()
             val base = size.height - 1.dp.toPx()
             val swell = phase.floatValue
@@ -137,8 +133,28 @@ fun ReplayWaveform(
     )
 }
 
-private fun mix(a: FloatArray, b: FloatArray, t: Float): FloatArray =
+// about 30 steps a second
+private const val MotionStepMs = 28L
+
+/** the playing song's shape, read off the main thread from the analysis Mochy keeps on disk, once per song */
+@Composable
+internal fun rememberWaveShape(): WaveShape? {
+    val connection = LocalPlayerConnection.current ?: return null
+    val metadata by connection.mediaMetadata.collectAsState()
+    val id = metadata?.id
+    val shape by produceState(initialValue = null as WaveShape?, id) {
+        value = if (id == null) null else withContext(Dispatchers.IO) { shapeFor(id, connection.cachedTrackAnalysis(id)) }
+    }
+    return shape
+}
+
+internal fun mix(a: FloatArray, b: FloatArray, t: Float): FloatArray =
     FloatArray(Bins) { i -> a[i] + (b[i] - a[i]) * t }
+
+// the same, into an array kept for drawing, so a frame allocates nothing
+internal fun mixInto(out: FloatArray, a: FloatArray, b: FloatArray, t: Float) {
+    for (i in 0 until Bins) out[i] = a[i] + (b[i] - a[i]) * t
+}
 
 private fun shapeFor(id: String, analysis: com.mochyy.mochymusic.crossmix.TrackAnalysis?): WaveShape {
     val energy = analysis?.energy

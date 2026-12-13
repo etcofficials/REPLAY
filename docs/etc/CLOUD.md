@@ -104,18 +104,97 @@ made separately on two phones with the same name and exactly the same songs is r
   either side, and a playlist changed on both sides keeps this phone's version as a copy.
 - Settings are uploaded but never applied automatically; **Use my REPLAY Cloud settings here** applies them on request.
 
+## Signing in from the first start
+
+The first page after the terms is **Welcome to REPLAY**: the REPLAY mark and wordmark, *Continue with Google*,
+*Continue as guest*, and what REPLAY Cloud keeps. A guest gets everything (playback, library, playlists, likes,
+settings), stored on the phone, and can sign in later from Settings, REPLAY Account. Signing in on that page goes
+through the same browser sign-in. It then asks the same back-up or merge question as the account page, so nothing on
+the phone is replaced. In a build without a Supabase project, the Google button is disabled and the page says sign-in
+isn't set up.
+
+**Why the browser and not Google's in-app sheet:** the REPLAY build ETC Labs ships is the FOSS flavour, which has no
+Google Play services. Google's Credential Manager sign-in sheet needs Play services. Signing in through Google's own
+page in the system browser, using Supabase's OAuth with PKCE, is the method Google supports for apps without it. It
+never shows REPLAY a password, and the one-time code only works with a verifier that stays on the phone.
+
+## Total listening time
+
+The profile's all-time listening is every play recorded in REPLAY on the phone, plus plays synced from the account's
+other phones. Sign-in now uploads the **whole** listening history, not just the most recent 5,000 plays. It goes up
+500 plays a request, and its place is saved after each request. A claimed legacy total is added on top (see below).
+The account page shows the total under *Listening*. The server can also answer for the whole account with
+`etc_my_listening_total()`.
+
+## Reserved legacy profiles (Kurox)
+
+A legacy profile is a listening total someone had in Mochy before REPLAY, restored by hand on ETC Labs' authority.
+The first and only one is **Kurox**: **33 h 24 min**, from Mochy Music 8.5.2, read from the profile screenshot ETC
+Labs supplied. It is one verified total, and no plays, songs or dates are made up from it.
+
+How it works (`supabase/migrations/20261213000000_replay_legacy_profiles.sql`, `etc/account/EtcLegacy.kt`,
+`LegacyRestore.kt`):
+
+1. Signed in, the person opens Settings, REPLAY Account, **Restore a legacy profile** and types the name.
+2. The server says whether that name is reserved and still waiting (`legacy_profile_status`).
+3. The person types the recovery code. The server checks it against a bcrypt hash (`claim_legacy_profile`).
+4. On success, the profile is bound to that REPLAY Account for good. The hash is wiped, so the code can never work
+   again. The total shows on the profile and the account page, and new listening in REPLAY adds to it
+   (33 h 24 min plus 1 h of REPLAY listening shows 34 h 24 min).
+5. Any phone signed in to the same account gets it back (`my_legacy_profile`). Signing out removes it from the phone,
+   so other people using the phone never see it.
+
+Protection, all on the server:
+- No client can read either table.
+- Each account gets 5 tries an hour.
+- Per profile, across all accounts: 5 wrong codes lock it for an hour, doubling each time after that, and 20 lock it
+  until ETC Labs resets it (`supabase/provision/reset_legacy_lock.sql`).
+- One profile per account. Every try is recorded in `legacy_claim_attempts`.
+
+Other people can't claim Kurox's profile by typing the name, because the code decides. Ordinary sign-up doesn't
+change at all.
+
+**The recovery code is not in the app, the APK, the repository or any file.** Only its hash goes to the database.
+To provision Kurox once the Supabase project exists:
+
+```
+pip install bcrypt
+set DATABASE_URL for this shell only (Supabase: Project Settings, Database, Connection string)
+python supabase/provision/provision_legacy_profile.py --username Kurox --source-app "Mochy Music" ^
+    --source-version 8.5.2 --listening 33h24m ^
+    --evidence "Mochy Music 8.5.2 profile screenshot supplied to ETC Labs, total listening time 33 h 24 min"
+```
+
+It asks for the code twice without showing it, hashes it on your computer and sends only the hash. Use
+`--print-sql` to get the statement to paste into the SQL editor instead of running `psql`. If the account that
+claimed the profile is ever deleted, the profile is left unclaimed with no code. ETC Labs can then delete the row and
+provision it again with a new code.
+
 ## Setting up the backend (ETC Labs, once)
 
 1. Create a Supabase project.
 2. Authentication, Providers, **Google**: enable it with a Google Cloud OAuth client of type *Web application*,
    whose authorised redirect URI is `https://<project>.supabase.co/auth/v1/callback`.
 3. Authentication, URL Configuration, **Redirect URLs**: add `replay-auth://callback`.
-4. Run the migration: `supabase db push` (or paste `supabase/migrations/20261212000000_etc_cloud.sql` into the SQL editor).
+4. Run the migrations: `supabase db push` (or paste `supabase/migrations/20261212000000_etc_cloud.sql`, then
+   `20261213000000_replay_legacy_profiles.sql`, into the SQL editor).
 5. Deploy the function: `supabase functions deploy delete-account`.
 6. Optional: enable `pg_cron` and schedule `select public.etc_purge_tombstones()` daily.
 7. Put `ETC_SUPABASE_URL` and the **anon** key `ETC_SUPABASE_ANON_KEY` in `local.properties` and build.
 
+8. Provision the legacy profile (above).
+
 Never put the service-role key in `local.properties`, the app, or git.
+
+### What's missing right now
+
+Nothing on the backend exists yet. Sign-in, sync and legacy restore all need:
+- a Supabase project, with its URL and anon key in `local.properties`;
+- a Google Cloud OAuth *Web application* client, entered in Supabase's Google provider;
+- `replay-auth://callback` added to Supabase's redirect URLs;
+- both migrations run, the `delete-account` function deployed, and Kurox provisioned.
+
+None of these were invented. A build without them shows sign-in as not set up, and guest mode works.
 
 ## Testing status
 

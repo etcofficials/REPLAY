@@ -184,7 +184,7 @@ internal class LinkControlRoutes(
         songId?.let { id -> streamOf(connection, id, json.optLong("duration"))?.let { json.put("stream", it) } }
         return json
             .put("liked", liked)
-            .put("style", style ?: PlayerStyle.FLAGSHIP.name)
+            .put("style", style ?: com.mochyy.mochymusic.constants.DefaultPlayerStyle.name)
             .put("styles", JSONArray(styles.map { JSONObject().put("name", it.name).put("label", it.selectorName) }))
     }
 

@@ -18,6 +18,7 @@ import dagger.hilt.components.SingletonComponent
 interface EtcEntryPoint {
     fun etcAccount(): EtcAccount
     fun etcCloudSync(): EtcCloudSync
+    fun etcLegacy(): EtcLegacy
 }
 
 /** Google's sign-in page, through Supabase, sends the browser back here with a one-time code; this hands it on and goes back to the app */

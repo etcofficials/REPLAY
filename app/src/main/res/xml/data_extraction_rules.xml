@@ -6,6 +6,9 @@
             domain="sharedpref"
             path="etc_account.xml" />
         <exclude
+            domain="sharedpref"
+            path="etc_legacy.xml" />
+        <exclude
             domain="database"
             path="etc_sync.db" />
         <exclude
@@ -56,6 +59,9 @@
         <exclude
             domain="sharedpref"
             path="etc_account.xml" />
+        <exclude
+            domain="sharedpref"
+            path="etc_legacy.xml" />
         <exclude
             domain="database"
             path="etc_sync.db" />

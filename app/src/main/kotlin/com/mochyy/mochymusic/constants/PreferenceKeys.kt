@@ -758,6 +758,9 @@ enum class PlayerStyle(val displayName: String, val selectorName: String) {
     BEDSIDE("Bedside clock", "Big clock"),
     // the nightstand as two tiles side by side, the music on one and the lyrics or a clock on the other, each scrolled on its own
     BEDSIDE_TILES("Bedside", "Bedside"),
+    // ETC Labs: REPLAY's own player, the default: wordmark and tabs, the cover on a lit record, the live spectrum timeline,
+    // the compact controls, the utility row and the Up Next panel, over the song's moving colours
+    REPLAY("REPLAY", "REPLAY"),
     // a look module's own player, drawn from its layout; kept last so the others keep their places, and only offered while such a module is on
     MODULE("Module", "Module");
 
@@ -793,6 +796,7 @@ enum class PlayerStyle(val displayName: String, val selectorName: String) {
 
         // the selector's columns, each look with its variants stacked under it, a swipe down away
         val selectorColumns: List<List<PlayerStyle>> = listOf(
+            listOf(REPLAY),
             listOf(FLAGSHIP),
             listOf(TURNTABLE),
             listOf(VIDEO),
@@ -807,6 +811,9 @@ enum class PlayerStyle(val displayName: String, val selectorName: String) {
 }
 
 val PlayerStyleKey = stringPreferencesKey("playerStyle")
+
+/** ETC Labs: the style a new install opens with */
+val DefaultPlayerStyle = PlayerStyle.REPLAY
 
 // lock screen players picked from the lock screen side of the selector pill; OFF keeps the phone's own lock screen
 enum class LockScreenStyle(val displayName: String, val selectorName: String) {

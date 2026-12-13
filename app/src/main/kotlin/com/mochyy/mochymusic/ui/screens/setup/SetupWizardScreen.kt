@@ -97,8 +97,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Step {
-    // MochyMigration is REPLAY's: the first page after the terms offers to bring a Mochy library over
-    Welcome, Terms, MochyMigration, BeforeThat,
+    // ReplayAccount and MochyMigration are REPLAY's: after the terms, a REPLAY Account or guest, then bringing a Mochy library over
+    Welcome, Terms, ReplayAccount, MochyMigration, BeforeThat,
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
@@ -444,8 +444,12 @@ fun SetupWizardScreen(
                                 entrance = { if (wiping) (wipe.value - CurtainSpan).coerceIn(0f, 1f) else 1f },
                                 onAgree = {
                                     vm.acceptTerms(AppTermsVersion)
-                                    go(Step.MochyMigration)
+                                    go(Step.ReplayAccount)
                                 },
+                            )
+
+                            Step.ReplayAccount -> com.mochyy.mochymusic.etc.account.ReplayWelcomePage(
+                                onDone = { go(Step.MochyMigration) },
                             )
 
                             // REPLAY: a Mochy export goes through the same backup import as "I've used Mochy or REPLAY"

@@ -124,4 +124,65 @@
 
     <string name="etc_confirm">Yes, do it</string>
     <string name="etc_cancel">Cancel</string>
+
+    <!-- REPLAY Account: status, listening total, legacy profiles -->
+    <string name="etc_account_status_google">Signed in with Google</string>
+    <string name="etc_account_listening">Listening</string>
+    <string name="etc_account_total">Total listening time</string>
+    <string name="etc_account_total_with_legacy">%1$s, including %2$s restored from %3$s %4$s</string>
+    <string name="etc_hours_minutes">%1$d h %2$d min</string>
+    <string name="etc_legacy_restore">Restore a legacy profile</string>
+    <string name="etc_legacy_restore_desc">For a reserved profile ETC Labs set aside for you, with the recovery code they gave you</string>
+    <string name="etc_legacy_restored_desc">%1$s, %2$s from %3$s %4$s</string>
+    <string name="etc_legacy_name">Profile name</string>
+    <string name="etc_legacy_code">Recovery code</string>
+    <string name="etc_legacy_next">Next</string>
+    <string name="etc_legacy_restore_button">Restore</string>
+    <string name="etc_legacy_checking">Checking…</string>
+    <string name="etc_legacy_enter_code">%1$s is a reserved profile. Enter the recovery code ETC Labs gave you. It works once, and the profile then belongs to this REPLAY Account for good.</string>
+    <string name="etc_legacy_not_reserved">There\'s no reserved profile with that name. Your REPLAY Account works as it is; legacy profiles are only for a few people ETC Labs restores by hand.</string>
+    <string name="etc_legacy_claimed_other">That profile has already been restored to another account.</string>
+    <string name="etc_legacy_yours">That profile is already yours.</string>
+    <string name="etc_legacy_locked">Too many wrong codes were tried for this profile, so it\'s locked for now. Ask ETC Labs if that wasn\'t you.</string>
+    <string name="etc_legacy_wrong">That code isn\'t right. Tries are limited, so check it before trying again.</string>
+    <string name="etc_legacy_rate_limited">Too many tries from this account in the last hour. Try again later.</string>
+    <string name="etc_legacy_account_has_one">This account already has a restored profile.</string>
+    <string name="etc_legacy_failed">That didn\'t work: %1$s</string>
+    <string name="etc_legacy_done">Restored: %1$s from %2$s %3$s. New listening in REPLAY adds to it.</string>
+
+    <!-- first start: REPLAY Account -->
+    <string name="etc_welcome_title">Welcome to REPLAY</string>
+    <string name="etc_welcome_subtitle">Your music. Your moment.</string>
+    <string name="etc_welcome_google">Continue with Google</string>
+    <string name="etc_welcome_guest">Continue as guest</string>
+    <string name="etc_welcome_waiting">Waiting for Google…</string>
+    <string name="etc_welcome_signed_in">Signed in as %1$s</string>
+    <string name="etc_welcome_continue">Continue</string>
+    <string name="etc_welcome_cloud_title">REPLAY Account, by ETC Labs</string>
+    <string name="etc_welcome_cloud_body">Sign in to keep your playlists, liked songs, saved albums and artists, listening history and settings in REPLAY Cloud, and to get them back on a new phone. Only what\'s yours is kept, never music files.</string>
+    <string name="etc_welcome_guest_body">As a guest everything works: playback, your library, playlists, likes and settings stay on this phone. You can sign in later from Settings.</string>
+    <string name="etc_welcome_not_configured">Sign-in isn\'t set up in this build of REPLAY, so it\'s guest only for now.</string>
+
+    <!-- REPLAY's own player -->
+    <string name="etc_by_etc_labs" translatable="false">BY ETC LABS</string>
+    <string name="etc_player_collapse">Close player</string>
+    <string name="etc_player_more">More options</string>
+    <string name="etc_tab_playing">Playing</string>
+    <string name="etc_tab_lyrics">Lyrics</string>
+    <string name="etc_tab_details">Details</string>
+    <string name="etc_like">Like</string>
+    <string name="etc_unlike">Remove like</string>
+    <string name="etc_add_to_playlist">Add to playlist</string>
+    <string name="etc_seek">Song position</string>
+    <string name="etc_output">Audio output</string>
+    <string name="etc_equalizer">Equalizer</string>
+    <string name="etc_audio_settings">Speed and pitch</string>
+    <string name="etc_sleep_timer">Sleep timer</string>
+    <string name="etc_up_next">Up Next</string>
+    <string name="etc_up_next_from_queue">From your queue</string>
+    <string name="etc_up_next_empty">Nothing else queued</string>
+    <string name="etc_up_next_play">Play next song</string>
+    <string name="etc_up_next_open">Open queue</string>
+    <string name="etc_up_next_expand">Show what\'s next</string>
+    <string name="etc_up_next_collapse">Hide what\'s next</string>
 </resources>

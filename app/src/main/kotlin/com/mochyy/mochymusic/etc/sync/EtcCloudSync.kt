@@ -456,8 +456,9 @@ class EtcCloudSync @Inject constructor(
     private suspend fun pushHistory(token: String): Int {
         val userId = account.session.value?.userId ?: return 0
         var after = state.meta(HistoryPushedKey)?.toLongOrNull() ?: -1L
-        // the very first run sends recent history only, not years of plays at once
-        if (after < 0) after = (library.newestEventId() - FirstHistoryBatch).coerceAtLeast(0)
+        // the whole history goes up, 500 plays a request, its place saved after each, so the account's total
+        // listening time is complete; a run cut short carries on from where it stopped
+        if (after < 0) after = 0
         var sent = 0
         while (true) {
             val plays = library.playsAfter(after, HistoryBatch)
@@ -551,7 +552,6 @@ class EtcCloudSync @Inject constructor(
         private const val HistoryPulledKey = "history_pulled"
         private const val PageSize = 500
         private const val HistoryBatch = 500
-        private const val FirstHistoryBatch = 5_000L
         private const val PullOverlapMs = 5 * 60_000L
 
         /** at least this many items gone at once, and half or more of what was in step, holds the deletes back */
