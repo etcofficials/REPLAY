@@ -113,3 +113,26 @@ Run `git diff etc-music-phase1` for the exact changes. In short:
 | Migration wording | `res/values/etc_strings.xml` ("Switching from Mochy?", "Import Existing Backup"), `etc/migration/MochyMigrationPage.kt` and `MigrationReport.kt` (recognise Mochy 8.x and REPLAY exports) |
 | Voice | `playback/voice/VoiceRequest.kt` ("play … on REPLAY") |
 | Docs | `README.md`, `NOTICE`, fastlane text, `docs/etc/*` (new `REPLAY.md`, `STATUS.md`) |
+
+## Phase 3 (after tag `replay-phase3-start`)
+
+| File | Change |
+|---|---|
+| `etc/player/ReplayPlayer.kt` (new) | The REPLAY player style: wordmark, tabs, cover and record, song info, timeline, utility row, Up Next, palette, live-sound loop |
+| `etc/player/ReplayWaveform.kt` | Shares its song-shape loader; sleeps between steps; no per-frame allocation; own layer |
+| `ui/player/flagship/FlagshipTransport.kt` | `ReplayTransportLook`: the larger play button with a liquid glow and wider chips, used only by the REPLAY style |
+| `constants/PreferenceKeys.kt` | `PlayerStyle.REPLAY` (before `MODULE`), first in the selector; `DefaultPlayerStyle` |
+| `ui/player/BottomSheetPlayer.kt`, `link/LinkControlRoutes.kt`, `link/LinkSettings.kt`, `ui/screens/gesture/GestureScreen.kt`, `modules/security/ModuleSandbox.kt` | Default style is REPLAY |
+| `ui/player/styles/AlternatePlayerStyles.kt` | Draws the REPLAY style |
+| `ui/launch/LaunchIntro.kt` | The opening animation uses the drawn wordmark |
+| `etc/account/ReplayWelcomePage.kt` (new), `ui/screens/setup/SetupWizardScreen.kt` | Welcome to REPLAY step after the terms |
+| `etc/account/EtcLegacy.kt`, `LegacyRestore.kt` (new) | Legacy profile lookup, claim, restore, forget on sign-out |
+| `etc/account/EtcAccountScreen.kt`, `EtcAccountViewModel.kt`, `EtcAuthActivity.kt` | Account status, Listening section, Restore a legacy profile; entry point for `EtcLegacy` |
+| `ui/screens/settings/ProfileScreen.kt`, `viewmodels/UserProfileViewModel.kt` | All-time listening includes a claimed legacy total |
+| `etc/sync/EtcCloudSync.kt` | Whole listening history uploaded |
+| `res/xml/backup_rules.xml`, `data_extraction_rules.xml` | `etc_legacy.xml` never leaves the phone |
+| `res/values/etc_strings.xml` | Player, welcome, account and legacy strings |
+| `res/font/playfair_display.ttf` (new), `assets/licenses/third_party_notices.txt` | Playfair Display, SIL OFL 1.1 |
+| `supabase/migrations/20261213000000_replay_legacy_profiles.sql` (new) | Legacy profiles, claim attempts, server functions, listening total |
+| `supabase/provision/provision_legacy_profile.py`, `reset_legacy_lock.sql` (new) | Provisioning (hash only) and lock reset |
+| `src/fast/res/` (new, before this phase) | "REPLAY Fast" label and shortcut target for the fast build type |

@@ -28,7 +28,11 @@ These were seen before the REPLAY rename; the REPLAY build changes their names, 
 | Area | What's needed to check it |
 |---|---|
 | REPLAY name, icon, splash and opening animation | install `REPLAY-debug.apk` and launch it a few times (cold and warm) |
-| REPLAY control row, waveform timeline, ambient background | play songs in the full-screen player; try shuffle/repeat, hold the skips, seek, pause |
+| REPLAY player style (phase 3): header, tabs, cover, song info, live-spectrum timeline, controls, utility row, Up Next | open the player in `REPLAY-fast.apk`; try each tab and button, seek by tap and drag, expand Up Next, change songs, turn the phone sideways |
+| Live spectrum on the timeline | play a streamed song with audio offload off; the crest should move with the music. With offload on, or for a format the analyser can't read, it shows the song's shape instead |
+| Welcome to REPLAY page | fresh install: after the terms, *Continue as guest* goes on; *Continue with Google* needs the Supabase setup |
+| Legacy profile restore (Kurox) | needs the Supabase project and the provisioning script run once ([CLOUD.md](CLOUD.md#reserved-legacy-profiles-kurox)) |
+| Flagship's REPLAY control row and waveform (phase 2) | pick the Flagship style in the player selector |
 | Search, streaming and playback through the essentials pack | needs a network; untouched upstream code |
 | Background playback, media notification, lock screen | untouched upstream code; check with the screen off |
 | Mochy → REPLAY import | export from Mochy (Settings → Storage → Export user data), import it on REPLAY's first screen, read the report |
@@ -47,8 +51,15 @@ These were seen before the REPLAY rename; the REPLAY build changes their names, 
 - **The essentials pack's source isn't in the repository** (Mochy ships it as a signed binary). Get its source and
   licence from upstream before distributing REPLAY publicly, or leave it out of distributed builds.
 - **Mochy's Module Store and module feed are off** in REPLAY; they only ever worked in official Mochy builds.
-- Not built from the player reference yet: the Playing/Lyrics/Details tabs, a REPLAY header inside the player, the
-  bottom icon row and the redesigned Up Next card ([REPLAY.md](REPLAY.md#4-player)).
+- The REPLAY player style's landscape layout is a simpler two-column arrangement than the portrait design.
+- Google sign-in uses the browser (Supabase OAuth with PKCE), not Google's in-app Credential Manager sheet, because
+  the FOSS build has no Play services.
+- The Discord Social SDK (Discord's C++ SDK) isn't integrated; REPLAY keeps Mochy's official OAuth2 presence route
+  ([DISCORD.md](DISCORD.md)).
+- Mochy-export import isn't covered by unit tests: the importer needs Android's SQLite and JSON, and this project's
+  unit tests run without an Android runtime.
+- The FAST and debug APKs are signed with the local debug key. They're for testing, not for distribution; a public
+  release needs ETC Labs' own release key in `local.properties`.
 - The waveform shows real loudness only for songs Mochy's crossmix engine has analysed (it analyses songs when
   transitions/automix are in use); other songs get a decorative, stable shape.
 - fastlane phone screenshots still show Mochy's UI until REPLAY screenshots are taken.
