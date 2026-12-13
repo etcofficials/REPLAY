@@ -121,11 +121,18 @@ Order: finish Android → Blend (Android + Windows) → themes/UI → APK → An
   - the local build pulled the real releases; all 7 download links return 200;
   - REPLAY appears once its repository is published.
 
+## State at the end of this session (14 Dec 2026)
+- Android compiles with Blend and themes (`replay8-compile-1.log`). FAST packaging was **stopped for low memory** at
+  dex (`replay-fast-build-10.log`); restart it only when the user asks.
+- REPLAY source published: https://github.com/etcofficials/REPLAY (`etc-music` pushed as `main`; remote `origin`).
+- ETC LAB live: https://etcofficials.github.io/etc-lab/ (repo `etcofficials/etc-lab`, source `G:\ETC-LAB`).
+- Full status and blockers: `reports/FINAL-REPORT.md`.
+
 ## Exact next step
-1. Fix Android compile errors (if any) → FAST build → copy to `build-output/REPLAY-fast.apk` (phase 6 backed up
-   as `REPLAY-fast-phase6-backup.apk`) → verify.
-2. Create the GitHub repo `etcofficials/REPLAY` (public, GPL source): push the `etc-music` branch as `main`. Release
-   v10.2.1-replay.1 with the APK and its SHA-256.
-3. `cd desktop && ../gradlew.bat -p desktop createDistributable` → zip as the portable build → ISCC installer →
-   release the Windows build.
-4. Create the repo `etcofficials/etc-lab`, push `G:\ETC-LAB`, enable Pages (GitHub Actions source), check the URL.
+1. When the user allows it (memory): `.\gradlew.bat :app:assembleArm64FossFast --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`,
+   then copy to `build-output/REPLAY-fast.apk` (phase 6 is backed up), verify it, and update BUILD-REPORT.
+2. Publish the Android release: `gh release create v10.2.1-replay.7 build-output/REPLAY-fast.apk --notes-file build-output/release-notes-android.md`
+   (add the SHA-256 to the notes) on `etcofficials/REPLAY`.
+3. Windows: `.\gradlew.bat -p desktop createDistributable`; fix compile errors; zip the app image (portable); run ISCC
+   on `desktop/packaging/replay.iss`; release `windows-v1.0.0` with both files and SHA-256s.
+4. Re-run the etc-lab workflow (or wait for the daily build) so REPLAY's downloads appear on the site.
