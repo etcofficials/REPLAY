@@ -22,8 +22,8 @@ Every result below comes from a log in `build-output/`. Each test is labelled by
 | Merge SQL (`tools/etc/test_library_merge_sql.py`): the statements `LibraryMerge.kt` runs, in sqlite3 | **17/17 passed** | `replay6-merge-sql-test.log` |
 | Edge Functions parse as TypeScript (Node 24 type stripping plus `--check`), 5 files | **5/5 passed** | `replay6-edge-syntax.log` |
 | Username rules match across app, Edge Functions and database (rules and 19 reserved names) | **matched**, checked by reading the three | — |
-| Lint, FAST variant (`lintArm64FossFast`) | see below | `replay6-lint.log` |
-| FAST APK build and contents check | see [BUILD-REPORT.md](BUILD-REPORT.md) | `replay-fast-build-7.log` |
+| Lint, FAST variant (`lintArm64FossFast`) | **not run**: two attempts stopped by Claude Code for low system memory | `replay6-lint.log`, `replay-fast-build-7.log` |
+| FAST APK build and contents check (package, label, signature, not debuggable, baseline profile, phase 6 classes, legal texts) | **passed** ([BUILD-REPORT.md](BUILD-REPORT.md)) | `replay-fast-build-8.log` |
 
 ### The 4 failing tests
 

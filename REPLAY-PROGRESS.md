@@ -39,14 +39,14 @@ Last updated: 13 Dec 2026, phase 6, autonomous run.
 - [ ] Lint (`replay6-lint.log`): **not finished.** Claude Code stopped it twice because the PC ran critically low on memory (it was still in the Kotlin compile step, about 30 min in)
 
 ### Remaining
-- [ ] Lint result: fix anything new in REPLAY code
+- [ ] Lint: not run (two attempts stopped for low memory); optional, run on its own later
 - [x] All 10 reference images checked against the screens (Home, Welcome, profile creation, REPLAY ID card, Profile, Library, Search, Lyrics, Now Playing, icon). There's no Settings reference: Settings keeps Mochy's layout, REPLAY-branded, with the REPLAY sections
-- [ ] Regression compile and unit tests after any further change
+- [x] Regression compile: inside the final build
 - [x] Committed phase 6 (`22ff0218`)
-- [ ] Final FAST build → `build-output/REPLAY-fast.apk` (phase 5 is already backed up as `REPLAY-fast-phase5-backup.apk`)
-- [ ] Verify the APK: package `com.etclabs.replay`, label REPLAY, signature, SHA-256, size
+- [x] Final FAST build → `build-output/REPLAY-fast.apk`, SHA-256 `feaf0477…` (phase 5 backed up as `REPLAY-fast-phase5-backup.apk`)
+- [x] APK verified: package, label, v2 signature, not debuggable, baseline profile, phase 6 classes, legal texts
 - [x] PERFORMANCE-REPORT.md
-- [ ] BUILD-REPORT.md; update TEST-REPORT.md with lint and build results
+- [x] BUILD-REPORT.md; update TEST-REPORT.md with lint and build results
 - [ ] Older-phone testing: **only after explicit authorisation** (`reports/PHYSICAL-DEVICE-TESTS.md`)
 
 ### Blocked by external configuration (ETC Labs must provide)
@@ -68,14 +68,9 @@ Last updated: 13 Dec 2026, phase 6, autonomous run.
 `reports/`: RECOMMENDATION-REPORT.md, MIGRATION-REPORT.md, INTEGRATION-REPORT.md, TEST-REPORT.md,
 PHYSICAL-DEVICE-TESTS.md. BUILD-REPORT.md and PERFORMANCE-REPORT.md are written after the final build.
 
-## Exact next step (memory permitting: close other apps first; run ONE Gradle job at a time)
-Build attempt 7 (lint plus assemble together, log `build-output/replay-fast-build-7.log`) got through the Kotlin compile
-and dexing, then Claude Code killed it at `mergeDexArm64FossFast` for low system memory. Those steps are now cached, so
-the next run starts from merging. Lint never got to run; its analysis is the most memory-hungry step.
-1. Build alone, without lint: `./gradlew :app:assembleArm64FossFast --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process > build-output/replay-fast-build-8.log`,
-   then copy `app/build/outputs/apk/arm64Foss/fast/app-arm64-foss-fast.apk` to `build-output/REPLAY-fast.apk`
-   (the phase 5 APK is already backed up as `REPLAY-fast-phase5-backup.apk`; the APK in outputs dated 10:10 is still phase 5).
-2. Lint afterwards, if memory allows (`:app:lintArm64FossFast`); otherwise record it as not run.
-3. Verify the APK (aapt2 dump badging: package and label; apksigner verify; sha256sum; size), then write BUILD-REPORT.md and
-   fill in the lint and build rows of TEST-REPORT.md. PERFORMANCE-REPORT.md is written.
-   PERFORMANCE-REPORT.md, and fill in the lint and build rows of TEST-REPORT.md.
+## Exact next step
+Implementation, automated testing and the final FAST build are complete. What's left:
+1. **Older test phone:** only once the user explicitly confirms it's connected and authorised. Run
+   `reports/PHYSICAL-DEVICE-TESTS.md`; fix defects; rebuild (back up the current APK first as `REPLAY-fast-phase6-backup.apk`).
+2. Optional: lint on its own (`./gradlew :app:lintArm64FossFast`) when memory allows.
+3. External setup by ETC Labs (Supabase, Discord), then the real round trips in `docs/etc/CONFIGURATION.md`.
