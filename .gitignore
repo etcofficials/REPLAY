@@ -109,3 +109,6 @@ lint/
 !docs/etc/
 !/tools/etc-rebrand/
 !/tools/etc-rebrand/*.py
+
+# Python bytecode
+__pycache__/
