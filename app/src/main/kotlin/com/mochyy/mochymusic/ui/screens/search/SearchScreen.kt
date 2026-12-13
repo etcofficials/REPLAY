@@ -275,6 +275,8 @@ fun SearchScreen(
                         listState = browseListState,
                         navController = navController,
                         activeServiceName = activeServiceName,
+                        // REPLAY: three tiles a row, as in ETC Labs' search design
+                        columns = 3,
                     )
                 }
             }

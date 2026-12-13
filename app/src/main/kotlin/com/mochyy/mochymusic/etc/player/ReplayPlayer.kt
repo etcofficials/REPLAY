@@ -313,12 +313,12 @@ internal class ReplayPulse {
 // steps a second whatever the screen's rate, and it stops by itself once a pause has settled
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun rememberReplayPulse(enabled: Boolean): ReplayPulse {
+private fun rememberReplayPulse(enabled: Boolean, stepMs: Long = PulseStepMs): ReplayPulse {
     val pulse = remember { ReplayPulse() }
     val connection = LocalPlayerConnection.current
     val showing = rememberStyleShowing()
     val playing = connection?.isPlaying?.collectAsState()?.value == true
-    LaunchedEffect(enabled, playing, connection) {
+    LaunchedEffect(enabled, playing, connection, stepMs) {
         if (!enabled || connection == null) {
             pulse.clear()
             return@LaunchedEffect
@@ -349,7 +349,7 @@ private fun rememberReplayPulse(enabled: Boolean): ReplayPulse {
                     continue
                 }
                 pulse.frame.longValue = now
-                delay(PulseStepMs)
+                delay(stepMs)
             }
         }
     }
@@ -375,17 +375,25 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
     val carousel = rememberStyleCarousel(preview)
     val showing = rememberStyleShowing()
     val obscured = LocalAppContentObscured.current
-    val running by remember(preview) { derivedStateOf { !preview && showing() && !obscured.value } }
+    // Battery Saver or a warm phone steps the effects half as often; a hot phone (or animations off) rests them
+    val motionLevel = com.mochyy.mochymusic.etc.perf.rememberMotionLevel()
+    val running by remember(preview, motionLevel) {
+        derivedStateOf { !preview && showing() && !obscured.value && motionLevel != com.mochyy.mochymusic.etc.perf.MotionLevel.Minimal }
+    }
     val connection = LocalPlayerConnection.current
     val playing = connection?.isPlaying?.collectAsState()?.value == true
     // everything keeps moving while paused, at 15 steps a second instead of 30, so a paused player left open costs half
-    val clock = rememberAmbientClock(running = running, paceMillis = if (playing) 30L else 62L)
+    val reduced = motionLevel == com.mochyy.mochymusic.etc.perf.MotionLevel.Reduced
+    val clock = rememberAmbientClock(running = running, paceMillis = (if (playing) 30L else 62L) * (if (reduced) 2 else 1))
     val colors = rememberAmbientColors()
     FollowPicture(colors, track.artwork)
     val paletteState = remember(colors) { derivedStateOf { paletteOf(colors) } }
     val palette: () -> ReplayPalette = remember(paletteState) { { paletteState.value } }
     val motion by com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.etc.EtcWaveformMotionKey, true)
-    val pulse = rememberReplayPulse(enabled = !preview && motion)
+    val pulse = rememberReplayPulse(
+        enabled = !preview && motion && motionLevel != com.mochyy.mochymusic.etc.perf.MotionLevel.Minimal,
+        stepMs = if (reduced) 33L else PulseStepMs,
+    )
     val position = rememberLivePosition(animated = !preview)
 
     val transportLook = remember(palette, clock, pulse) {
@@ -402,11 +410,31 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
         background = { ReplayBackdrop(colors, palette, clock, pulse) },
     ) { landscape, _, _ ->
         val insets = styleInsets(landscape)
-        val tabs = rememberTabState(actions)
+        // the Lyrics tab opens REPLAY's own lyrics page over the player; back, or the chevron, returns to Playing
+        var lyricsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        val tabs = rememberTabState(actions, onLyrics = { lyricsOpen = true }, lyricsOpen = { lyricsOpen })
+        androidx.activity.compose.BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth
             val h = maxHeight
-            if (!landscape) {
+            val lyricsShown by androidx.compose.animation.core.animateFloatAsState(if (lyricsOpen) 1f else 0f, tween(320), label = "lyricsPage")
+            if (lyricsShown > 0.01f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = lyricsShown }) {
+                    ReplayLyricsPage(
+                        actions = actions,
+                        palette = palette,
+                        position = position,
+                        pulse = pulse,
+                        transportLook = transportLook,
+                        topInset = insets.top,
+                        bottomInset = insets.bottom,
+                        onClose = { lyricsOpen = false },
+                    )
+                }
+            }
+            if (lyricsShown > 0.99f) {
+                // the player under the lyrics page isn't drawn while it's covered
+            } else if (!landscape) {
                 // what everything but the cover needs, so the cover takes the rest, up to 70% of the width
                 val fixed = insets.top + 46.dp + 10.dp + 40.dp + 94.dp + 82.dp + 92.dp + 48.dp + UpNextHeight + 24.dp + insets.bottom + 40.dp
                 val art = minOf(w * 0.70f, h - fixed).coerceIn(150.dp, 360.dp)
@@ -414,6 +442,7 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer { alpha = 1f - lyricsShown }
                         .padding(top = insets.top + 6.dp, bottom = insets.bottom + UpNextHeight + 22.dp),
                 ) {
                     ReplayHeader(onClose = actions.onClose, onMore = { openMenu(actions) })
@@ -450,6 +479,7 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = 560.dp)
+                        .graphicsLayer { alpha = 1f - lyricsShown }
                         .padding(start = 14.dp, end = 14.dp, bottom = insets.bottom + 12.dp),
                 )
             } else {
@@ -673,22 +703,27 @@ private class TabState(val onSelect: (Int) -> Unit) {
 // Playing is the player itself; Lyrics opens the lyrics page over it and Details the song's details, and the pill
 // slides back to Playing when they close
 @Composable
-private fun rememberTabState(actions: StyleActions): TabState {
-    val covered = LocalStyleCovered.current
+private fun rememberTabState(actions: StyleActions, onLyrics: () -> Unit, lyricsOpen: () -> Boolean): TabState {
     val state = remember(actions) {
         TabState { index ->
             when (index) {
-                1 -> actions.onLyrics?.invoke()
+                1 -> onLyrics()
                 2 -> actions.onOpenSheet?.invoke(SheetKind.SongDetails)
             }
         }
     }
-    LaunchedEffect(state, covered) {
-        snapshotFlow { state.selected to covered() }.collectLatest { (selected, isCovered) ->
-            if (selected == 0 || isCovered) return@collectLatest
-            // the lyrics page covers the player while it's up; the details sheet doesn't, so it's given a moment
-            delay(if (selected == 1) 900L else 700L)
-            if (!covered()) state.selected = 0
+    LaunchedEffect(state) {
+        snapshotFlow { state.selected to lyricsOpen() }.collectLatest { (selected, open) ->
+            when {
+                // the lyrics page shows Lyrics lit while it's up, Playing again once it closes
+                open -> state.selected = 1
+                selected == 1 -> state.selected = 0
+                selected == 2 -> {
+                    // the details sheet doesn't cover the player, so it's given a moment
+                    delay(700L)
+                    state.selected = 0
+                }
+            }
         }
     }
     return state

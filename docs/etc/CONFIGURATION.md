@@ -1,9 +1,9 @@
 # REPLAY configuration requirements
 
-REPLAY's code for Google sign-in, REPLAY Cloud, the Kurox legacy profile, Discord status and Google Drive backup is
-complete and in the APK. Each of them needs an account or registration that only ETC Labs can create. None of them
-were invented. Until each is supplied, the app shows a plain "not available in this version" message and works fully
-as a guest.
+REPLAY's code for ETC Account (username and password), REPLAY Cloud, the Kurox legacy profile, Discord status and
+Google Drive backup is complete and in the APK. Each of them needs an account or registration that only ETC Labs can
+create. None of them were invented. Until each is supplied, the app says plainly that the feature isn't available in
+this version, and works fully as a guest.
 
 Every value goes in `G:\ETC-Music\local.properties` (never committed) or the environment, then REPLAY is built again
 with `.\gradlew.bat :app:assembleArm64FossFast`.
@@ -12,8 +12,8 @@ with `.\gradlew.bat :app:assembleArm64FossFast`.
 
 | Integration | Status in the current build | Needs |
 |---|---|---|
-| Google sign-in (REPLAY Account) | **Blocked.** The app says "Google sign-in isn't available in this version of REPLAY." | Supabase project and Google OAuth Web client |
-| REPLAY Cloud sync, backup, restore and merge | **Blocked.** It works only once signed in. | Same Supabase project, with the migrations run |
+| ETC Account (username and password, recovery codes) | **Blocked.** The account page says "Accounts aren't available yet." | Supabase project, three migrations, four Edge Functions |
+| REPLAY Cloud sync, backup, restore and merge | **Blocked.** It works only once signed in. | Same Supabase project |
 | Kurox legacy profile (33 h 24 min) | **Blocked.** | Supabase project, plus the provisioning script run once |
 | Account deletion | **Blocked.** | `delete-account` Edge Function deployed |
 | Discord status | **Blocked.** The page shows "Integration unavailable." | REPLAY's own Discord application |
@@ -23,35 +23,50 @@ with `.\gradlew.bat :app:assembleArm64FossFast`.
 | In-app updates | Optional (off until set) | `ETC_UPDATE_REPO` |
 | Public release signing | Needed before distributing | A release keystore |
 
-## 1. Google sign-in and REPLAY Cloud (Supabase)
+## 1. ETC Account and REPLAY Cloud (Supabase, free tier)
 
-REPLAY signs in with Google through Supabase Auth's OAuth flow with PKCE. Google's own page opens in the browser, so
-REPLAY never sees a password, and the redirect comes back to the app. This flow uses a Google **Web** OAuth client,
-not an Android one, so no Android signing fingerprint is involved.
+ETC Account signs in with a **username and password**. Supabase Auth itself works with email addresses, so REPLAY's
+account functions do the username part on the server:
+- `account-register` creates the account. Without an email, it uses a private placeholder address no mail is sent
+  to. It keeps the phone's REPLAY ID when it's free, and returns 8 one-time recovery codes.
+- `account-login` turns the username into the account and signs in.
+- `account-recover` sets a new password with a recovery code and ends every other session.
 
-1. Create a project at <https://supabase.com>. Note its URL (`https://<ref>.supabase.co`) and **anon** key
-   (Project Settings, API).
-2. In Google Cloud Console (APIs & Services, Credentials):
-   - configure the OAuth consent screen (app name REPLAY, support email `etcofficials028@gmail.com`);
-   - create an **OAuth client ID** of type **Web application**;
-   - set its authorised redirect URI to `https://<ref>.supabase.co/auth/v1/callback`.
-3. In Supabase, Authentication, Providers, **Google**: turn it on, and paste that client ID and secret.
-4. In Supabase, Authentication, URL Configuration, **Redirect URLs**: add `replay-auth://callback`.
-5. Run the migrations, in order, with `supabase db push` or by pasting them into the SQL editor:
+Passwords are hashed by Supabase Auth; recovery codes are stored only as bcrypt hashes. Tries are rate limited per
+username: 10 failed logins in 15 minutes, 5 failed recoveries an hour. No Google or OAuth client is involved.
+
+1. Create a project at <https://supabase.com> (the free plan is enough). Note its URL (`https://<ref>.supabase.co`)
+   and **anon** key (Project Settings, API).
+2. Authentication, Providers, **Email**: leave it on. Turn **off** "Confirm email", since accounts without an email
+   use a placeholder address that can't be confirmed.
+3. Run the migrations, in order, with `supabase db push` or by pasting them into the SQL editor:
    - `supabase/migrations/20261212000000_etc_cloud.sql`;
-   - `supabase/migrations/20261213000000_replay_legacy_profiles.sql`.
-6. Deploy the account deletion function: `supabase functions deploy delete-account`. It reads the service-role key
-   from Supabase's own secrets; it is never in the app.
-7. Add to `local.properties`:
+   - `supabase/migrations/20261213000000_replay_legacy_profiles.sql`;
+   - `supabase/migrations/20261214000000_etc_account.sql`.
+4. Deploy the functions (Supabase CLI, `supabase login` then `supabase link --project-ref <ref>`):
+   ```
+   supabase functions deploy account-register --no-verify-jwt
+   supabase functions deploy account-login --no-verify-jwt
+   supabase functions deploy account-recover --no-verify-jwt
+   supabase functions deploy delete-account
+   ```
+   They read the service-role key from Supabase's own secrets; it is never in the app.
+5. Add to `local.properties`:
    ```
    ETC_SUPABASE_URL=https://<ref>.supabase.co
    ETC_SUPABASE_ANON_KEY=<anon key>
    ```
-8. Build. The welcome page and Settings, REPLAY Account now show **Continue with Google**.
+6. Build. Settings, ETC Account then shows Create account, Sign in and the recovery-code flow.
 
-Check it with a real round trip: sign in, then confirm the account page shows the Google name, email and picture.
-Turn on REPLAY Cloud, sync, and check the rows in Supabase's table editor. Sign in on a second phone and check the
-library comes back. None of this has been done yet, because no project exists.
+Check it with a real round trip:
+1. Create an account. Save the recovery codes, then sign out.
+2. Sign back in, then try a wrong password: you should get "Wrong username or password".
+3. Recover the account with one code; that code shouldn't work a second time.
+4. Turn on REPLAY Cloud and sync. Check the rows in Supabase's table editor.
+5. Sign in on a second phone. The library, username and REPLAY ID should come back.
+
+None of this has been done yet, because no project exists. The Edge Functions were written but not run: Deno and the
+Supabase CLI aren't installed on the build PC.
 
 ## 2. Kurox legacy profile
 
@@ -66,7 +81,7 @@ python supabase/provision/provision_legacy_profile.py --username Kurox --source-
     --evidence "Mochy Music 8.5.2 profile screenshot supplied to ETC Labs, total listening time 33 h 24 min"
 ```
 
-Kurox then signs in and opens Settings, REPLAY Account, Restore a legacy profile. The details are in
+Kurox then signs in and opens Settings, ETC Account, Restore a legacy profile. The details are in
 [CLOUD.md](CLOUD.md#reserved-legacy-profiles-kurox).
 
 ## 3. Discord status (REPLAY's own Discord application)

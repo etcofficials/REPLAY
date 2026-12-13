@@ -351,6 +351,13 @@ fun NavGraphBuilder.navigationBuilder(
         exitTransition = { libraryExitTo(targetState.destination.route) },
         popEnterTransition = { libraryReturnFrom(initialState.destination.route) },
     ) {
+        // REPLAY's own Library page; Mochy's classic one (with imported libraries) is a tap away from it
+        CompositionLocalProvider(LocalNavAnimatedContentScope provides this) {
+            com.mochyy.mochymusic.etc.library.ReplayLibraryHome(navController = navController)
+        }
+    }
+
+    composable(com.mochyy.mochymusic.etc.library.ClassicLibraryRoute) {
         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
         val useDarkTheme = ForceDarkTheme
         CompositionLocalProvider(LocalNavAnimatedContentScope provides this) {
@@ -540,6 +547,32 @@ fun NavGraphBuilder.navigationBuilder(
     // REPLAY: Performance & Battery
     composable(com.mochyy.mochymusic.etc.settings.PerformanceRoute) {
         com.mochyy.mochymusic.etc.settings.PerformanceScreen(navController = navController)
+    }
+
+    // REPLAY: the person's own profile page
+    composable(com.mochyy.mochymusic.etc.profile.ReplayProfileRoute) {
+        com.mochyy.mochymusic.etc.profile.ReplayProfileScreen(navController = navController)
+    }
+
+    // REPLAY Intelligence: its settings, the mood picker and one mix
+    composable(com.mochyy.mochymusic.etc.intel.IntelRoute) {
+        com.mochyy.mochymusic.etc.intel.IntelSettingsScreen(navController = navController)
+    }
+    composable(com.mochyy.mochymusic.etc.intel.MoodsRoute) {
+        com.mochyy.mochymusic.etc.intel.MoodsScreen(navController = navController)
+    }
+    composable(
+        com.mochyy.mochymusic.etc.intel.MixRoute,
+        arguments = listOf(
+            androidx.navigation.navArgument("kind") { type = androidx.navigation.NavType.StringType },
+            androidx.navigation.navArgument("mood") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null },
+        ),
+    ) { entry ->
+        com.mochyy.mochymusic.etc.intel.MixScreen(
+            navController = navController,
+            kindName = entry.arguments?.getString("kind"),
+            mood = entry.arguments?.getString("mood"),
+        )
     }
 
     // REPLAY: the Terms of Use and Privacy Policy on their own pages

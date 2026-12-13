@@ -1,0 +1,72 @@
+# REPLAY progress (resume point)
+
+Last updated: 13 Dec 2026, phase 6, autonomous run.
+
+## Rules that always apply
+
+- Never touch the primary Galaxy A36. Install nothing on any phone until the older test phone is connected **and**
+  explicitly authorised. Don't uninstall Mochy or touch its data, clear app data, or reset the phone.
+- No fake credentials, no fabricated test results, no service-role keys in the APK, no raw recovery code anywhere.
+- ETC Account is username and password only (no Google). Discord through official OAuth only.
+- The final FAST APK is built last, after all implementation and testing. Back up the previous APK first; never
+  overwrite backups.
+- Build env: `JAVA_HOME=G:/DevTools/jdk-21`, `GRADLE_USER_HOME=G:/Gradle/.gradle`, add
+  `-Pkotlin.compiler.execution.strategy=in-process`. The PC runs low on memory: run one Gradle job at a time.
+- Commits end with the Co-Authored-By / Claude-Session lines (see git log).
+
+## Checklist
+
+### Done (implemented and compiled)
+- [x] REPLAY branding (visible text); internal Mochy names kept on purpose
+- [x] Mochy donation, rating and support prompts removed
+- [x] Onboarding: Welcome → Terms & Privacy (versioned, re-acceptance) → profile → REPLAY ID card → app
+- [x] Permanent REPLAY ID (never regenerated)
+- [x] Migration in Settings → Import & Migration (merge, plus replace after a safety copy); Kurox path kept
+- [x] ETC Account code (username and password, recovery codes, RLS, Edge Functions); Google sign-in removed
+- [x] Discord code with REPLAY's own identity (OAuth, PKCE)
+- [x] REPLAY Intelligence: session-anchored autoplay, continuity modes, feedback chips, privacy controls
+- [x] Mixes: Daylist, Romance, Calm & Relax, Super Mix, Mix 1, Mix 2, mood mixes
+- [x] Screens: Home, Profile, Library, Search tiles, Now Playing (REPLAY style), Up Next, Lyrics page
+- [x] Dynamic artwork accents (400 ms) on REPLAY screens
+- [x] Motion level: Battery Saver, thermal status, Android animation setting (`etc/perf/ReplayMotion.kt`)
+
+### Tested (automated, off-device)
+- [x] FAST Kotlin compile: passed (`build-output/replay6-compile-4.log`)
+- [x] Unit tests: 447 run, 443 passed. All 13 REPLAY tests pass; 4 failures in unchanged Mochy code
+      (`replay6-unit-tests.log`)
+- [x] Merge SQL: 17/17 (`replay6-merge-sql-test.log`)
+- [x] Edge Functions parse: 5/5 (`replay6-edge-syntax.log`)
+- [ ] Lint (`replay6-lint.log`): running
+
+### Remaining
+- [ ] Lint result: fix anything new in REPLAY code
+- [ ] Compare remaining reference images with the screens (Settings in particular) and close the gaps
+- [ ] Regression compile and unit tests after any further change
+- [ ] Commit phase 6
+- [ ] Final FAST build → `build-output/REPLAY-fast.apk` (phase 5 is already backed up as `REPLAY-fast-phase5-backup.apk`)
+- [ ] Verify the APK: package `com.etclabs.replay`, label REPLAY, signature, SHA-256, size
+- [ ] BUILD-REPORT.md, PERFORMANCE-REPORT.md; update TEST-REPORT.md with lint and build results
+- [ ] Older-phone testing: **only after explicit authorisation** (`reports/PHYSICAL-DEVICE-TESTS.md`)
+
+### Blocked by external configuration (ETC Labs must provide)
+- Supabase project (URL and anon key), three migrations, four Edge Functions: ETC Account, Cloud, Kurox, deletion
+- REPLAY's Discord application (`DISCORD_CLIENT_ID`)
+- Optional: Google Android OAuth client for Drive backup; website and other links; release keystore
+- Steps: `docs/etc/CONFIGURATION.md`
+
+### Awaiting physical-device verification
+- Everything visual and interactive, real autoplay continuity, real Mochy export migration, battery, heat and frames.
+  The checklist is in `reports/PHYSICAL-DEVICE-TESTS.md`.
+
+## Known issues
+- 4 failing unit tests in upstream Mochy code (ModuleSecurity, Crossmix, SkinParser, AgslTranspiler); not changed by REPLAY.
+- No emulator available (no system image or command-line tools installed).
+- `etc/migration/MochyMigrationPage.kt` is unused (the old first-run page), left in place.
+
+## Reports
+`reports/`: RECOMMENDATION-REPORT.md, MIGRATION-REPORT.md, INTEGRATION-REPORT.md, TEST-REPORT.md,
+PHYSICAL-DEVICE-TESTS.md. BUILD-REPORT.md and PERFORMANCE-REPORT.md are written after the final build.
+
+## Exact next step
+Read `build-output/replay6-lint.log` (it ends with `GRADLE_EXIT n`). If lint ran, look at
+`app/build/reports/lint-results-arm64FossFast.*` for issues in `etc/` files.

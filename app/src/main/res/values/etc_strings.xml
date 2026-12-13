@@ -238,6 +238,129 @@
     <string name="etc_acc_password_changed">Password changed</string>
     <string name="etc_acc_signed_in">Signed in to your ETC Account</string>
 
+    <!-- REPLAY Intelligence: mixes, moods, feedback, settings -->
+    <string name="etc_mix_daylist">Your Daylist</string>
+    <string name="etc_mix_daylist_sub">What you play at this time of day, and a few songs like it</string>
+    <string name="etc_mix_super">Super Mix</string>
+    <string name="etc_mix_super_sub">Your favourites, songs you\'ve loved lately and new finds, flowing into each other</string>
+    <string name="etc_mix_familiar">Mix 1 · Familiar Favourites</string>
+    <string name="etc_mix_familiar_sub">%1$s and more you play most</string>
+    <string name="etc_mix_discoveries">Mix 2 · Discoveries</string>
+    <string name="etc_mix_discoveries_sub">New to you, close to what you love</string>
+    <string name="etc_mix_romance">Romance Daylist</string>
+    <string name="etc_mix_calm">Calm &amp; Relax</string>
+    <string name="etc_mix_mood_sub">%1$s, tuned to the artists you listen to</string>
+    <string name="etc_day_morning">Your Morning</string>
+    <string name="etc_day_afternoon">Your Afternoon</string>
+    <string name="etc_day_evening">Your Evening</string>
+    <string name="etc_day_late">Late Night</string>
+    <string name="etc_mix_play">Play</string>
+    <string name="etc_mix_save">Save as playlist</string>
+    <string name="etc_mix_saved">Saved to your playlists</string>
+    <string name="etc_mix_refresh">Refresh</string>
+    <string name="etc_mix_none">Listen for a little while and REPLAY makes mixes from what you play. Until then, pick a mood to start.</string>
+    <string name="etc_intel_title">REPLAY Intelligence</string>
+    <string name="etc_intel_subtitle">How REPLAY learns what you like, all on this phone: your plays, likes, skips and the feedback you give. Nothing is sent anywhere unless REPLAY Cloud sync is on.</string>
+    <string name="etc_intel_enabled">Personalised recommendations</string>
+    <string name="etc_intel_enabled_desc">Mixes and autoplay follow your listening. Off, autoplay works as plain radio and mixes aren\'t made</string>
+    <string name="etc_intel_time">Use the time of day</string>
+    <string name="etc_intel_time_desc">Your Daylist follows what you play at this hour</string>
+    <string name="etc_intel_autoplay">Autoplay</string>
+    <string name="etc_intel_autoplay_desc">Keep playing similar songs when the queue ends</string>
+    <string name="etc_intel_continuity">Musical continuity</string>
+    <string name="etc_intel_strict">Strict: stay with this session\'s sound</string>
+    <string name="etc_intel_balanced">Balanced: this session first, close relatives too</string>
+    <string name="etc_intel_discover">Discover: related styles and new artists welcome</string>
+    <string name="etc_intel_diversity">Variety</string>
+    <string name="etc_intel_diversity_desc">How much autoplay avoids the same artist twice running</string>
+    <string name="etc_intel_excluded">Artists you don\'t want recommended</string>
+    <string name="etc_intel_excluded_none">None yet. Choose \"Don\'t recommend this artist\" on a song.</string>
+    <string name="etc_intel_top">What REPLAY has learned</string>
+    <string name="etc_intel_top_desc">Artists you listen to most lately: %1$s</string>
+    <string name="etc_intel_top_none">Not enough listening yet</string>
+    <string name="etc_intel_reset">Reset what REPLAY has learned</string>
+    <string name="etc_intel_reset_desc">Forgets your feedback and this session. Your play history stays (it\'s yours: clear it in History).</string>
+    <string name="etc_intel_reset_done">REPLAY Intelligence starts fresh</string>
+    <string name="etc_fb_more">More like this</string>
+    <string name="etc_fb_not_interested">Not interested</string>
+    <string name="etc_fb_no_artist">Don\'t recommend this artist</string>
+    <string name="etc_fb_keep_mood">Keep this mood</string>
+    <string name="etc_fb_change_mood">Change mood</string>
+    <string name="etc_fb_done_more">Got it: more like this</string>
+    <string name="etc_fb_done_not">You won\'t get this song again</string>
+    <string name="etc_fb_done_artist">You won\'t get %1$s again</string>
+    <string name="etc_moods_title">Moods</string>
+    <string name="etc_moods_subtitle">Pick a mood and REPLAY makes a mix of it, tuned to you</string>
+
+    <!-- REPLAY's home -->
+    <string name="etc_home_profile">Your profile</string>
+    <string name="etc_home_listener">music lover</string>
+    <string name="etc_about_tagline_short">Your music. Your moment.</string>
+    <string name="etc_home_search">Search for songs, albums, artists…</string>
+    <string name="etc_home_liked">Liked</string>
+    <string name="etc_home_playlists">Playlists</string>
+    <string name="etc_home_history">History</string>
+    <string name="etc_home_recently">Recently</string>
+    <string name="etc_home_downloads">Downloads</string>
+    <string name="etc_home_for_you">Made for You</string>
+    <string name="etc_home_moods">Browse by Mood</string>
+    <string name="etc_home_continue">Continue Listening</string>
+    <string name="etc_home_discovered">Recently Discovered</string>
+    <string name="etc_home_your_playlists">Your Playlists</string>
+    <string name="etc_home_new_playlist">New Playlist</string>
+    <string name="etc_home_songs">%1$d songs</string>
+    <string name="etc_home_morning">Good Morning,</string>
+    <string name="etc_home_afternoon">Good Afternoon,</string>
+    <string name="etc_home_evening">Good Evening,</string>
+    <string name="etc_home_night">Good Night,</string>
+    <string name="etc_mood_chill">Chill</string>
+    <string name="etc_mood_focus">Focus</string>
+    <string name="etc_mood_workout">Workout</string>
+    <string name="etc_mood_romance">Romantic</string>
+    <string name="etc_mood_more">More</string>
+
+    <!-- REPLAY's profile page -->
+    <string name="etc_profile_back">Back</string>
+    <string name="etc_profile_settings">Settings</string>
+    <string name="etc_profile_change_photo">Change your photo</string>
+    <string name="etc_profile_label">PROFILE</string>
+    <string name="etc_profile_copy_id">Copy your REPLAY ID</string>
+    <string name="etc_profile_id_copied">REPLAY ID copied</string>
+    <string name="etc_profile_edit">Edit Profile</string>
+    <string name="etc_profile_birth">Date of Birth</string>
+    <string name="etc_profile_birth_hint">Date of birth (YYYY-MM-DD, optional)</string>
+    <string name="etc_profile_age">Age</string>
+    <string name="etc_profile_location">Location</string>
+    <string name="etc_profile_stats">Your Listening Stats</string>
+    <string name="etc_profile_total">Total Listens</string>
+    <string name="etc_profile_songs">Songs</string>
+    <string name="etc_profile_hours">Hours</string>
+    <string name="etc_profile_songs_played">Songs Played</string>
+    <string name="etc_profile_time">Listening Time</string>
+    <string name="etc_profile_liked">Liked Songs</string>
+    <string name="etc_profile_about">About Me</string>
+    <string name="etc_profile_about_empty">Tap to tell people a little about you</string>
+    <string name="etc_profile_hm">%1$dh %2$02dm</string>
+    <string name="etc_profile_private_note">Your date of birth, location and About Me are optional and stay on this phone.</string>
+
+    <!-- REPLAY's Library -->
+    <string name="etc_lib_title">Your Library</string>
+    <string name="etc_lib_subtitle">All your music, in one place.</string>
+    <string name="etc_lib_search">Search your library</string>
+    <string name="etc_lib_more">More library views</string>
+    <string name="etc_lib_import_title">Import Your Music</string>
+    <string name="etc_lib_import_body">Bring your music from other platforms.</string>
+    <string name="etc_lib_import_now">Import Now</string>
+    <string name="etc_lib_songs">Songs</string>
+    <string name="etc_lib_albums">Albums</string>
+    <string name="etc_lib_artists">Artists</string>
+    <string name="etc_lib_recent">Recently Added</string>
+
+    <!-- REPLAY's lyrics page -->
+    <string name="etc_lyrics_none">No synced lyrics for this song yet</string>
+    <string name="etc_lyrics_full">Open full lyrics</string>
+    <string name="etc_lyrics_follow">Back to the line being sung</string>
+
     <!-- Settings, Import & Migration -->
     <string name="etc_mig_title">Import &amp; Migration</string>
     <string name="etc_mig_subtitle">Bring your library over from Mochy, or from another phone\'s REPLAY, whenever you like. Your current library stays unless you choose to replace it.</string>

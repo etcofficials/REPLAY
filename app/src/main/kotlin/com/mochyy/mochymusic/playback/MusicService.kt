@@ -328,6 +328,10 @@ class MusicService :
     @Inject
     lateinit var database: MusicDatabase
 
+    // ETC Labs: REPLAY Intelligence, session-aware autoplay
+    @Inject
+    lateinit var replayIntelligence: com.mochyy.mochymusic.etc.intel.ReplayIntelligence
+
     @Inject
     lateinit var lyricsHelper: LyricsHelper
 
@@ -711,6 +715,10 @@ class MusicService :
 
     fun cachedTrackAnalysis(mediaId: String): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
         crossmixAnalysisRepository.cachedFromDisk(mediaId)
+
+    /** ETC Labs: the analysis only if it's already in memory; never reads the disk (safe on the main thread) */
+    fun analysisInMemory(mediaId: String): com.mochyy.mochymusic.crossmix.TrackAnalysis? =
+        crossmixAnalysisRepository.cached(mediaId)
 
     fun cachedTrackBpm(mediaId: String): Int? =
         crossmixAnalysisRepository.cachedReliableBpm(mediaId)
@@ -2590,6 +2598,8 @@ class MusicService :
     }
 
     private fun resetQueueRunway() {
+        // a new queue is a new listening session for REPLAY Intelligence
+        replayIntelligence.newSession()
         queueGeneration++
         runwayJob?.cancel()
         runwayJob = null
@@ -2838,13 +2848,15 @@ class MusicService :
         for (i in 0 until player.mediaItemCount) queued += player.getMediaItemAt(i).mediaId
         val hidden = NotRecommended.songs
         val hideAi = AiMusicFilter.isOn
-        return com.mochyy.mochymusic.playback.queues.QueueRecommendations.next(
+        val found = com.mochyy.mochymusic.playback.queues.QueueRecommendations.next(
             context = this,
             database = database,
             seed = player.currentMetadata,
             keep = { items -> items.filter { it.mediaId !in queued && it.mediaId !in hidden && !(hideAi && AiMusicFilter.looksAi(it)) } },
             catalog = ::loadCatalogRadio,
         )
+        // REPLAY Intelligence keeps autoplay with the session: best first, songs that don't belong left out
+        return replayIntelligence.rerank(found, ::analysisInMemory)
     }
 
     private suspend fun loadCatalogRadio(): List<MediaItem> {
@@ -2867,11 +2879,14 @@ class MusicService :
                 ?.let { return it }
         }
 
-        // seed a fresh radio from the latest online song not seeded yet, so the queue keeps moving forward
-        val seedItem = (player.mediaItemCount - 1 downTo 0)
-            .asSequence()
-            .map { player.getMediaItemAt(it) }
-            .firstOrNull { !it.mediaId.startsWith("LOCAL_") && it.mediaId !in usedInfiniteSeeds && !it.unwanted() }
+        // seed a fresh radio: REPLAY Intelligence picks one of the session's own songs, so radios don't drift from style to
+        // style by seeding each from the last one's songs; without it (or with no session yet), Mochy's latest song not seeded yet
+        val queuedItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        val seedItem = replayIntelligence.seedFor(usedInfiniteSeeds)
+            ?.let { id -> queuedItems.firstOrNull { it.mediaId == id } }
+            ?.takeIf { !it.mediaId.startsWith("LOCAL_") && !it.unwanted() }
+            ?: queuedItems.asReversed().asSequence()
+                .firstOrNull { !it.mediaId.startsWith("LOCAL_") && it.mediaId !in usedInfiniteSeeds && !it.unwanted() }
             ?: return emptyList()
         val seed = seedItem.mediaId
         usedInfiniteSeeds += seed
@@ -2880,9 +2895,10 @@ class MusicService :
         val radioItems = runCatching { withContext(Dispatchers.IO) { radio.getInitialStatus().items } }
             .onFailure { Timber.tag(TAG).w(it, "Failed to start infinite queue radio for $seed") }
             .getOrDefault(emptyList())
-            .fresh()
+        replayIntelligence.recordRadio(seed, radioItems)
+        val freshRadio = radioItems.fresh()
         infiniteSource = radio
-        if (radioItems.isNotEmpty()) return radioItems
+        if (freshRadio.isNotEmpty()) return freshRadio
 
         val relatedItems = runCatching {
             withContext(Dispatchers.IO) {
@@ -3507,6 +3523,7 @@ class MusicService :
         reason: Int,
     ) {
         clearStreamFailure()
+        replayIntelligence.onStarted(mediaItem, ::analysisInMemory)
         // a gapless change is already playing, only a song that has to load gets timed
         songLoadingSince = if (player.playbackState == Player.STATE_READY) 0L else android.os.SystemClock.elapsedRealtime()
         if (!promotingCrossmix) crossmixDirector.onItemChanged()
@@ -5007,8 +5024,11 @@ class MusicService :
         eventTime: AnalyticsListener.EventTime,
         playbackStats: PlaybackStats,
     ) {
-        val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
+        val window = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window())
+        val mediaItem = window.mediaItem
         val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
+        // REPLAY Intelligence: how much of an autoplay song was listened to says whether it belonged
+        replayIntelligence.onPlayed(mediaItem, playbackStats.totalPlayTimeMs, window.durationMs, ::analysisInMemory)
 
         if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
             !dataStore.get(PauseListenHistoryKey, false)

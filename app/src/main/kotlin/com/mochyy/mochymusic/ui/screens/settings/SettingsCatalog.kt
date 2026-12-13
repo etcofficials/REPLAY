@@ -45,6 +45,7 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     // REPLAY
     SettingsCategoryDef("etc_account", com.mochyy.mochymusic.etc.account.EtcAccountRoute, R.string.etc_account, R.drawable.person),
     SettingsCategoryDef("etc_performance", com.mochyy.mochymusic.etc.settings.PerformanceRoute, R.string.etc_performance, R.drawable.speed),
+    SettingsCategoryDef("etc_intel", com.mochyy.mochymusic.etc.intel.IntelRoute, R.string.etc_intel_title, R.drawable.all_inclusive),
     SettingsCategoryDef("etc_migration", com.mochyy.mochymusic.etc.migration.MigrationRoute, R.string.etc_mig_title, R.drawable.download),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
@@ -243,6 +244,7 @@ internal val SettingsIndex = listOf(
 
     // REPLAY
     SettingsEntry("Performance & Battery", "Performance & Battery", com.mochyy.mochymusic.etc.settings.PerformanceRoute, "performance battery speed lag smooth animation waveform background sync cache data power", R.string.etc_performance),
+    SettingsEntry("REPLAY Intelligence", "REPLAY Intelligence", com.mochyy.mochymusic.etc.intel.IntelRoute, "recommendations autoplay continuity mood mix daylist personalised learn reset genre artist exclude", R.string.etc_intel_title),
     SettingsEntry("Terms of Use", "Terms of Use", "etc_legal/terms", "terms of use legal agreement rules", R.string.etc_legal_terms),
     SettingsEntry("Privacy Policy", "Privacy Policy", "etc_legal/privacy", "privacy policy data collection personal information", R.string.etc_legal_privacy),
     SettingsEntry("Import & Migration", "Import & Migration", com.mochyy.mochymusic.etc.migration.MigrationRoute, "import migration mochy move transfer backup restore merge library export", R.string.etc_mig_title),

@@ -246,6 +246,15 @@ internal fun ReplayUpNext(
         }
 
         if (listShown && connection != null) {
+            // REPLAY Intelligence's feedback on the song playing, where the queue it shapes is
+            com.mochyy.mochymusic.etc.intel.FeedbackChips(
+                item = connection.player.currentMediaItem,
+                onChangeMood = { actions.onOpenRoute(com.mochyy.mochymusic.etc.intel.MoodsRoute) },
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .padding(bottom = 6.dp)
+                    .graphicsLayer { alpha = ((progress.floatValue - 0.1f) / 0.4f).coerceIn(0f, 1f) },
+            )
             QueueList(
                 current = current,
                 upcoming = upcoming,

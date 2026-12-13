@@ -152,3 +152,24 @@ Run `git diff etc-music-phase1` for the exact changes. In short:
 | `etc/settings/EtcConfigCards.kt` (new) | "Awaiting configuration" cards for Discord and Google |
 | `ui/screens/settings/integrations/discord/DiscordScreen.kt`, `res/values/settings_extra_strings.xml` | Without REPLAY's Discord app: only the awaiting card. With it: the preview shows real playback only |
 | `etc/account/ReplayWelcomePage.kt`, `EtcAccountScreen.kt` | No Google button when there's no REPLAY Cloud project; the awaiting card instead, and guest is the way on |
+
+## Phase 6 (after commit `c69f5682`)
+
+| File | Change |
+|---|---|
+| `MainActivity.kt`, `ui/screens/update/AboutSheet.kt`, `UpdateSheet.kt`, `ui/tv/TvMochyScreen.kt`, `ui/screens/settings/devspace/DevProfiles.kt`, `ui/screens/settings/ProfileScreen.kt` | Mochy's donation, rating and support prompts and their triggers removed; About's Terms and Privacy open REPLAY's documents |
+| Many UI files | Remaining visible "Mochy" text changed to "REPLAY" (internal names unchanged, as before) |
+| `ui/screens/setup/WelcomeStep.kt`, `setup/onboarding/TermsPage.kt`, `OnboardingPages.kt`, `ProfileIdCard.kt`, `CardMoments.kt`, `SetupWizardScreen.kt` | First run: Welcome → REPLAY Terms & Privacy → profile (username rules, availability, photo, live preview) → REPLAY ID card → app; no migration page |
+| `etc/legal/LegalDocs.kt` (new), `res/raw/replay_terms.txt`, `replay_privacy.txt` | Versioned REPLAY Terms (v2) and Privacy Policy (v1), viewer, re-acceptance gate |
+| `viewmodels/OnboardingViewModel.kt` | The REPLAY ID and join date are written once and never regenerated |
+| `etc/migration/LibraryMerge.kt`, `MigrationScreen.kt` (new) | Settings → Import & Migration: merge (never replaces) or confirmed replace after a safety copy |
+| `etc/account/*`, `supabase/migrations/20261214000000_etc_account.sql`, `supabase/functions/account-*` | ETC Account with username and password only, recovery codes, rate limits; Google sign-in removed |
+| `etc/intel/*` (new), `playback/MusicService.kt` | REPLAY Intelligence: session-anchored autoplay with continuity modes, feedback, mixes, moods, privacy controls |
+| `etc/home/ReplayHome.kt` (new), `constants/PreferenceKeys.kt`, `ui/screens/HomeScreen.kt` | REPLAY Home (default home style; Mochy's styles remain) |
+| `etc/profile/ReplayProfileScreen.kt` (new) | Profile page: photo, username, REPLAY ID with copy, Edit Profile, optional details, listening stats, About Me |
+| `etc/library/ReplayLibrary.kt` (new), `ui/screens/NavigationBuilder.kt` | REPLAY Library page; Mochy's library page kept as `library_classic` |
+| `ui/screens/search/SearchScreen.kt` | Explore tiles three to a row |
+| `etc/player/ReplayLyricsPage.kt` (new), `ReplayPlayer.kt` | REPLAY lyrics page opened from the player's Lyrics tab |
+| `etc/perf/ReplayMotion.kt` (new) | Decorative motion follows Battery Saver, thermal status and Android's animation setting |
+| `tools/etc/test_library_merge_sql.py` (new) | Off-device check of the merge SQL |
+| `reports/` (new) | Phase 6 reports |

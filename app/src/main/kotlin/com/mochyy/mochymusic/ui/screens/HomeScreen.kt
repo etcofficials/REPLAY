@@ -509,7 +509,7 @@ private val HomeTopBarRise = 16.dp
 // home before the player service is up, the top bar, hero and bones in exactly the same places so the swap to the real thing can't be seen
 @Composable
 private fun HomeShell() {
-    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
+    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.REPLAY)
     val profilePicUri by rememberPreference(ProfilePicUriKey, "")
     val profileImageUrl = profilePicUri
         .takeIf { it.isNotBlank() }
@@ -598,6 +598,12 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
+    // REPLAY: its own home (Daylist, mixes, moods, your music) unless the classic one was chosen in Settings
+    val chosenHome by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.REPLAY)
+    if (chosenHome == HomeStyle.REPLAY) {
+        com.mochyy.mochymusic.etc.home.ReplayHome(navController = navController)
+        return
+    }
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val playerBottomSheetState = com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState.current
@@ -734,7 +740,7 @@ fun HomeScreen(
     val quickPicksLazyGridState = rememberTrackGridState()
     val recommendedForYouGridState = rememberTrackGridState()
     val forgottenFavoritesLazyGridState = rememberTrackGridState()
-    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
+    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.REPLAY)
 
     val startListeningSongs = remember(keepListening, recentHistorySongs, mostPlayedSongsForHome, forgottenFavorites) {
         buildList<Song> {
@@ -1355,7 +1361,7 @@ fun HomeScreen(
                         )
                     ) {
                 when (homeStyle) {
-                    HomeStyle.MOCHYY -> {
+                    HomeStyle.MOCHYY, HomeStyle.REPLAY -> {
                         item(key = "hero", contentType = "hero") {
                             HeroCarousel(
                                 keepListening = keepListening,

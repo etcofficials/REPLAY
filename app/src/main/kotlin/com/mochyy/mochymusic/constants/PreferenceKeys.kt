@@ -57,7 +57,9 @@ val SwipeLeftActionKey = stringPreferencesKey("swipeLeftAction")
 
 // the top layout of the home tab, picked in customisation settings
 enum class HomeStyle(val displayName: String) {
-    MOCHYY("Mochyy"),
+    // ETC Labs: REPLAY's own home, the default
+    REPLAY("REPLAY"),
+    MOCHYY("Classic"),
     LISTEN_NOW("Listen now"),
     HOP_IN("Hop in"),
 }
