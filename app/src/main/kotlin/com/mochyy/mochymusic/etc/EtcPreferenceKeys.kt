@@ -14,3 +14,18 @@ val EtcDiscordShowButtonsKey = booleanPreferencesKey("etc_discord_show_buttons")
 
 // Performance & Battery: whether the player's waveform line moves with the music (it never moves while paused or hidden)
 val EtcWaveformMotionKey = booleanPreferencesKey("etc_waveform_motion")
+
+// REPLAY's Terms of Use and Privacy Policy: the versions this person accepted, and when (epoch ms)
+val EtcPrivacyAcceptedKey = androidx.datastore.preferences.core.intPreferencesKey("etc_privacy_accepted")
+val EtcLegalAcceptedAtKey = androidx.datastore.preferences.core.longPreferencesKey("etc_legal_accepted_at")
+
+// REPLAY's local profile details beyond the username and picture Mochy already keeps (all optional, on this phone only)
+val EtcProfileBirthDateKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_profile_birth_date")
+val EtcProfileLocationKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_profile_location")
+val EtcProfileAboutKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_profile_about")
+
+// REPLAY Intelligence: personalised recommendations on/off, time of day as a signal, and autoplay continuity
+val EtcIntelEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("etc_intel_enabled")
+val EtcIntelTimeOfDayKey = androidx.datastore.preferences.core.booleanPreferencesKey("etc_intel_time_of_day")
+val EtcAutoplayContinuityKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_autoplay_continuity")
+val EtcAutoplayDiversityKey = androidx.datastore.preferences.core.floatPreferencesKey("etc_autoplay_diversity")

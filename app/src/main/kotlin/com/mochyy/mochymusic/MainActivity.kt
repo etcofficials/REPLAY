@@ -1018,8 +1018,10 @@ class MainActivity : ComponentActivity() {
                             navController.navigate("developer_space?person=$personIndex")
                         },
                     )
-                    com.mochyy.mochymusic.ui.screens.donate.DonatePromptScheduler(
-                        enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup && !showModulePackPrompt,
+                    // REPLAY: Mochy's automatic donation prompt isn't part of REPLAY (ETC Labs removed it, triggers and all).
+                    // Someone who accepted older terms (Mochy's, or an earlier REPLAY build's) accepts REPLAY's once here
+                    com.mochyy.mochymusic.etc.legal.LegalReacceptGate(
+                        enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup,
                     )
                         SetupWizardContainer(
                             isVisible = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt,

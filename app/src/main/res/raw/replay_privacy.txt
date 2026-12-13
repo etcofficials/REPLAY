@@ -1,0 +1,61 @@
+REPLAY Privacy Policy
+Version 1 · effective 13 December 2026
+
+## 1. In short
+REPLAY keeps your data on your phone. It sends data to someone else only when you use a feature that needs it: playing from an online source, signing in to an ETC Account, turning on REPLAY Cloud, connecting Discord, or setting up a backup. REPLAY contains no advertising, analytics or crash-reporting libraries. ETC Labs (etcofficials028@gmail.com) is responsible for this policy.
+
+## 2. Data kept on your phone
+- **Your profile:** username, profile picture, REPLAY ID, join date, and any optional details you add, such as date of birth, location or About Me.
+- **Your library:** songs, playlists, liked songs, saved albums and artists, downloads and their settings.
+- **Listening history:** what you played, when, and for how long. It powers your statistics, Recently Played, the year-in-review recap and REPLAY Intelligence's recommendations.
+- **REPLAY Intelligence:** your listening patterns, your feedback (for example "Not interested", "Don't recommend this artist", "More like this") and the moods and genres you choose. It is all worked out on your phone.
+- **Settings and app state:** your settings, and the current queue so playback can resume.
+This stays on your phone until you delete it, clear the app's data, or uninstall REPLAY. Some of it is included in Android's own device backup unless you've turned that off. Your account session and sync state are never included.
+
+## 3. Online music sources
+When you search, browse or play from an online source, REPLAY sends that source what it needs to answer, such as your search words, the song you chose, and normal network information like your IP address. REPLAY Essentials uses YouTube Music's public interfaces. Other sources you add are listed in Settings, Modules. Lyrics, artwork and song-information sources receive the song's title and artist. Each source handles that data under its own privacy policy.
+
+## 4. ETC Account (optional)
+To create an account, REPLAY sends your username, your password (over an encrypted connection) and, if you choose to add one, a recovery email to REPLAY Cloud. REPLAY Cloud runs on Supabase. Your password is stored only as a secure hash by the authentication service; ETC Labs never sees it. Recovery codes are stored only as hashes. The app keeps your session encrypted on your phone. Your REPLAY ID and username are used to identify your account.
+
+## 5. REPLAY Cloud sync (optional, off until you turn it on)
+With sync on, REPLAY Cloud keeps:
+- your playlists and their songs;
+- liked songs;
+- saved albums and artists;
+- your listening history (song, time and length of each play);
+- your settings and playback preferences;
+- your recommendation feedback and chosen moods.
+It also keeps a name for each device you sync. Songs are described by their title, artist, album and source ID; music files are never uploaded. Every row is protected so that only your account can read or change it. When you first turn sync on, REPLAY merges your phone's data with the cloud and asks before anything is replaced. You can turn sync off, delete your cloud data, or delete your account at any time from Settings, REPLAY Account. Deleting your account removes everything REPLAY Cloud holds for it.
+
+## 6. Legacy profiles
+For people whose earlier Mochy listening total ETC Labs restores by hand, REPLAY Cloud keeps that one total (for example 33 h 24 min), the app and version it came from, which account claimed it and when. Every attempt to claim one is recorded, to protect against misuse. No individual plays are invented.
+
+## 7. Discord (optional)
+If you connect Discord, REPLAY signs in through Discord's official page; your Discord password is never seen. While music plays, REPLAY sends Discord the status you allow in Settings, Integrations, Discord: song title, artist, artwork, progress and buttons. Your Discord friends and others Discord permits may see it. Turning the status off, or disconnecting, stops this.
+
+## 8. Other optional services
+These send data only when you set them up:
+- **Scrobbling:** Last.fm, Libre.fm or ListenBrainz receive what you play.
+- **Backups:** Google Drive, Dropbox, OneDrive or WebDAV receive your backup files.
+- **Song recognition:** sends an audio fingerprint to identify a song.
+- **Lyrics translation:** the translation service you choose (DeepL, OpenRouter, Mistral or Google) receives the lyrics you ask it to translate, using your own key where required.
+
+## 9. What we don't do
+- No ads or ad tracking.
+- No analytics.
+- No selling or renting your data.
+- No access to your contacts, messages or files you haven't picked.
+REPLAY asks for Android permissions only when a feature needs them, such as music access for local songs, notifications for playback, or the microphone for song recognition. You can refuse them.
+
+## 10. Children
+REPLAY is not directed at children under 13. An ETC Account should only be created by someone old enough to agree to these terms where they live, or with a parent's or guardian's permission.
+
+## 11. Your choices and rights
+- **See and export:** see your data in the app, and export it with Settings, Storage, Export user data.
+- **Delete:** delete it on the phone, or from REPLAY Cloud with Settings, REPLAY Account.
+- **Recommendations:** turn off personalised recommendations or reset what REPLAY Intelligence has learned, in Settings, REPLAY Intelligence.
+- **Questions:** write to etcofficials028@gmail.com.
+
+## 12. Changes
+If this policy changes in a way that matters, REPLAY shows you the new version and asks you to accept it again.

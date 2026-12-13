@@ -72,7 +72,10 @@ class OnboardingViewModel @Inject constructor(
     var blur by mutableStateOf<BlurCapability.Result?>(null)
         private set
 
-    val cardNumber: String = (10_000_000_000L + Random.nextLong(89_999_999_999L)).toString()
+    // ETC Labs: a REPLAY ID is made once and kept for good; setup run again (or resumed) shows the one already given
+    val cardNumber: String = com.mochyy.mochymusic.utils.PreferencesCache.current(context.dataStore)[ProfileCardNumberKey]
+        ?.takeIf { it.isNotBlank() }
+        ?: (10_000_000_000L + Random.nextLong(89_999_999_999L)).toString()
     val joinedDateText: String = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
     /** Onboarding can be run again from Settings; start each run clean. */
@@ -162,8 +165,9 @@ class OnboardingViewModel @Inject constructor(
     fun saveCard() {
         viewModelScope.launch(Dispatchers.IO) {
             context.dataStore.edit { prefs ->
-                prefs[ProfileCardNumberKey] = cardNumber
-                prefs[ProfileJoinedEpochDayKey] = LocalDate.now().toEpochDay()
+                // never over an ID or join date this phone already has
+                if (prefs[ProfileCardNumberKey].isNullOrBlank()) prefs[ProfileCardNumberKey] = cardNumber
+                if ((prefs[ProfileJoinedEpochDayKey] ?: -1L) < 0L) prefs[ProfileJoinedEpochDayKey] = LocalDate.now().toEpochDay()
             }
         }
     }

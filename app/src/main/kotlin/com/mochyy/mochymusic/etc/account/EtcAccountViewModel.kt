@@ -3,7 +3,8 @@
 
 package com.mochyy.mochymusic.etc.account
 
-import android.net.Uri
+import androidx.datastore.preferences.core.edit
+import com.mochyy.mochymusic.utils.dataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mochyy.mochymusic.etc.sync.CloudSummary
@@ -31,6 +32,7 @@ sealed interface EtcAccountPrompt {
 
 @HiltViewModel
 class EtcAccountViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val account: EtcAccount,
     private val sync: EtcCloudSync,
     private val legacyProfiles: EtcLegacy,
@@ -63,9 +65,54 @@ class EtcAccountViewModel @Inject constructor(
 
     val lastSyncMs: Long get() = sync.lastSyncMs
 
-    fun signInUri(): Uri = account.signInUri()
-    fun cancelWaiting() = account.cancelWaiting()
     fun dismissProblem() = account.dismissProblem()
+
+    /** a new account's recovery codes, shown once and then forgotten */
+    private val _newCodes = MutableStateFlow<List<String>?>(null)
+    val newCodes: StateFlow<List<String>?> = _newCodes.asStateFlow()
+    fun codesSaved() { _newCodes.value = null }
+
+    /** the username this phone's profile already has, to start the forms with */
+    val localUsername: String
+        get() = com.mochyy.mochymusic.utils.PreferencesCache.current(context.dataStore)[com.mochyy.mochymusic.constants.UsernameKey].orEmpty()
+
+    suspend fun usernameAvailability(name: String) = account.usernameAvailability(name)
+
+    fun register(username: String, password: String, email: String?) = work {
+        val prefs = com.mochyy.mochymusic.utils.PreferencesCache.current(context.dataStore)
+        val replayId = prefs[com.mochyy.mochymusic.constants.ProfileCardNumberKey]
+        val joined = prefs[com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey]?.takeIf { it >= 0 }
+            ?.let { java.time.LocalDate.ofEpochDay(it).toString() }
+        val created = account.register(username, password, email, replayId, joined).getOrThrow()
+        adoptIdentity(created.session)
+        _newCodes.value = created.recoveryCodes
+    }
+
+    fun signIn(username: String, password: String) = work {
+        adoptIdentity(account.signIn(username, password).getOrThrow())
+    }
+
+    fun recover(username: String, code: String, newPassword: String, done: String) = work {
+        adoptIdentity(account.recover(username, code, newPassword).getOrThrow())
+        _message.value = done
+    }
+
+    fun changePassword(newPassword: String, done: String) = work {
+        account.changePassword(newPassword).getOrThrow()
+        _message.value = done
+    }
+
+    /**
+     * The account's identity becomes this phone's profile: its REPLAY ID and username. Signing up keeps the phone's own
+     * ID when REPLAY Cloud could (it comes back the same); signing in on another phone brings the account's back. The
+     * library on the phone is never touched here; joining it with the cloud is REPLAY Cloud's careful merge.
+     */
+    private suspend fun adoptIdentity(session: EtcSession) {
+        context.dataStore.edit { prefs ->
+            session.replayId?.let { prefs[com.mochyy.mochymusic.constants.ProfileCardNumberKey] = it }
+            session.name?.let { prefs[com.mochyy.mochymusic.constants.UsernameKey] = it }
+        }
+    }
     fun dismissPrompt() { _prompt.value = null }
     fun consumeMessage() { _message.value = null }
     fun ask(prompt: EtcAccountPrompt) { _prompt.value = prompt }

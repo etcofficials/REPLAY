@@ -451,6 +451,13 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                     )
 
                                     CategoryBubble(
+                                        title = stringResource(R.string.etc_mig_title),
+                                        iconRes = R.drawable.download,
+                                        selected = selected == com.mochyy.mochymusic.etc.migration.MigrationRoute,
+                                        onClick = { open(com.mochyy.mochymusic.etc.migration.MigrationRoute) }
+                                    )
+
+                                    CategoryBubble(
                                         title = stringResource(R.string.devices_title),
                                         iconRes = R.drawable.cast_connected,
                                         selected = false,
@@ -510,7 +517,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mochy_mark),
-                        contentDescription = "Mochy",
+                        contentDescription = "REPLAY",
                         tint = Color.White,
                         modifier = Modifier.size(SettingsMarkSize),
                     )

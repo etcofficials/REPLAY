@@ -1076,24 +1076,7 @@
             </intent-filter>
         </activity>
 
-        <!-- REPLAY Account: Google's sign-in page (through Supabase Auth) sends the browser back here -->
-        <activity
-            android:name=".etc.account.EtcAuthActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="replay-auth" android:host="callback" />
-            </intent-filter>
-        </activity>
+        <!-- ETC Account signs in with a username and password inside the app; it needs no browser callback -->
 
         <!-- dropbox's and onedrive's sign-in pages send the browser back here for cloud backups -->
         <activity

@@ -337,7 +337,7 @@ fun ProfileScreen(navController: NavController) {
     val time = rememberRecapTime(running = !storyCovering, held = { headerCovered || profile.holdsPage || profileSheet.isOpen || obscured.value })
     val measurer = rememberTextMeasurer()
     val giant = remember {
-        GiantTextState("MOCHY", filledRows = 0..0).apply { color = { lerp(HeaderSurfaceText, StoryTextDark, expand) } }
+        GiantTextState("REPLAY", filledRows = 0..0).apply { color = { lerp(HeaderSurfaceText, StoryTextDark, expand) } }
     }
 
     // whether there's a recap waiting, so the pull hint can say so now and then
@@ -943,8 +943,9 @@ fun ProfileScreen(navController: NavController) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            SupportTile(
-                                onClick = { zoomOutState.showSupportSheet() },
+                            // REPLAY: the "support Mochy's developer" tile is gone; bringing a Mochy library over lives here instead
+                            com.mochyy.mochymusic.etc.migration.MigrationTile(
+                                onClick = { navController.navigate(com.mochyy.mochymusic.etc.migration.MigrationRoute) },
                                 modifier = Modifier.weight(1f),
                             )
                             PlaygroundTile(
@@ -1009,7 +1010,7 @@ fun ProfileScreen(navController: NavController) {
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mochy_mark),
-                        contentDescription = "Mochy",
+                        contentDescription = "REPLAY",
                         tint = Color.White,
                         modifier = Modifier
                             .size(width = 31.dp, height = 34.dp)
@@ -1581,48 +1582,6 @@ private fun DeveloperCard(onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun SupportTile(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .height(112.dp)
-            .tactilePressScale(interaction)
-            .clip(RoundedCornerShape(CardCornerDp))
-            .background(PageCard)
-            .drawWithCache {
-                val star = buildRoundedStarPath(
-                    center = Offset(size.width * 0.94f, size.height * 0.50f),
-                    outerRadius = size.height * 0.62f,
-                    innerRadius = size.height * 0.30f,
-                    rotationDeg = 12f,
-                )
-                onDrawBehind {
-                    drawPath(star, color = Color(0xFF3A3522))
-                }
-            }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_support_project),
-            style = TextStyle(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 19.sp,
-                letterSpacing = (-0.3).sp,
-                color = Color(0xFFEAEAEA),
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
-    }
-}
 
 @Composable
 private fun PlaygroundTile(

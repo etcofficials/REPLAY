@@ -2,6 +2,22 @@
 
 package com.mochyy.mochymusic.ui.screens.setup.onboarding
 
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.runtime.setValue
+
+import androidx.compose.runtime.getValue
+
+import androidx.compose.ui.text.style.TextAlign
+
+import androidx.compose.ui.focus.onFocusChanged
+
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.layout.imePadding
+
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mochyy.mochymusic.ui.component.rememberDeviceTilt
@@ -479,6 +495,11 @@ internal fun SyncOptionsPage(
 
 // ---- 7. profile ----
 
+/**
+ * REPLAY's profile step (ETC Labs' design): the wordmark and progress, "Create your profile", the username with its rules
+ * checked as it's typed (and, once REPLAY Cloud is set up, whether it's free), the photo (optional, tap the circle), and a
+ * live preview of the REPLAY ID card with the real join date and the ID this phone keeps for good.
+ */
 @Composable
 internal fun ProfilePage(
     username: String,
@@ -489,37 +510,153 @@ internal fun ProfilePage(
     joinedText: String,
     onNext: () -> Unit,
 ) {
-    OnboardingPage(
-        badge = { PageBadge(painterResource(R.drawable.person)) },
-        title = stringResource(R.string.onb_profile_title),
-        footer = {
-            Text(
-                stringResource(R.string.onb_never_store),
-                color = Onb.Faint,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 4.dp),
+    val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
+    val problem = com.mochyy.mochymusic.etc.account.UsernameRules.check(username)
+    val availability = com.mochyy.mochymusic.etc.account.rememberUsernameAvailability(if (problem == null) username else "")
+    val taken = availability == com.mochyy.mochymusic.etc.account.UsernameAvailability.Taken
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF050807))) {
+        val side = rememberSidePadding(maxWidth)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = Onb.MaxContentWidth)
+                .fillMaxSize()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = side)
+                .padding(top = Onb.TopClearance),
+        ) {
+            com.mochyy.mochymusic.ui.screens.setup.StepDots(current = 2, count = 4)
+            Spacer(Modifier.height(18.dp))
+            com.mochyy.mochymusic.etc.player.ReplayWordmark(Modifier.height(22.dp), lit = green)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            ) {
+                Spacer(Modifier.height(28.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(green.copy(alpha = 0.08f))
+                        .border(1.5.dp, green.copy(alpha = 0.8f), RoundedCornerShape(18.dp)),
+                ) {
+                    Icon(painterResource(R.drawable.person), contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(stringResource(R.string.etc_profile_create_title), color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.etc_profile_create_subtitle), color = Onb.Subtitle, fontSize = 16.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(26.dp))
+                UsernameField(
+                    value = username,
+                    onValueChange = { onUsernameChange(it.take(com.mochyy.mochymusic.etc.account.UsernameRules.MaxLength + 4)) },
+                    error = username.isNotEmpty() && (problem != null || taken),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = usernameNote(username, problem, availability),
+                    color = if (username.isNotEmpty() && (problem != null || taken)) Color(0xFFFF8A80) else Onb.Subtitle,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                )
+                Spacer(Modifier.height(26.dp))
+                Text(
+                    stringResource(R.string.etc_profile_preview),
+                    color = Onb.Subtitle,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 10.dp),
+                )
+                ProfileIdCard(
+                    username = if (username.isBlank()) "@username" else "@" + username.trim(),
+                    photo = photo,
+                    cardNumber = cardNumber,
+                    joinedText = joinedText,
+                    onPhotoClick = onPhotoClick,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.etc_profile_photo_hint), color = Onb.Faint, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(start = 4.dp))
+                Spacer(Modifier.height(20.dp))
+            }
+            com.mochyy.mochymusic.ui.screens.setup.GreenButton(
+                text = stringResource(R.string.onb_next),
+                enabled = problem == null && !taken,
+                onClick = onNext,
             )
-            OnbButton(stringResource(R.string.onb_next), onClick = onNext, enabled = username.isNotBlank())
+            Spacer(Modifier.height(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun usernameNote(name: String, problem: com.mochyy.mochymusic.etc.account.UsernameProblem?, availability: com.mochyy.mochymusic.etc.account.UsernameAvailability): String {
+    if (name.isEmpty()) return stringResource(R.string.etc_username_rules)
+    return when (problem) {
+        com.mochyy.mochymusic.etc.account.UsernameProblem.TooShort -> stringResource(R.string.etc_username_short)
+        com.mochyy.mochymusic.etc.account.UsernameProblem.TooLong -> stringResource(R.string.etc_username_long)
+        com.mochyy.mochymusic.etc.account.UsernameProblem.BadCharacters -> stringResource(R.string.etc_username_chars)
+        com.mochyy.mochymusic.etc.account.UsernameProblem.BadEdges -> stringResource(R.string.etc_username_edges)
+        com.mochyy.mochymusic.etc.account.UsernameProblem.Reserved -> stringResource(R.string.etc_username_reserved)
+        null -> when (availability) {
+            com.mochyy.mochymusic.etc.account.UsernameAvailability.Checking -> stringResource(R.string.etc_username_checking)
+            com.mochyy.mochymusic.etc.account.UsernameAvailability.Available -> stringResource(R.string.etc_username_available)
+            com.mochyy.mochymusic.etc.account.UsernameAvailability.Taken -> stringResource(R.string.etc_username_taken)
+            com.mochyy.mochymusic.etc.account.UsernameAvailability.Offline -> stringResource(R.string.etc_username_offline)
+            com.mochyy.mochymusic.etc.account.UsernameAvailability.NotChecked -> stringResource(R.string.etc_username_local)
+        }
+    }
+}
+
+// the green pill the username is typed into, its edge brighter while focused and red when the name won't do
+@Composable
+private fun UsernameField(value: String, onValueChange: (String) -> Unit, error: Boolean) {
+    val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
+    var focused by remember { mutableStateOf(false) }
+    val edge by androidx.compose.animation.animateColorAsState(
+        when {
+            error -> Color(0xFFFF8A80)
+            focused -> green
+            else -> green.copy(alpha = 0.45f)
         },
+        label = "usernameEdge",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(58.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(green.copy(alpha = 0.05f))
+            .border(1.5.dp, edge, androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .padding(horizontal = 18.dp),
     ) {
-        Text(stringResource(R.string.onb_username_prompt), color = Onb.Muted, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        OnbTextField(value = username, onValueChange = { onUsernameChange(it.take(32)) }, placeholder = stringResource(R.string.onb_username_hint))
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.onb_set_photo), color = Onb.Muted, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        val deviceTilt = rememberDeviceTilt()
-        ProfileIdCard(
-            username = username,
-            photo = photo,
-            cardNumber = cardNumber,
-            joinedText = joinedText,
-            onPhotoClick = onPhotoClick,
-            modifier = Modifier.graphicsLayer {
-                rotationX = deviceTilt.rotationX
-                rotationY = deviceTilt.rotationY
-                cameraDistance = 14f * density
+        Icon(painterResource(R.drawable.person), contentDescription = null, tint = green, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.size(width = 1.5.dp, height = 24.dp).background(green.copy(alpha = 0.6f)))
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 18.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(green),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .onFocusChanged { focused = it.isFocused },
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) Text(stringResource(R.string.etc_profile_username_hint), color = Onb.Subtitle.copy(alpha = 0.6f), fontSize = 18.sp)
+                    inner()
+                }
             },
         )
     }

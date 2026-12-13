@@ -78,6 +78,13 @@ data class MigrationReport(
             )
         }
 
+        /** "Mochy", "REPLAY" or the raw app id an export says it came from */
+        fun appName(appId: String): String = when {
+            appId.startsWith("com.etclabs.replay") || appId.startsWith("com.etclabs.etcmusic") -> "REPLAY"
+            appId.startsWith("com.mochy.") || appId.startsWith("com.mochyy.") -> "Mochy"
+            else -> appId.ifBlank { "another app" }
+        }
+
         // the note TransferRestore writes when it swaps an import in (TransferRestore.NoteName)
         private const val NoteName = "transfer_restored.json"
     }

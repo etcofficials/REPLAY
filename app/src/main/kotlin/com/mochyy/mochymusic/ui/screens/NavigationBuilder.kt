@@ -542,6 +542,16 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.etc.settings.PerformanceScreen(navController = navController)
     }
 
+    // REPLAY: the Terms of Use and Privacy Policy on their own pages
+    composable(com.mochyy.mochymusic.etc.legal.LegalDocs.ViewerRoute) { entry ->
+        com.mochyy.mochymusic.etc.legal.LegalViewerScreen(navController = navController, docName = entry.arguments?.getString("doc"))
+    }
+
+    // REPLAY: Import & Migration (bringing a Mochy library over, after setup, whenever the person wants)
+    composable(com.mochyy.mochymusic.etc.migration.MigrationRoute) {
+        com.mochyy.mochymusic.etc.migration.MigrationScreen(navController = navController)
+    }
+
     composable(com.mochyy.mochymusic.etc.account.EtcAccountRoute) {
         com.mochyy.mochymusic.etc.account.EtcAccountScreen(navController = navController)
     }

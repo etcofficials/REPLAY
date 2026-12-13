@@ -1,0 +1,38 @@
+REPLAY Terms of Use
+Version 2 · effective 13 December 2026
+
+## 1. Who we are
+REPLAY is a music player for Android made by ETC Labs (contact: etcofficials028@gmail.com). REPLAY is free software. It is built on Mochy Music by realidkroo and the open-source projects credited in About, and it is distributed under the GNU General Public License, version 3. Anyone who receives REPLAY may get its complete source code under that licence.
+
+## 2. Accepting these terms
+By tapping Continue after ticking the box, you agree to these Terms of Use and confirm you have read the REPLAY Privacy Policy. If you don't agree, please don't use REPLAY. If we change these terms in a way that matters, REPLAY will show you the new version and ask you to accept it again before you continue.
+
+## 3. What REPLAY does
+REPLAY plays music stored on your phone, and music from online sources it connects to through installed source packs. REPLAY Essentials is the pack that comes with the app. REPLAY doesn't host or sell music. When you play something from an online source, it comes from that source, under that source's own terms.
+
+## 4. Your responsibilities
+- Use REPLAY lawfully, and respect the rights of artists and other rights holders.
+- Respect the terms of the services you use through REPLAY, such as streaming services, lyrics sources, Discord, and backup or cloud services.
+- Don't use REPLAY to download, copy or share content you don't have the right to.
+- Keep your ETC Account password and recovery codes to yourself.
+
+## 5. ETC Account and REPLAY Cloud (optional)
+You can use REPLAY fully without an account. If you create an ETC Account, you choose a username and password. You are responsible for activity on your account. You can sign out, and you can delete your account and everything REPLAY Cloud holds for it, at any time from Settings. A REPLAY Cloud backup holds your playlists, likes, history and settings. It does not hold music files, and it cannot transfer paid subscriptions or downloads.
+
+## 6. Third-party services
+Some features rely on services ETC Labs doesn't run, such as online music catalogues, lyrics and artwork sources, Discord, and backup providers. They can change, limit or stop at any time. ETC Labs isn't responsible for their content, their availability, or how they handle your data. Their own terms and policies apply.
+
+## 7. Modules and source packs
+REPLAY can run modules and source packs, including ones made by other people. REPLAY runs packs in a sandbox and warns you before adding one that isn't signed by a trusted publisher. Only add modules from people you trust; you add them at your own risk.
+
+## 8. No warranty
+REPLAY is provided "as is", without warranty of any kind, as the GNU GPL version 3 explains. We work to keep it reliable, but we can't promise it will always work, be error-free, or keep every feature or source available.
+
+## 9. Limitation of liability
+To the extent the law allows, ETC Labs is not liable for any loss arising from using, or being unable to use, REPLAY. That includes lost data. Keep your own backups using Export user data or REPLAY Cloud.
+
+## 10. Changes and ending use
+We may update REPLAY and these terms. You can stop using REPLAY at any time by uninstalling it. Uninstalling removes everything kept on your phone. Data in REPLAY Cloud stays until you delete it or your account.
+
+## 11. Contact
+Questions about these terms: etcofficials028@gmail.com, or @etcofficials on Instagram.

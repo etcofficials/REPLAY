@@ -76,6 +76,8 @@ fun EtcAccountScreen(
     val legacy by viewModel.legacy.collectAsState()
     val replayListeningMs by viewModel.replayListeningMs.collectAsState()
     var restoringLegacy by remember { mutableStateOf(false) }
+    var changingPassword by remember { mutableStateOf(false) }
+    val newCodes by viewModel.newCodes.collectAsState()
 
     // the first time an account is signed in on this phone, ask whether to back up or merge
     var wasSignedIn by remember { mutableStateOf(session != null) }
@@ -98,23 +100,6 @@ fun EtcAccountScreen(
             viewModel.consumeMessage()
         }
     }
-    // back from the browser without an answer: give the redirect a moment, then the button goes back to normal
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch {
-            delay(1_500)
-            viewModel.cancelWaiting()
-        }
-    }
-
-    fun openSignIn() {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, viewModel.signInUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: ActivityNotFoundException) {
-            viewModel.cancelWaiting()
-            Toast.makeText(context, context.getString(R.string.etc_account_no_browser), Toast.LENGTH_LONG).show()
-        }
-    }
-
     SubSettingsScaffold(title = stringResource(R.string.etc_account), onBack = { navController.navigateUp() }) {
         IntegrationPageSubtitle(stringResource(R.string.etc_account_subtitle))
 
@@ -126,25 +111,10 @@ fun EtcAccountScreen(
 
         val current = session
         if (current == null) {
+            SignedOutAccount(viewModel)
+            Spacer(Modifier.height(12.dp))
             SettingsGroup(
                 items = listOf(
-                    SettingsItem(
-                        icon = painterResource(R.drawable.person),
-                        title = {
-                            Text(
-                                stringResource(
-                                    when (signIn) {
-                                        EtcSignIn.InBrowser -> R.string.etc_account_waiting_browser
-                                        EtcSignIn.Finishing -> R.string.etc_account_signing_in
-                                        else -> R.string.etc_account_continue_google
-                                    },
-                                ),
-                            )
-                        },
-                        descriptionText = stringResource(R.string.etc_account_continue_google_desc),
-                        enabled = signIn == EtcSignIn.Idle || signIn is EtcSignIn.Failed,
-                        onClick = ::openSignIn,
-                    ),
                     SettingsItem(
                         icon = painterResource(R.drawable.cloud),
                         title = { Text(stringResource(R.string.etc_cloud_what)) },
@@ -243,6 +213,12 @@ fun EtcAccountScreen(
                 title = stringResource(R.string.etc_account_section),
                 items = listOf(
                     SettingsItem(
+                        icon = painterResource(R.drawable.lock),
+                        title = { Text(stringResource(R.string.etc_acc_change_password)) },
+                        enabled = !busy,
+                        onClick = { changingPassword = true },
+                    ),
+                    SettingsItem(
                         icon = painterResource(R.drawable.logout),
                         title = { Text(stringResource(R.string.etc_account_sign_out)) },
                         descriptionText = stringResource(R.string.etc_account_sign_out_desc),
@@ -278,17 +254,21 @@ fun EtcAccountScreen(
 
     prompt?.let { asked -> PromptDialog(asked, viewModel) }
     if (restoringLegacy) LegacyRestoreDialog(onDismiss = { restoringLegacy = false })
+    if (changingPassword) ChangePasswordDialog(viewModel, onDismiss = { changingPassword = false })
+    newCodes?.let { codes -> RecoveryCodesDialog(codes, onSaved = viewModel::codesSaved) }
 }
 
 @Composable
 private fun ProfileCard(session: EtcSession) {
+    val (picture) = com.mochyy.mochymusic.utils.rememberPreference(com.mochyy.mochymusic.constants.ProfilePicUriKey, "")
+    val photo: Any? = picture.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" } ?: session.avatarUrl
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         AsyncImage(
-            model = session.avatarUrl,
+            model = photo,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             placeholder = painterResource(R.drawable.person),
@@ -296,10 +276,10 @@ private fun ProfileCard(session: EtcSession) {
             modifier = Modifier.size(56.dp).clip(CircleShape),
         )
         Column(Modifier.weight(1f)) {
-            Text(session.name ?: session.email ?: stringResource(R.string.etc_account), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            session.email?.takeIf { it != session.name }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Text(stringResource(R.string.etc_account_status_google), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            session.createdAt?.take(10)?.let { Text(stringResource(R.string.etc_account_member_since, it), style = MaterialTheme.typography.bodySmall) }
+            Text(session.name ?: stringResource(R.string.etc_account), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            session.replayId?.let { Text(stringResource(R.string.profile_card_usr, it), style = MaterialTheme.typography.bodySmall) }
+            session.email?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.etc_acc_signed_in), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

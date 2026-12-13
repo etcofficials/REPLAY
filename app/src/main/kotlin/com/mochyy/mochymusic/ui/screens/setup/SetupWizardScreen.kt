@@ -451,13 +451,13 @@ fun SetupWizardScreen(
                                 entrance = { if (wiping) (wipe.value - CurtainSpan).coerceIn(0f, 1f) else 1f },
                                 onAgree = {
                                     vm.acceptTerms(AppTermsVersion)
-                                    go(Step.ReplayAccount)
+                                    // REPLAY: straight to the profile; accounts and bringing a Mochy library over live in Settings
+                                    go(Step.Profile)
                                 },
                             )
 
-                            Step.ReplayAccount -> com.mochyy.mochymusic.etc.account.ReplayWelcomePage(
-                                onDone = { go(Step.MochyMigration) },
-                            )
+                            // REPLAY: no longer part of setup (kept so a saved setup position still has somewhere to land)
+                            Step.ReplayAccount -> LaunchedEffect(Unit) { go(Step.Profile, replaceCurrent = true) }
 
                             // REPLAY: a Mochy export goes through the same backup import as "I've used Mochy or REPLAY"
                             Step.MochyMigration -> com.mochyy.mochymusic.etc.migration.MochyMigrationPage(

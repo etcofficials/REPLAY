@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,12 +70,13 @@ import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** bump it when the terms change, so the version people agreed to can be told apart */
-internal const val AppTermsVersion = 1
+/** bump it when the terms change, so the version people agreed to can be told apart (REPLAY's own terms are 2) */
+internal const val AppTermsVersion = com.mochyy.mochymusic.etc.legal.LegalDocs.TermsVersion
 
 private val TermsUpdatedOn: LocalDate = LocalDate.of(2026, 11, 27)
 // only the top is rounded: the card carries on off the bottom of the screen under the fade
@@ -87,17 +89,24 @@ private val FooterRoom = 150.dp
 // a slow start and a long soft landing, so she rises in without a bounce
 private val RiseEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
+/**
+ * REPLAY's Terms of Use and Privacy Policy, ETC Labs' own documents: a switch between the two over one card that
+ * scrolls, the box to tick for both, and Continue. Accepting records both versions and the time
+ * (com.mochyy.mochymusic.etc.legal.LegalDocs); the same page comes back once if either document changes materially.
+ */
 @Composable
 internal fun TermsPage(
-    // 0 while the wipe still covers the page, 1 once it's gone; mochy pops up as it uncovers her
+    // 0 while the wipe still covers the page, 1 once it's gone
     entrance: () -> Float,
     onAgree: () -> Unit,
+    step: Int = 1,
 ) {
-    val scroll = rememberScrollState()
-    val read = rememberReadToEnd(scroll)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var agreed by rememberSaveable { mutableStateOf(false) }
+    var showing by rememberSaveable { mutableStateOf(com.mochyy.mochymusic.etc.legal.LegalDoc.Terms) }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color(0xFF050807))) {
         val side = rememberSidePadding(maxWidth)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -106,37 +115,52 @@ internal fun TermsPage(
                 .widthIn(max = Onb.MaxContentWidth)
                 .fillMaxSize()
                 .padding(horizontal = side)
-                .padding(top = Onb.TopClearance + 4.dp),
+                .padding(top = Onb.TopClearance)
+                .graphicsLayer { alpha = entrance().coerceIn(0f, 1f) },
         ) {
-            PoppingMascot(R.drawable.mochy_reading, entrance)
-            Spacer(Modifier.height(8.dp))
+            if (step >= 0) {
+                com.mochyy.mochymusic.ui.screens.setup.StepDots(current = step, count = 4)
+                Spacer(Modifier.height(18.dp))
+            }
+            com.mochyy.mochymusic.etc.player.ReplayWordmark(Modifier.height(20.dp), lit = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen)
+            Spacer(Modifier.height(18.dp))
             Text(
-                text = stringResource(R.string.terms_of_use_title),
+                text = stringResource(R.string.etc_legal_title),
                 color = Onb.Title,
-                fontSize = 32.sp,
-                lineHeight = 36.sp,
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = OnbTitleTracking,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.etc_legal_subtitle), color = Onb.Subtitle, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            DocSwitch(showing) { showing = it }
+            Spacer(Modifier.height(12.dp))
             val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(TermsShape)
-                    .background(Onb.Card),
+                    .background(Color(0xFF0F1513)),
             ) {
-                TermsText(scroll, bottomRoom = FooterRoom + navBottom)
-                // the page's own dark rises over the card's bottom, so the words fade out and the card never shows an end
+                androidx.compose.animation.Crossfade(targetState = showing, label = "legalDoc") { doc ->
+                    com.mochyy.mochymusic.etc.legal.LegalDocumentText(
+                        doc = doc,
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 22.dp),
+                        bottomRoom = FooterRoom + navBottom,
+                    )
+                }
+                // the page's dark rises over the card's bottom, under the tick and the button
                 Spacer(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(FooterRoom + 40.dp + navBottom)
                         .drawWithCache {
-                            val fade = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Onb.Page.copy(alpha = 0.92f), 1f to Onb.Page)
+                            val fade = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xFF050807).copy(alpha = 0.94f), 1f to Color(0xFF050807))
                             onDrawBehind { drawRect(fade) }
                         },
                 )
@@ -148,19 +172,53 @@ internal fun TermsPage(
                         .padding(horizontal = 14.dp)
                         .padding(top = 14.dp, bottom = 18.dp),
                 ) {
-                    AnimatedVisibility(
-                        visible = read,
-                        enter = fadeIn(tween(260)) + expandVertically(tween(320), expandFrom = Alignment.Bottom),
-                    ) {
-                        AgreeTick(checked = agreed, onToggle = { agreed = !agreed })
-                    }
+                    AgreeTick(checked = agreed, onToggle = { agreed = !agreed })
                     Spacer(Modifier.height(10.dp))
-                    OnbButton(
-                        text = stringResource(if (read) R.string.onb_continue_button else R.string.onb_terms_read_first),
-                        onClick = onAgree,
-                        enabled = read && agreed,
+                    com.mochyy.mochymusic.ui.screens.setup.GreenButton(
+                        text = stringResource(R.string.onb_continue_button),
+                        enabled = agreed,
+                        onClick = {
+                            scope.launch {
+                                com.mochyy.mochymusic.etc.legal.LegalDocs.recordAcceptance(context)
+                                onAgree()
+                            }
+                        },
                     )
                 }
+            }
+        }
+    }
+}
+
+// Terms of Use | Privacy Policy, the chosen one lit
+@Composable
+private fun DocSwitch(showing: com.mochyy.mochymusic.etc.legal.LegalDoc, onShow: (com.mochyy.mochymusic.etc.legal.LegalDoc) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .padding(4.dp),
+    ) {
+        for (doc in com.mochyy.mochymusic.etc.legal.LegalDoc.entries) {
+            val on = doc == showing
+            val lit by animateFloatAsState(if (on) 1f else 0f, tween(220), label = "docSwitch")
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(com.mochyy.mochymusic.ui.screens.setup.ReplayGreen.copy(alpha = 0.22f * lit))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { onShow(doc) },
+            ) {
+                Text(
+                    stringResource(if (doc == com.mochyy.mochymusic.etc.legal.LegalDoc.Terms) R.string.etc_legal_terms else R.string.etc_legal_privacy),
+                    color = if (on) Color.White else Onb.Subtitle,
+                    fontSize = 14.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                )
             }
         }
     }
@@ -263,7 +321,7 @@ private fun AgreeTick(checked: Boolean, onToggle: () -> Unit) {
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.onb_terms_agree), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.etc_legal_agree), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
     }
 }
 

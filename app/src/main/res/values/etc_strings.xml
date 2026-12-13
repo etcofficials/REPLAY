@@ -38,8 +38,8 @@
     <string name="etc_migrate_skip">Continue Without Importing</string>
 
     <!-- REPLAY Account and REPLAY Cloud, powered by ETC Labs -->
-    <string name="etc_account">REPLAY Account</string>
-    <string name="etc_account_subtitle">Powered by ETC Labs. Optional: sign in to keep your library in step across your devices. Music plays the same without it.</string>
+    <string name="etc_account">ETC Account</string>
+    <string name="etc_account_subtitle">Your REPLAY account, by ETC Labs. Optional: create one to keep your library in step across your devices and to get it back on a new phone. Music plays the same without it.</string>
     <string name="etc_account_not_configured">REPLAY Account isn\'t set up in this build of REPLAY yet. Everything else works without it.</string>
     <string name="etc_account_continue_google">Continue with Google</string>
     <string name="etc_account_continue_google_desc">On Google\'s own page. REPLAY never sees your Google password.</string>
@@ -166,9 +166,9 @@
     <!-- features this build can't offer yet: plain words only (setup is in docs/etc/CONFIGURATION.md) -->
     <string name="etc_discord_unavailable_body">Discord status isn\'t available in this version of REPLAY. Nothing about your listening is sent to Discord.</string>
     <string name="etc_discord_nothing_playing">Nothing is playing. Play a song and the status your friends would see shows here.</string>
-    <string name="etc_google_unavailable_title">Sign-in isn\'t available yet</string>
-    <string name="etc_google_unavailable_body">Google sign-in isn\'t available in this version of REPLAY. Everything you do is kept safely on this phone, and you can use REPLAY fully without an account.</string>
-    <string name="etc_google_unavailable_short">Google sign-in isn\'t available in this version of REPLAY. Your music, playlists and settings stay on this phone.</string>
+    <string name="etc_google_unavailable_title">Accounts aren\'t available yet</string>
+    <string name="etc_google_unavailable_body">ETC Account sign-in isn\'t available in this version of REPLAY. Everything you do is kept safely on this phone, and you can use REPLAY fully without an account.</string>
+    <string name="etc_google_unavailable_short">Accounts aren\'t available in this version of REPLAY. Your music, playlists and settings stay on this phone.</string>
 
     <!-- profile page: version and Connect with ETC Labs -->
     <string name="etc_about_version">Version %1$s</string>
@@ -178,6 +178,98 @@
     <string name="etc_connect_email">Email</string>
     <string name="etc_connect_instagram">Instagram</string>
     <string name="etc_connect_no_app">No app here can open that. %1$s was copied instead.</string>
+
+    <!-- first launch: welcome, Terms & Privacy, profile, REPLAY ID -->
+    <string name="etc_welcome_line1">Your music.</string>
+    <string name="etc_welcome_line2a">Your\u0020</string>
+    <string name="etc_welcome_line2b">moment.</string>
+    <string name="etc_welcome_feature_mixes">Personalised Mixes</string>
+    <string name="etc_welcome_feature_smart">Smart Recommendations</string>
+    <string name="etc_welcome_feature_sync">Sync Everywhere</string>
+    <string name="etc_welcome_start">Let\'s Start Listening</string>
+    <string name="etc_legal_title">Terms &amp; Privacy</string>
+    <string name="etc_legal_subtitle">Please read REPLAY\'s Terms of Use and Privacy Policy. They explain what REPLAY does with your data.</string>
+    <string name="etc_legal_terms">Terms of Use</string>
+    <string name="etc_legal_privacy">Privacy Policy</string>
+    <string name="etc_legal_agree">I agree to REPLAY\'s Terms of Use and Privacy Policy</string>
+    <string name="etc_replay_id" translatable="false">REPLAY ID</string>
+    <string name="etc_hello_welcome_to">Welcome to\u0020</string>
+    <string name="etc_profile_create_title">Create your profile</string>
+    <string name="etc_profile_create_subtitle">Choose a username to get started</string>
+    <string name="etc_profile_preview">Profile preview</string>
+    <string name="etc_profile_username_hint">Enter username</string>
+    <string name="etc_profile_photo_hint">Tap the circle to add a photo. It\'s optional, and it stays on this phone.</string>
+    <string name="etc_username_rules">3 to 20 letters, numbers, _ or .</string>
+    <string name="etc_username_short">At least 3 characters</string>
+    <string name="etc_username_long">At most 20 characters</string>
+    <string name="etc_username_chars">Only letters, numbers, _ and . please</string>
+    <string name="etc_username_edges">A full stop can\'t start or end a name, or come twice in a row</string>
+    <string name="etc_username_reserved">That name is kept for REPLAY. Try another.</string>
+    <string name="etc_username_checking">Checking it\'s free…</string>
+    <string name="etc_username_available">It\'s free</string>
+    <string name="etc_username_taken">That username is taken. Try another.</string>
+    <string name="etc_username_offline">Couldn\'t check it\'s free right now. You can carry on.</string>
+    <string name="etc_username_local">Looks good. It\'s checked against other accounts when you create an ETC Account.</string>
+
+    <!-- ETC Account: username and password -->
+    <string name="etc_acc_intro">Create an ETC Account with a username and password, or sign in to the one you have. You choose later whether REPLAY Cloud syncs your library.</string>
+    <string name="etc_acc_create">Create account</string>
+    <string name="etc_acc_sign_in">Sign in</string>
+    <string name="etc_acc_recover_title">Recover your account</string>
+    <string name="etc_acc_username">Username</string>
+    <string name="etc_acc_password">Password</string>
+    <string name="etc_acc_new_password">New password</string>
+    <string name="etc_acc_password_again">Password again</string>
+    <string name="etc_acc_password_rule">At least 8 characters</string>
+    <string name="etc_acc_show">Show</string>
+    <string name="etc_acc_hide">Hide</string>
+    <string name="etc_acc_email_optional">Email (optional)</string>
+    <string name="etc_acc_email_desc">Only for getting back in if you lose your password and your recovery codes</string>
+    <string name="etc_acc_recovery_code">Recovery code</string>
+    <string name="etc_acc_recover_button">Set new password</string>
+    <string name="etc_acc_forgot">Forgot your password?</string>
+    <string name="etc_acc_recovered">You\'re back in. Your other devices were signed out.</string>
+    <string name="etc_acc_codes_title">Save your recovery codes</string>
+    <string name="etc_acc_codes_body">If you forget your password, one of these codes gets you back in. Each works once. Keep them somewhere safe, away from your phone. They won\'t be shown again.</string>
+    <string name="etc_acc_copy">Copy</string>
+    <string name="etc_acc_codes_copied">Copied. Paste them somewhere safe.</string>
+    <string name="etc_acc_codes_saved">I\'ve saved them</string>
+    <string name="etc_acc_change_password">Change password</string>
+    <string name="etc_acc_password_changed">Password changed</string>
+    <string name="etc_acc_signed_in">Signed in to your ETC Account</string>
+
+    <!-- Settings, Import & Migration -->
+    <string name="etc_mig_title">Import &amp; Migration</string>
+    <string name="etc_mig_subtitle">Bring your library over from Mochy, or from another phone\'s REPLAY, whenever you like. Your current library stays unless you choose to replace it.</string>
+    <string name="etc_mig_tile">Import from Mochy</string>
+    <string name="etc_mig_from_mochy">From Mochy</string>
+    <string name="etc_mig_how_title">First, export from Mochy</string>
+    <string name="etc_mig_pick_desc">Pick the .zip you exported. It\'s checked before anything changes.</string>
+    <string name="etc_mig_checking">Checking the export…</string>
+    <string name="etc_mig_not_export">That file isn\'t a Mochy or REPLAY export.</string>
+    <string name="etc_mig_merging">Adding it to your library…</string>
+    <string name="etc_mig_backing_up">Saving a copy of your current library first…</string>
+    <string name="etc_mig_importing">Importing…</string>
+    <string name="etc_mig_failed">That didn\'t work, and nothing was changed. Try again.</string>
+    <string name="etc_mig_backup_failed">Couldn\'t save a copy of your current library, so nothing was replaced.</string>
+    <string name="etc_mig_brings_title">What comes over</string>
+    <string name="etc_mig_brings">Songs in your library, liked songs, saved albums and artists, playlists and the songs in them, and your listening history. Replacing also brings Mochy\'s settings.</string>
+    <string name="etc_mig_not_brought">Downloaded audio files come only if they were included in the export. Accounts you signed in to in Mochy have to be signed in again.</string>
+    <string name="etc_mig_preview_title">Ready to import</string>
+    <string name="etc_mig_preview_from">From %1$s %2$s</string>
+    <string name="etc_mig_preview_counts">%1$d songs, %2$d playlists, %3$d plays</string>
+    <string name="etc_mig_preview_choice">Add it to your library, keeping everything you already have and skipping anything already here? Or replace your library with it (a copy of your current library is saved first)?</string>
+    <string name="etc_mig_merge">Add to my library</string>
+    <string name="etc_mig_replace">Replace</string>
+    <string name="etc_mig_replace_title">Replace your library?</string>
+    <string name="etc_mig_replace_body">Your current REPLAY library and settings are swapped for the export\'s. A copy of your current library is saved first, and you can put it back from this page. REPLAY restarts to finish.</string>
+    <string name="etc_mig_replace_yes">Save a copy and replace</string>
+    <string name="etc_mig_merged_title">Added to your library</string>
+    <string name="etc_mig_merged_body">New here: %1$d songs, %2$d liked songs, %3$d playlists with %4$d songs, %5$d saved albums, %6$d saved artists and %7$d plays. Nothing you already had was changed.</string>
+    <string name="etc_mig_merged_skipped">These parts couldn\'t be brought from this export: %1$s</string>
+    <string name="etc_mig_restart">Restart REPLAY</string>
+    <string name="etc_mig_undo">Put back my library from before the last replace</string>
+    <string name="etc_mig_undo_desc">Restores the copy REPLAY saved before your last replace</string>
 
     <!-- REPLAY's own player -->
     <string name="etc_by_etc_labs" translatable="false">BY ETC LABS</string>

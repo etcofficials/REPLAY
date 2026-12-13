@@ -4,10 +4,8 @@
 package com.mochyy.mochymusic.etc.account
 
 import android.content.Context
-import android.net.Uri
 import androidx.core.content.edit
 import com.mochyy.mochymusic.etc.cloud.Supabase
-import com.mochyy.mochymusic.utils.Pkce
 import com.mochyy.mochymusic.utils.SecretVault
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -17,7 +15,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -25,17 +22,21 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Where signing in to a REPLAY Account is, for the account page. */
+/** Where signing in to an ETC Account is, for the account pages. */
 sealed interface EtcSignIn {
     data object Idle : EtcSignIn
-    /** Google's page is open in the browser */
-    data object InBrowser : EtcSignIn
-    /** back from the browser, swapping the one-time code for a session */
-    data object Finishing : EtcSignIn
+    /** talking to REPLAY Cloud */
+    data object Working : EtcSignIn
     data class Failed(val message: String) : EtcSignIn
 }
 
-/** a signed-in REPLAY Account: Supabase's session for it, and what Google shared about the person */
+/** whether a username can be had in REPLAY Cloud, as the sign-up page shows it */
+enum class UsernameAvailability { NotChecked, Checking, Available, Taken, Offline }
+
+/** a new account's recovery codes, to show once; REPLAY Cloud keeps only their hashes */
+data class NewAccount(val session: EtcSession, val recoveryCodes: List<String>)
+
+/** a signed-in ETC Account: Supabase's session for it, and who it is */
 data class EtcSession(
     val accessToken: String,
     val refreshToken: String,
@@ -43,13 +44,17 @@ data class EtcSession(
     val expiresAt: Long,
     val userId: String,
     val email: String?,
+    /** the account's username */
     val name: String?,
     val avatarUrl: String?,
     val createdAt: String?,
+    /** the account's REPLAY ID (11 digits) */
+    val replayId: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("access_token", accessToken).put("refresh_token", refreshToken).put("expires_at_ms", expiresAt)
         .put("user_id", userId).put("email", email).put("name", name).put("avatar_url", avatarUrl).put("created_at", createdAt)
+        .put("replay_id", replayId)
 
     companion object {
         fun fromJson(json: JSONObject) = EtcSession(
@@ -61,34 +66,42 @@ data class EtcSession(
             name = json.optString("name").takeIf { it.isNotBlank() && it != "null" },
             avatarUrl = json.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
             createdAt = json.optString("created_at").takeIf { it.isNotBlank() && it != "null" },
+            replayId = json.optString("replay_id").takeIf { it.isNotBlank() && it != "null" },
         )
 
-        /** a Supabase Auth token reply: the tokens plus the user it belongs to */
-        fun fromTokenReply(reply: JSONObject, nowMs: Long): EtcSession {
+        /** a Supabase Auth token reply (or an account function's, which adds username and replay_id) */
+        fun fromTokenReply(reply: JSONObject, nowMs: Long, previous: EtcSession? = null): EtcSession {
             val user = reply.getJSONObject("user")
             val meta = user.optJSONObject("user_metadata") ?: JSONObject()
+            // a placeholder sign-in address is no one's email, so it's never shown
+            val email = user.optString("email").takeIf { it.isNotBlank() && !it.endsWith(PlaceholderDomain) }
             return EtcSession(
                 accessToken = reply.getString("access_token"),
                 refreshToken = reply.getString("refresh_token"),
                 expiresAt = nowMs + reply.optLong("expires_in", 3600L) * 1000L,
                 userId = user.getString("id"),
-                email = user.optString("email").ifBlank { meta.optString("email") }.ifBlank { null },
-                name = meta.optString("full_name").ifBlank { meta.optString("name") }.ifBlank { null },
-                avatarUrl = meta.optString("avatar_url").ifBlank { meta.optString("picture") }.ifBlank { null },
+                email = email,
+                name = reply.optString("username").ifBlank { meta.optString("username") }.ifBlank { previous?.name.orEmpty() }.ifBlank { null },
+                avatarUrl = meta.optString("avatar_url").ifBlank { previous?.avatarUrl.orEmpty() }.ifBlank { null },
                 createdAt = user.optString("created_at").ifBlank { null },
+                replayId = reply.optString("replay_id").takeIf { it.isNotBlank() && it != "null" }
+                    ?: meta.optString("replay_id").takeIf { it.isNotBlank() } ?: previous?.replayId,
             )
         }
+
+        const val PlaceholderDomain = "@users.replay.invalid"
     }
 }
 
 /**
- * REPLAY Account: optional sign-in with Google, through Supabase Auth.
+ * ETC Account: optional username and password sign-in for REPLAY, through REPLAY Cloud (Supabase).
  *
- * The sign-in happens on Google's own page in the browser (OAuth with PKCE), so REPLAY never sees a Google
- * password and ships no secret. Supabase checks Google's answer on its server and hands back its own session for
- * the user; every REPLAY Cloud call carries that session's access token, which Supabase verifies before Row Level
- * Security lets the call near any data. Tokens are kept sealed with the app's keystore-backed SecretVault.
- * Nothing in REPLAY needs an account: playback and the local library work the same without one.
+ * Signing up, signing in and recovering go through REPLAY Cloud's account functions (supabase/functions/account-*),
+ * which map the username to the account on the server, rate limit tries and keep recovery codes as hashes. The
+ * password goes to them over HTTPS and is stored only as Supabase Auth's hash; REPLAY never keeps it. What comes back
+ * is Supabase's own session, kept sealed with the app's keystore-backed SecretVault. Every REPLAY Cloud call carries
+ * that session's access token, which Supabase verifies before Row Level Security lets the call near any data. Nothing
+ * in REPLAY needs an account: playback, the library and every setting work the same without one.
  */
 @Singleton
 class EtcAccount @Inject constructor(
@@ -106,64 +119,99 @@ class EtcAccount @Inject constructor(
 
     val isConfigured: Boolean get() = Supabase.isConfigured
 
-    /** the page to open in the browser; the pkce verifier is saved first since android may close REPLAY meanwhile */
-    fun signInUri(): Uri {
-        val verifier = Pkce.randomCode(48)
-        prefs.edit(commit = true) { putString(VerifierKey, SecretVault.seal(verifier, VaultDomain)) }
-        _signIn.value = EtcSignIn.InBrowser
-        return Uri.parse("${Supabase.url}/auth/v1/authorize").buildUpon()
-            .appendQueryParameter("provider", "google")
-            .appendQueryParameter("redirect_to", RedirectUri)
-            .appendQueryParameter("code_challenge", Pkce.challengeOf(verifier))
-            .appendQueryParameter("code_challenge_method", "s256")
-            .build()
-    }
-
-    /** the browser came back without finishing (closed, or the redirect never landed) */
-    fun cancelWaiting() {
-        if (_signIn.value == EtcSignIn.InBrowser) _signIn.value = EtcSignIn.Idle
-    }
-
     fun dismissProblem() {
         if (_signIn.value is EtcSignIn.Failed) _signIn.value = EtcSignIn.Idle
     }
 
-    /** called by EtcAuthActivity with replay-auth://callback?code=... */
-    fun handleRedirect(redirect: Uri) {
-        scope.launch { finish(redirect) }
-    }
-
-    private suspend fun finish(redirect: Uri) {
-        val code = redirect.getQueryParameter("code")
-        if (code.isNullOrBlank()) {
-            val error = redirect.getQueryParameter("error_description") ?: redirect.getQueryParameter("error")
-            _signIn.value = EtcSignIn.Failed(
-                if (error == null || error.contains("denied", ignoreCase = true)) "Sign-in was cancelled, so you're not signed in."
-                else "Google sign-in didn't finish: $error",
-            )
-            return
-        }
-        val verifier = prefs.getString(VerifierKey, null)?.let { SecretVault.open(it, VaultDomain) }
-        prefs.edit { remove(VerifierKey) }
-        if (verifier == null) {
-            _signIn.value = EtcSignIn.Failed("That sign-in link was started somewhere else. Try Continue with Google again.")
-            return
-        }
-        _signIn.value = EtcSignIn.Finishing
-        try {
-            val reply = Supabase.call(
-                "POST", "/auth/v1/token?grant_type=pkce",
-                body = JSONObject().put("auth_code", code).put("code_verifier", verifier).toString(),
-            )
-            if (!reply.ok) throw Supabase.HttpException(reply.code, reply.body)
-            save(EtcSession.fromTokenReply(JSONObject(reply.body), System.currentTimeMillis()))
-            _signIn.value = EtcSignIn.Idle
+    /** whether [username] is free in REPLAY Cloud; NotChecked in a build without it */
+    suspend fun usernameAvailability(username: String): UsernameAvailability {
+        if (!isConfigured) return UsernameAvailability.NotChecked
+        if (UsernameRules.check(username) != null) return UsernameAvailability.NotChecked
+        return try {
+            val reply = Supabase.call("POST", "/rest/v1/rpc/etc_username_available", body = JSONObject().put("p_username", username.trim()).toString())
+            if (!reply.ok) UsernameAvailability.Offline
+            else if (reply.body.trim() == "true") UsernameAvailability.Available else UsernameAvailability.Taken
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(Tag).w(e, "REPLAY Account sign-in failed")
-            _signIn.value = EtcSignIn.Failed("Couldn't finish signing in. Check your connection and try again.")
+            UsernameAvailability.Offline
         }
+    }
+
+    /**
+     * Creates the account. [replayId] and [joinedOn] are the phone's own profile's, kept when REPLAY Cloud can (the
+     * ID isn't taken); the account's actual ID comes back in the session. [email] is optional, for recovery by email.
+     */
+    suspend fun register(username: String, password: String, email: String?, replayId: String?, joinedOn: String?): Result<NewAccount> =
+        accountCall {
+            val body = JSONObject().put("username", username.trim()).put("password", password)
+            email?.takeIf { it.contains('@') }?.let { body.put("email", it.trim()) }
+            replayId?.takeIf { it.length == 11 }?.let { body.put("replay_id", it) }
+            joinedOn?.let { body.put("joined_on", it) }
+            val reply = Supabase.call("POST", "/functions/v1/account-register", body = body.toString())
+            val json = JSONObject(reply.body.ifBlank { "{}" })
+            if (!reply.ok) error(problemText(json.optString("error"), reply.code))
+            val session = save(EtcSession.fromTokenReply(json, System.currentTimeMillis()))
+            val codes = json.optJSONArray("recovery_codes")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+            NewAccount(session, codes)
+        }
+
+    suspend fun signIn(username: String, password: String): Result<EtcSession> = accountCall {
+        val reply = Supabase.call(
+            "POST", "/functions/v1/account-login",
+            body = JSONObject().put("username", username.trim()).put("password", password).toString(),
+        )
+        val json = JSONObject(reply.body.ifBlank { "{}" })
+        if (!reply.ok) error(problemText(json.optString("error"), reply.code))
+        save(EtcSession.fromTokenReply(json, System.currentTimeMillis()))
+    }
+
+    /** a new password with one of the recovery codes; every other session of the account is ended */
+    suspend fun recover(username: String, code: String, newPassword: String): Result<EtcSession> = accountCall {
+        val reply = Supabase.call(
+            "POST", "/functions/v1/account-recover",
+            body = JSONObject().put("username", username.trim()).put("code", code.trim()).put("new_password", newPassword).toString(),
+        )
+        val json = JSONObject(reply.body.ifBlank { "{}" })
+        if (!reply.ok) error(problemText(json.optString("error"), reply.code))
+        save(EtcSession.fromTokenReply(json, System.currentTimeMillis()))
+    }
+
+    /** a new password for the signed-in account */
+    suspend fun changePassword(newPassword: String): Result<Unit> = accountCall {
+        require(newPassword.length >= 8) { "A password needs at least 8 characters." }
+        val token = validToken() ?: error("You're not signed in")
+        val reply = Supabase.call("PUT", "/auth/v1/user", token, JSONObject().put("password", newPassword).toString())
+        if (!reply.ok) error(problemText("", reply.code))
+    }
+
+    private suspend fun <T> accountCall(block: suspend () -> T): Result<T> {
+        if (!isConfigured) return Result.failure(IllegalStateException("Accounts aren't available in this version of REPLAY."))
+        _signIn.value = EtcSignIn.Working
+        return try {
+            Result.success(block()).also { _signIn.value = EtcSignIn.Idle }
+        } catch (e: CancellationException) {
+            _signIn.value = EtcSignIn.Idle
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(Tag).w(e, "ETC Account call failed")
+            val message = (e as? IllegalStateException)?.message ?: "Couldn't reach REPLAY Cloud. Check your connection and try again."
+            _signIn.value = EtcSignIn.Failed(message)
+            Result.failure(IllegalStateException(message, e))
+        }
+    }
+
+    // what the account functions' error codes mean, in plain words
+    private fun problemText(code: String, status: Int): String = when {
+        code == "username_taken" -> "That username is taken. Try another."
+        code.startsWith("username_") -> "That username doesn't follow the rules: 3 to 20 letters, numbers, _ or ."
+        code == "password_too_short" -> "A password needs at least 8 characters."
+        code == "password_too_long" -> "That password is too long."
+        code == "wrong_credentials" -> "Wrong username or password."
+        code == "wrong_code" -> "That recovery code isn't right, or it was already used."
+        code == "rate_limited" || status == 429 -> "Too many tries. Wait a while and try again."
+        status >= 500 -> "REPLAY Cloud couldn't do that just now. Try again in a moment."
+        else -> "That didn't work ($status). Try again."
     }
 
     /**
@@ -178,7 +226,7 @@ class EtcAccount @Inject constructor(
             body = JSONObject().put("refresh_token", current.refreshToken).toString(),
         )
         when {
-            reply.ok -> save(EtcSession.fromTokenReply(JSONObject(reply.body), System.currentTimeMillis())).accessToken
+            reply.ok -> save(EtcSession.fromTokenReply(JSONObject(reply.body), System.currentTimeMillis(), previous = current)).accessToken
             // the refresh token was revoked (signed out everywhere, account deleted): this phone is signed out too
             reply.code == 400 || reply.code == 401 || reply.code == 403 -> {
                 clear()
@@ -188,22 +236,20 @@ class EtcAccount @Inject constructor(
         }
     }
 
-    /** reads the user again, for a changed name or picture */
+    /** reads the account's username and REPLAY ID again from REPLAY Cloud */
     suspend fun refreshProfile() {
         val token = validToken() ?: return
-        val reply = Supabase.call("GET", "/auth/v1/user", token)
+        val current = _session.value ?: return
+        val reply = Supabase.call("GET", "/rest/v1/etc_profiles?select=username,replay_id,avatar_url&user_id=eq.${current.userId}", token)
         if (!reply.ok) return
-        val user = JSONObject(reply.body)
-        val meta = user.optJSONObject("user_metadata") ?: JSONObject()
-        _session.value?.let { current ->
-            save(
-                current.copy(
-                    email = user.optString("email").ifBlank { current.email },
-                    name = meta.optString("full_name").ifBlank { meta.optString("name") }.ifBlank { current.name },
-                    avatarUrl = meta.optString("avatar_url").ifBlank { meta.optString("picture") }.ifBlank { current.avatarUrl },
-                ),
-            )
-        }
+        val row = org.json.JSONArray(reply.body).optJSONObject(0) ?: return
+        save(
+            current.copy(
+                name = row.optString("username").takeIf { it.isNotBlank() && it != "null" } ?: current.name,
+                replayId = row.optString("replay_id").takeIf { it.isNotBlank() && it != "null" } ?: current.replayId,
+                avatarUrl = row.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" } ?: current.avatarUrl,
+            ),
+        )
     }
 
     /** ends the session on this phone; [everywhere] also ends it on every other device (Supabase's global sign-out) */
@@ -235,7 +281,7 @@ class EtcAccount @Inject constructor(
     }
 
     private fun clear() {
-        prefs.edit(commit = true) { remove(SessionKey).remove(VerifierKey) }
+        prefs.edit(commit = true) { remove(SessionKey) }
         _session.value = null
     }
 
@@ -247,10 +293,6 @@ class EtcAccount @Inject constructor(
         private const val Tag = "EtcAccount"
         private const val PrefsName = "etc_account"
         private const val SessionKey = "session"
-        private const val VerifierKey = "pkce_verifier"
         private const val VaultDomain = "etc_account"
-
-        /** must be listed under Authentication, URL Configuration, Redirect URLs in the Supabase project */
-        const val RedirectUri = "replay-auth://callback"
     }
 }

@@ -8,6 +8,7 @@ import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -109,11 +110,12 @@ internal fun ProfileIdCard(
     /** true while a finger is down on the card, the whole card lights up a little */
     pressed: () -> Boolean = { false },
 ) {
+    // REPLAY ID (ETC Labs' design): one dark green glass card for every use, the silver look retired with Mochy's card
     val name = idCardName(username)
     val shape = RoundedCornerShape(24.dp)
-    val bodyText = if (silver) Color(0xFF111114) else Color(0xFFE0E0E0)
-    val mutedText = if (silver) Color(0xFF3A3A40) else Color(0xFF8A8A8A)
-    val cardSurface = Color(0xFF171717)
+    val bodyText = Color(0xFFF2F5F3)
+    val mutedText = Color(0xFFB7C4BD)
+    val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
 
     BoxWithConstraints(
         modifier = modifier
@@ -121,10 +123,10 @@ internal fun ProfileIdCard(
             .aspectRatio(IdCardAspect)
             .then(if (anchors != null) Modifier.onPlaced { anchors.root = it } else Modifier)
             .clip(shape)
-            .then(if (silver) Modifier.silverSurface(sheen) else Modifier.background(cardSurface))
+            .replayGlass(sheen)
             .drawWithContent {
                 drawContent()
-                if (pressed()) drawRect(Color.White.copy(alpha = if (silver) 0.28f else 0.10f))
+                if (pressed()) drawRect(Color.White.copy(alpha = 0.08f))
             },
     ) {
         // everything scales with the card, so it reads the same on a narrow phone and a tablet
@@ -139,7 +141,7 @@ internal fun ProfileIdCard(
                 Icon(
                     painter = painterResource(R.drawable.ic_mochy_mark),
                     contentDescription = null,
-                    tint = mutedText,
+                    tint = green.copy(alpha = 0.9f),
                     modifier = Modifier.size(width = unit * 14f, height = unit * 15.5f),
                 )
                 Spacer(Modifier.weight(1f))
@@ -149,7 +151,8 @@ internal fun ProfileIdCard(
                             .size(unit * 84f)
                             .flyingPart(anchors, photoAlpha) { this.photo = it }
                             .clip(CircleShape)
-                            .background(if (silver) Color(0xFF5A5A60) else Color(0xFFD0D0D0))
+                            .background(Color(0xFF14211B))
+                            .border(unit * 2.5f, green, CircleShape)
                             .then(if (onPhotoClick != null) Modifier.clickable(onClick = onPhotoClick) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -160,25 +163,25 @@ internal fun ProfileIdCard(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
-                        } else if (onPhotoClick != null) {
+                        } else {
                             Icon(
-                                painterResource(R.drawable.add),
-                                contentDescription = stringResource(R.string.onb_add_profile_picture),
-                                tint = Color.White.copy(alpha = 0.7f),
+                                painterResource(if (onPhotoClick != null) R.drawable.add else R.drawable.person),
+                                contentDescription = if (onPhotoClick != null) stringResource(R.string.onb_add_profile_picture) else null,
+                                tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(unit * 32f),
                             )
                         }
                     }
                     Spacer(Modifier.width(unit * 16f))
                     Column(modifier = Modifier.weight(1f)) {
-                        if (showIdCardOf && silver) {
-                            Text(
-                                stringResource(R.string.onb_card_id_of),
-                                color = mutedText,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = (unit.value * 9.5f).sp,
-                            )
-                        }
+                        Text(
+                            stringResource(R.string.etc_replay_id),
+                            color = mutedText,
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (unit.value * 2.2f).sp,
+                            fontSize = (unit.value * 10f).sp,
+                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             // the pencil is dropped when the name is cut off, so it never squeezes a long name
                             var nameCut by remember { mutableStateOf(false) }
@@ -231,19 +234,6 @@ internal fun ProfileIdCard(
                     )
                 }
             }
-            MarqueeStrip(
-                text = "MOCHY",
-                color = if (silver) Color(0xFF2B2B30).copy(alpha = 0.78f) else Color(0xFFDCDCDC),
-                background = if (silver) Color.Black.copy(alpha = 0.16f) else Color(0xFF222222),
-                modifier = Modifier
-                    .width(unit * 42f)
-                    .fillMaxHeight(),
-                fontSizeSp = unit.value * 16.5f,
-                running = marqueeRunning,
-                scalloped = true,
-                upright = true,
-                separator = "   ",
-            )
         }
     }
 }
@@ -366,6 +356,48 @@ private fun Modifier.scallopedStripBackground(color: Color): Modifier = drawWith
     }
     onDrawBehind {
         drawPath(path, color = color)
+    }
+}
+
+/**
+ * REPLAY ID's surface: dark green glass, a faint REPLAY play mark across its right side, a lit edge along the bottom,
+ * and a soft highlight at [sheen] (0..1 across the card) for the welcome card's moment. Cached per size.
+ */
+private fun Modifier.replayGlass(sheen: () -> Float): Modifier = drawWithCache {
+    val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
+    val base = Brush.linearGradient(
+        0f to Color(0xFF16231D),
+        0.55f to Color(0xFF0D1512),
+        1f to Color(0xFF0A110E),
+        start = Offset.Zero,
+        end = Offset(size.width, size.height),
+    )
+    val mark = Path().apply {
+        val h = size.height * 0.72f
+        val left = size.width * 0.72f
+        val top = size.height * 0.08f
+        moveTo(left, top)
+        lineTo(left + h * 0.86f, top + h / 2f)
+        lineTo(left, top + h)
+        close()
+    }
+    val edge = Brush.horizontalGradient(listOf(Color.Transparent, green.copy(alpha = 0.9f), green.copy(alpha = 0.5f), Color.Transparent))
+    onDrawBehind {
+        drawRect(base)
+        drawPath(mark, Color.White.copy(alpha = 0.05f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.height * 0.07f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, green.copy(alpha = 0.10f))))
+        drawLine(edge, Offset(0f, size.height - 1.5f), Offset(size.width, size.height - 1.5f), strokeWidth = 3f)
+        drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, 1f), Offset(size.width, 1f), strokeWidth = 2f)
+        val center = sheen().coerceIn(-0.2f, 1.2f) * size.width
+        drawRect(
+            Brush.linearGradient(
+                0f to Color.Transparent,
+                0.5f to Color.White.copy(alpha = 0.10f),
+                1f to Color.Transparent,
+                start = Offset(center - size.width * 0.35f, 0f),
+                end = Offset(center + size.width * 0.15f, size.height),
+            ),
+        )
     }
 }
 

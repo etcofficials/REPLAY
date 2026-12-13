@@ -89,7 +89,6 @@ internal fun HelloCardStep(
     val tiltY = remember { Animatable(0f) }
     // the card leans with the phone as well as with the finger
     val deviceTilt = rememberDeviceTilt()
-    val confetti = remember { Confetti.burst(count = 90, seed = card.cardNumber.hashCode()) }
 
     LaunchedEffect(Unit) {
         val recorder = FrameProbeRecorder(BlurCapability.refreshRate(context))
@@ -108,7 +107,7 @@ internal fun HelloCardStep(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF2A2A2A), Color(0xFF0E0E0E)), radius = 1400f))
+            .background(Color(0xFF040605))
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragEnd = {
@@ -125,7 +124,7 @@ internal fun HelloCardStep(
         val cardWidth = min(maxWidth.value * 0.86f, 420f).dp
         val cardCenterFromTop = 0.42f
 
-        // the benchmark load: a soft silver glow, blurred every frame like the app's glass is
+        // the benchmark load (it decides whether blur is offered): a soft green glow, blurred every frame like the app's glass is
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -141,7 +140,7 @@ internal fun HelloCardStep(
                 for (i in 0 until 4) {
                     val a = time * (0.6f + i * 0.17f) + i * 1.7f
                     drawCircle(
-                        color = Color(0xFFD7D9DE).copy(alpha = 0.22f - i * 0.04f),
+                        color = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen.copy(alpha = 0.10f - i * 0.02f),
                         radius = size.width * (0.28f + 0.05f * i),
                         center = c + Offset(cos(a) * size.width * 0.12f, sin(a * 1.3f) * size.width * 0.1f),
                     )
@@ -149,25 +148,15 @@ internal fun HelloCardStep(
             }
         }
 
-        // the circle that sweeps out from the card when the page opens, and a ring behind it
+        // REPLAY: a ring of green light draws itself round the card (two arcs, as in ETC Labs' design), then holds still
         Canvas(modifier = Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height * cardCenterFromTop)
-            val far = hypot(size.width, size.height)
-            val p = easeOut((time / 0.9f).coerceIn(0f, 1f))
-            if (p < 1f) drawCircle(Color.White.copy(alpha = 0.10f * (1f - p)), radius = far * p, center = c)
-            val ring = easeOut(((time - 0.12f) / 1.1f).coerceIn(0f, 1f))
-            if (ring in 0.001f..0.999f) {
-                drawCircle(
-                    Color.White.copy(alpha = 0.35f * (1f - ring)),
-                    radius = far * 0.75f * ring,
-                    center = c,
-                    style = Stroke(width = 3.dp.toPx() * (1f - ring) + 1f),
-                )
-            }
-        }
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            confetti.draw(this, origin = Offset(size.width / 2f, size.height * cardCenterFromTop), time = time - 0.15f)
+            val r = size.width * 0.52f
+            val draw = easeOut((time / 1.1f).coerceIn(0f, 1f))
+            val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
+            val arc = Brush.sweepGradient(listOf(green.copy(alpha = 0f), green, green.copy(alpha = 0f)), center = c)
+            drawArc(arc, startAngle = 200f, sweepAngle = 70f * draw, useCenter = false, topLeft = Offset(c.x - r, c.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(width = 2.dp.toPx()))
+            drawArc(arc, startAngle = 20f, sweepAngle = 70f * draw, useCenter = false, topLeft = Offset(c.x - r, c.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(width = 2.dp.toPx()))
         }
 
         ProfileIdCard(
@@ -206,7 +195,16 @@ internal fun HelloCardStep(
                 },
         ) {
             Text(stringResource(R.string.onb_hello), color = Color.White, fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp)
-            Text(stringResource(R.string.onb_welcome_to_mochy), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append(stringResource(R.string.etc_hello_welcome_to))
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen, fontWeight = FontWeight.Bold))
+                    append("REPLAY!")
+                    pop()
+                },
+                color = Color.White,
+                fontSize = 22.sp,
+            )
         }
     }
 }

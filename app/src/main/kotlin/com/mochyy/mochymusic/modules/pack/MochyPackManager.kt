@@ -190,7 +190,7 @@ internal object MochyPackManager {
         if (!official) {
             val reason = when {
                 !PackSandbox.isSupported -> "Community packs need Android 8 or newer"
-                verified.index.nativeAbis.isNotEmpty() -> "Community packs can't bring native libraries, only packs signed by Mochy can"
+                verified.index.nativeAbis.isNotEmpty() -> "Community packs can't bring native libraries, only officially signed packs can"
                 dexCount == 0 -> "Pack has no code in it"
                 dexCount > 1 && Build.VERSION.SDK_INT < 27 -> "This pack needs Android 8.1 or newer"
                 else -> null

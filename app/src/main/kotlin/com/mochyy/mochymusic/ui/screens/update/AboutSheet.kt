@@ -490,7 +490,7 @@ private fun ColumnScope.AboutSheetContent(
     Box(Modifier.fillMaxWidth()) {
         // zero-size layout places the spinning ring behind the top icon without pushing the column down
         VersionRing(
-            text = "MOCHY $installed",
+            text = "REPLAY $installed",
             scrollProgress = { scrollState.value / ringScrollRangePx },
             modifier =
                 Modifier
@@ -578,10 +578,6 @@ private fun ColumnScope.AboutSheetContent(
             SectionHeader(stringResource(R.string.about_actions))
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AboutPillRow(
-                    text = stringResource(R.string.about_support_me),
-                    onClick = { popup.showSupportSheet() },
-                )
                 // REPLAY's own source once ETC_SOURCE_URL is set; until then the button says it's Mochy's
                 val etcSource = com.mochyy.mochymusic.etc.EtcBrand.sourceUrl
                 AboutPillRow(
@@ -592,6 +588,11 @@ private fun ColumnScope.AboutSheetContent(
                     text = stringResource(R.string.etc_credit_upstream),
                     onClick = { context.openUrl(com.mochyy.mochymusic.etc.EtcBrand.UpstreamUrl) },
                 )
+                // REPLAY's own documents, readable any time
+                var legalDoc by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.mochyy.mochymusic.etc.legal.LegalDoc?>(null) }
+                AboutPillRow(text = stringResource(R.string.etc_legal_terms), onClick = { legalDoc = com.mochyy.mochymusic.etc.legal.LegalDoc.Terms })
+                AboutPillRow(text = stringResource(R.string.etc_legal_privacy), onClick = { legalDoc = com.mochyy.mochymusic.etc.legal.LegalDoc.Privacy })
+                legalDoc?.let { doc -> com.mochyy.mochymusic.etc.legal.LegalDocDialog(doc) { legalDoc = null } }
             }
 
             Spacer(Modifier.height(18.dp))

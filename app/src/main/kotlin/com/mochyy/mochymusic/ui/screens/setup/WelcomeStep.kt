@@ -1,272 +1,274 @@
-// the first onboarding page: the mochy girl showing off her phone over drifting welcomes, a tap anywhere moves on
+// the first onboarding page, REPLAY's welcome (ETC Labs replaced Mochy's illustrated welcome with REPLAY's own design):
+// the REPLAY wordmark, a glass play mark inside a ring of light, the tagline, what REPLAY offers, and one button on
 
 package com.mochyy.mochymusic.ui.screens.setup
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.ui.component.damageBoundary
-import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbTitleTracking
-import com.mochyy.mochymusic.ui.screens.setup.welcome.GirlArt
-import com.mochyy.mochymusic.ui.screens.setup.welcome.GirlMotion
-import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeColors
-import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeDots
-import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeGirl
-import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeWords
+import com.mochyy.mochymusic.etc.player.ReplayWordmark
 import com.mochyy.mochymusic.ui.utils.AppMotion
-import com.mochyy.mochymusic.ui.utils.HighRefreshWhile
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlin.math.max
 import kotlin.math.min
+
+/** REPLAY's onboarding green, from ETC Labs' first-launch designs */
+internal val ReplayGreen = Color(0xFF5EE3A1)
+internal val ReplayGreenDeep = Color(0xFF1FBF7A)
+private val Page = Color(0xFF050807)
 
 @Composable
 fun WelcomeStep(isHiding: Boolean, onNext: () -> Unit) {
-    val clock = rememberWelcomeClock()
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
-    val leave by animateFloatAsState(
-        targetValue = if (isHiding) 1f else 0f,
-        animationSpec = tween(380, easing = FastOutSlowInEasing),
-        label = "welcomeLeave",
-    )
+    // one entrance and then stillness: nothing on this page animates once it has settled
+    val enter = remember { Animatable(if (AppMotion.enabled) 0f else 1f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(1_100, easing = FastOutSlowInEasing)) }
+    val leave by animateFloatAsState(if (isHiding) 1f else 0f, tween(380, easing = FastOutSlowInEasing), label = "welcomeLeave")
+    fun part(from: Float, to: Float): Float = ((enter.value - from) / (to - from)).coerceIn(0f, 1f)
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(WelcomeColors.Page)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClickLabel = stringResource(R.string.next),
-                role = Role.Button,
-                onClick = onNext,
-            )
-            // everything here moves every frame; bounded, it never makes the app behind the sheet repaint
-            .damageBoundary(),
-    ) {
-        val layout = remember(maxWidth, maxHeight) { welcomeLayout(maxWidth, maxHeight) }
-        val u = layout.unit
-
-        WelcomeDots(layout.dots)
-        WelcomeWords(clock.seconds, layout.wordsSize, layout.wordsTop)
-
-        WelcomeGirl(
-            motion = clock.girl,
-            seconds = clock.seconds,
-            modifier = Modifier
-                .offset(x = layout.girlLeft, y = layout.girlTop)
-                .size(layout.girlWidth, layout.girlHeight)
-                // she stays put while the curtain sweeps over her
-                .graphicsLayer { alpha = 1f - leave },
-        )
-
-        // the bottom of the art melts into the page under the closing line
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(layout.fadeHeight)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.55f to WelcomeColors.Page.copy(alpha = 0.86f),
-                        1f to WelcomeColors.Page,
+            .background(Page)
+            .drawBehind {
+                // a soft green light behind the mark, nothing more
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(ReplayGreen.copy(alpha = 0.10f), Color.Transparent),
+                        center = Offset(size.width / 2f, size.height * 0.38f),
+                        radius = size.minDimension * 0.75f,
                     ),
-                ),
-        )
-
+                )
+            },
+    ) {
+        val u = min(maxWidth.value / 393f, maxHeight.value / 820f).coerceIn(0.78f, 1.6f)
         Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .padding(start = layout.titleStart, top = layout.titleTop)
-                .graphicsLayer {
-                    alpha = enter.value * (1f - leave)
-                    translationY = (1f - enter.value) * 18.dp.toPx()
-                },
-        ) {
-            Text(
-                text = stringResource(R.string.welcome_to),
-                color = Color(0xFFA7A7A7),
-                fontSize = (26f * u).sp,
-                lineHeight = (30f * u).sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = OnbTitleTracking,
-            )
-            Text(
-                text = stringResource(R.string.app_name),
-                color = Color.White,
-                fontSize = (58f * u).sp,
-                lineHeight = (60f * u).sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = OnbTitleTracking,
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
+                .fillMaxSize()
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(start = layout.titleStart, end = 24.dp, bottom = 30.dp)
-                .graphicsLayer { alpha = enter.value * (1f - leave) },
+                .padding(horizontal = 28.dp)
+                .graphicsLayer { alpha = 1f - leave },
         ) {
-            Text(
-                text = stringResource(R.string.welcome_lets_listen),
-                color = Color(0xFFD0D0D0),
-                fontSize = (23f * u).sp,
-                lineHeight = (27f * u).sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = OnbTitleTracking,
-            )
-            Text(
-                text = stringResource(R.string.welcome_tap_anywhere),
-                color = Color(0xFF8C8C8C),
-                fontSize = (14f * u).sp,
-                lineHeight = (18f * u).sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-// the page's one clock: each frame it moves the girl, then the rings and words read the same time
-private class WelcomeClock {
-    val seconds = mutableFloatStateOf(0f)
-    val girl = GirlMotion()
-    var running by mutableStateOf(false)
-        private set
-
-    suspend fun run() {
-        running = true
-        try {
-            var last = -1L
-            var t = seconds.floatValue
-            while (true) {
-                withFrameNanos { now ->
-                    // a stall only counts as a short step, so nothing leaps forward after a hitch
-                    if (last >= 0L) t += ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
-                    last = now
-                    girl.update(t)
-                    seconds.floatValue = t
-                }
+            Spacer(Modifier.height((54f * u).dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    val t = part(0f, 0.45f)
+                    alpha = t
+                    translationY = (1f - t) * 12.dp.toPx()
+                },
+            ) {
+                ReplayWordmark(Modifier.height((26f * u).dp), lit = ReplayGreen)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.etc_by_etc_labs),
+                    color = Color(0xFFB8C2BD),
+                    fontSize = (13f * u).sp,
+                    letterSpacing = (5f * u).sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
-        } finally {
-            running = false
+            Spacer(Modifier.weight(0.7f))
+            PlayMark(draw = { part(0.1f, 0.85f) }, modifier = Modifier.size((210f * u).dp))
+            Spacer(Modifier.weight(0.6f))
+            Text(
+                text = buildAnnotatedString {
+                    append(stringResource(R.string.etc_welcome_line1))
+                    append("\n")
+                    append(stringResource(R.string.etc_welcome_line2a))
+                    withStyle(SpanStyle(color = ReplayGreen, fontStyle = FontStyle.Italic, fontWeight = FontWeight.SemiBold)) {
+                        append(stringResource(R.string.etc_welcome_line2b))
+                    }
+                },
+                color = Color.White,
+                fontSize = (40f * u).sp,
+                lineHeight = (46f * u).sp,
+                fontWeight = FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer {
+                    val t = part(0.35f, 0.75f)
+                    alpha = t
+                    translationY = (1f - t) * 16.dp.toPx()
+                },
+            )
+            Spacer(Modifier.weight(0.5f))
+            Row(
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+                    .graphicsLayer {
+                        val t = part(0.55f, 0.9f)
+                        alpha = t
+                        translationY = (1f - t) * 14.dp.toPx()
+                    },
+            ) {
+                Feature(R.drawable.graphic_eq, stringResource(R.string.etc_welcome_feature_mixes), Modifier.weight(1f))
+                FeatureDivider()
+                Feature(R.drawable.all_inclusive, stringResource(R.string.etc_welcome_feature_smart), Modifier.weight(1f))
+                FeatureDivider()
+                Feature(R.drawable.cloud, stringResource(R.string.etc_welcome_feature_sync), Modifier.weight(1f))
+            }
+            Spacer(Modifier.height((28f * u).dp))
+            StepDots(current = 0, count = 4)
+            Spacer(Modifier.height((28f * u).dp))
+            GreenButton(
+                text = stringResource(R.string.etc_welcome_start),
+                onClick = onNext,
+                modifier = Modifier.graphicsLayer { alpha = part(0.6f, 1f) },
+            )
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-// runs only while someone can see it: not under the player, not in the background, not with animations off
+// the glass play triangle inside a ring of light that draws itself in once
 @Composable
-private fun rememberWelcomeClock(): WelcomeClock {
-    val clock = remember { WelcomeClock() }
-    val obscured = LocalAppContentObscured.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(clock, obscured, lifecycle) {
-        combine(snapshotFlow { !obscured.value && AppMotion.enabled }, lifecycle.currentStateFlow) { free, state ->
-            free && state.isAtLeast(Lifecycle.State.STARTED)
-        }
-            .distinctUntilChanged()
-            .collectLatest { visible -> if (visible) clock.run() }
-    }
-    // android 15+ drops draw-only animation to 60hz unless something asks, and this should glide at 120
-    HighRefreshWhile { clock.running }
-    return clock
+private fun PlayMark(draw: () -> Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.drawBehind {
+            val t = draw()
+            val c = center
+            val ring = size.minDimension / 2f - 4.dp.toPx()
+            // the ring sweeps round from the top left
+            drawArc(
+                Brush.sweepGradient(listOf(ReplayGreen.copy(alpha = 0f), ReplayGreen, ReplayGreen.copy(alpha = 0.2f), ReplayGreen.copy(alpha = 0f)), center = c),
+                startAngle = 200f,
+                sweepAngle = 250f * t,
+                useCenter = false,
+                topLeft = Offset(c.x - ring, c.y - ring),
+                size = Size(ring * 2, ring * 2),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                alpha = t,
+            )
+            // the triangle: a soft glow, a dark glass body and a lit edge
+            val s = size.minDimension * 0.46f * (0.88f + 0.12f * t)
+            val left = c.x - s * 0.38f
+            val path = Path().apply {
+                moveTo(left, c.y - s * 0.5f)
+                lineTo(left + s * 0.9f, c.y)
+                lineTo(left, c.y + s * 0.5f)
+                close()
+            }
+            drawCircle(Brush.radialGradient(listOf(ReplayGreen.copy(alpha = 0.22f * t), Color.Transparent), center = c, radius = s), radius = s, center = c)
+            drawPath(path, Brush.linearGradient(listOf(Color(0xFF2A3B33), Color(0xFF0E1512)), start = Offset(left, c.y - s / 2), end = Offset(left + s, c.y + s / 2)), alpha = t)
+            drawPath(path, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.7f), ReplayGreen), start = Offset(left, c.y - s / 2), end = Offset(left + s, c.y + s / 2)), alpha = t, style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Round))
+        },
+    )
 }
 
-// where everything sits, from one size unit so a tablet gets the same picture scaled up
-private class WelcomeLayout(
-    val unit: Float,
-    val titleStart: Dp,
-    val titleTop: Dp,
-    val girlLeft: Dp,
-    val girlTop: Dp,
-    val girlWidth: Dp,
-    val girlHeight: Dp,
-    val wordsSize: Dp,
-    val wordsTop: Dp,
-    val dots: Dp,
-    val fadeHeight: Dp,
-)
-
-// tall windows get the phone design; wide ones (tablets, foldables, landscape) put the girl on the right
-private fun welcomeLayout(width: Dp, height: Dp): WelcomeLayout {
-    val w = width.value
-    val h = height.value
-    val shape = GirlArt.FrameWidth / GirlArt.FrameHeight
-    if (w / h < 0.9f) {
-        val u = min(w / 393f, h / 820f).coerceIn(0.8f, 1.9f)
-        val titleTop = max(64f, 76f * u)
-        // big like a wallpaper: she spans the width and is cropped at the hips, under the title
-        val girlTop = max(titleTop + 98f * u, h * 0.25f)
-        val girlHeight = min(w * 1.08f / shape, (h - girlTop) * 1.12f)
-        val girlWidth = girlHeight * shape
-        return WelcomeLayout(
-            unit = u,
-            titleStart = max(24f, 36f * u).dp,
-            titleTop = titleTop.dp,
-            girlLeft = (w * 0.985f - girlWidth * GirlArt.FingertipsAcross).dp,
-            girlTop = girlTop.dp,
-            girlWidth = girlWidth.dp,
-            girlHeight = girlHeight.dp,
-            wordsSize = (128f * u).dp,
-            wordsTop = (h * 0.235f).dp,
-            dots = (17.5f * u).dp,
-            fadeHeight = (h * 0.3f).dp,
-        )
+@Composable
+private fun Feature(icon: Int, label: String, modifier: Modifier = Modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Image(painterResource(icon), contentDescription = null, colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.size(28.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(label, color = Color(0xFFD9DED9), fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
     }
-    val u = min(w / 900f, h / 520f).coerceIn(0.7f, 1.8f)
-    val girlWidth = min(h * 1.16f * shape, w * 0.62f)
-    return WelcomeLayout(
-        unit = u,
-        titleStart = (48f * u).dp,
-        titleTop = max(56f, h * 0.16f).dp,
-        girlLeft = (w * 0.975f - girlWidth * GirlArt.FingertipsAcross).coerceAtLeast(w * 0.4f).dp,
-        girlTop = max(8f, h * 0.02f).dp,
-        girlWidth = girlWidth.dp,
-        girlHeight = (girlWidth / shape).dp,
-        wordsSize = (128f * u).dp,
-        wordsTop = (h * 0.06f).dp,
-        dots = (17.5f * u).dp,
-        fadeHeight = (h * 0.26f).dp,
-    )
+}
+
+@Composable
+private fun FeatureDivider() {
+    Spacer(Modifier.padding(top = 6.dp).size(width = 1.dp, height = 52.dp).background(Color.White.copy(alpha = 0.12f)))
+}
+
+/** the onboarding's progress dots: welcome, terms, profile, REPLAY ID */
+@Composable
+internal fun StepDots(current: Int, count: Int, modifier: Modifier = Modifier) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        repeat(count) { i ->
+            val on = i == current
+            val width by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.8f), label = "dot")
+            Spacer(
+                Modifier
+                    .size(width = (9f + 9f * width).dp, height = 9.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (on) ReplayGreen else Color.White.copy(alpha = 0.22f)),
+            )
+        }
+    }
+}
+
+/** the onboarding's main green button, with an arrow, pressing in a little under the finger */
+@Composable
+internal fun GreenButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "greenPress")
+    val shape = RoundedCornerShape(50)
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .height(60.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.4f
+            }
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF8DEDBD), ReplayGreenDeep)))
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
+            .semantics { role = Role.Button },
+    ) {
+        Text(text, color = Color(0xFF06140D), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(12.dp))
+        Image(painterResource(R.drawable.arrow_forward), contentDescription = null, colorFilter = ColorFilter.tint(Color(0xFF06140D)), modifier = Modifier.size(22.dp))
+    }
 }
