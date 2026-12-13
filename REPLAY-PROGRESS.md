@@ -68,8 +68,32 @@ Last updated: 13 Dec 2026, phase 6, autonomous run.
 `reports/`: RECOMMENDATION-REPORT.md, MIGRATION-REPORT.md, INTEGRATION-REPORT.md, TEST-REPORT.md,
 PHYSICAL-DEVICE-TESTS.md. BUILD-REPORT.md and PERFORMANCE-REPORT.md are written after the final build.
 
+## Discord (14 Dec 2026)
+- REPLAY's Discord Application ID `1581739037344014497` was added to `local.properties` as `DISCORD_CLIENT_ID`
+  (a public ID; the file is git-ignored). **Not built into an APK yet:** the current `REPLAY-fast.apk` (`feaf0477…`)
+  predates it.
+- Checked against Discord's docs (docs.discord.com, Social SDK "Mobile", "Account Linking on Mobile", "Setting Rich Presence"):
+  - **Match:** redirect `discord-1581739037344014497:/authorize/callback`, PKCE, scopes `openid sdk.social_layer_presence`,
+    no client secret in the app.
+  - **Difference:** Discord's documented Android route sends presence through the Social SDK library
+    (`Client::UpdateRichPresence`). REPLAY (Mochy's code) sends it over its own gateway connection, authenticated with
+    the same OAuth token. The docs don't cover that route. It's not a self-bot and uses no user token, but Discord could
+    change it. If ETC Labs wants the documented route, the fallback is the Social SDK Android library (downloaded from
+    the Developer Portal by ETC Labs).
+- Developer Portal settings ETC Labs must set:
+  - OAuth2: add the redirect `discord-1581739037344014497:/authorize/callback`; turn on **Public Client** (needed
+    because REPLAY has no backend secret).
+  - Enable the Social SDK for the application.
+  - Optional: a Rich Presence art asset for REPLAY's logo.
+- Already covered by the code: presence on play, pause (frozen up to 10 min, or cleared at once with "clear on
+  pause"), resume, skip and stop; reconnects with 1 s → 5 min backoff; artwork through external assets; controls in
+  Settings → Integrations → Discord.
+- **Not verified with a real Discord client.**
+
 ## Exact next step
-Implementation, automated testing and the final FAST build are complete. What's left:
+0. Rebuild the FAST APK so it carries the Discord ID (back up `REPLAY-fast.apk` as `REPLAY-fast-phase6-backup.apk` first),
+   then update DISCORD.md, CONFIGURATION.md, INTEGRATION-REPORT.md and BUILD-REPORT.md with the above.
+Implementation, automated testing and the phase 6 FAST build are complete. What's left:
 1. **Older test phone:** only once the user explicitly confirms it's connected and authorised. Run
    `reports/PHYSICAL-DEVICE-TESTS.md`; fix defects; rebuild (back up the current APK first as `REPLAY-fast-phase6-backup.apk`).
 2. Optional: lint on its own (`./gradlew :app:lintArm64FossFast`) when memory allows.
