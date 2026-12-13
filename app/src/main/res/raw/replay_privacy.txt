@@ -2,7 +2,7 @@ REPLAY Privacy Policy
 Version 1 · effective 13 December 2026
 
 ## 1. In short
-REPLAY keeps your data on your phone. It sends data to someone else only when you use a feature that needs it: playing from an online source, signing in to an ETC Account, turning on REPLAY Cloud, connecting Discord, or setting up a backup. REPLAY contains no advertising, analytics or crash-reporting libraries. ETC Labs (etcofficials028@gmail.com) is responsible for this policy.
+REPLAY keeps your data on your phone. It sends data to someone else only when you use a feature that needs it: playing from an online source, signing in to an ETC Account, turning on REPLAY Cloud, connecting Discord, or setting up a backup. REPLAY contains no advertising, analytics or crash-reporting libraries. ETC Labs (etcofficials28@gmail.com) is responsible for this policy.
 
 ## 2. Data kept on your phone
 - **Your profile:** username, profile picture, REPLAY ID, join date, and any optional details you add, such as date of birth, location or About Me.
@@ -55,7 +55,7 @@ REPLAY is not directed at children under 13. An ETC Account should only be creat
 - **See and export:** see your data in the app, and export it with Settings, Storage, Export user data.
 - **Delete:** delete it on the phone, or from REPLAY Cloud with Settings, REPLAY Account.
 - **Recommendations:** turn off personalised recommendations or reset what REPLAY Intelligence has learned, in Settings, REPLAY Intelligence.
-- **Questions:** write to etcofficials028@gmail.com.
+- **Questions:** write to etcofficials28@gmail.com.
 
 ## 12. Changes
 If this policy changes in a way that matters, REPLAY shows you the new version and asks you to accept it again.

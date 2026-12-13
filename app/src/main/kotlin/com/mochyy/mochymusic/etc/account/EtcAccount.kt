@@ -72,6 +72,8 @@ data class EtcSession(
         /** a Supabase Auth token reply (or an account function's, which adds username and replay_id) */
         fun fromTokenReply(reply: JSONObject, nowMs: Long, previous: EtcSession? = null): EtcSession {
             val user = reply.getJSONObject("user")
+            // the server sets the username and REPLAY ID in app_metadata (only it can); user_metadata is a display copy
+            val trusted = user.optJSONObject("app_metadata") ?: JSONObject()
             val meta = user.optJSONObject("user_metadata") ?: JSONObject()
             // a placeholder sign-in address is no one's email, so it's never shown
             val email = user.optString("email").takeIf { it.isNotBlank() && !it.endsWith(PlaceholderDomain) }
@@ -81,11 +83,11 @@ data class EtcSession(
                 expiresAt = nowMs + reply.optLong("expires_in", 3600L) * 1000L,
                 userId = user.getString("id"),
                 email = email,
-                name = reply.optString("username").ifBlank { meta.optString("username") }.ifBlank { previous?.name.orEmpty() }.ifBlank { null },
+                name = reply.optString("username").ifBlank { trusted.optString("username") }.ifBlank { previous?.name.orEmpty() }.ifBlank { null },
                 avatarUrl = meta.optString("avatar_url").ifBlank { previous?.avatarUrl.orEmpty() }.ifBlank { null },
                 createdAt = user.optString("created_at").ifBlank { null },
                 replayId = reply.optString("replay_id").takeIf { it.isNotBlank() && it != "null" }
-                    ?: meta.optString("replay_id").takeIf { it.isNotBlank() } ?: previous?.replayId,
+                    ?: trusted.optString("replay_id").takeIf { it.isNotBlank() } ?: previous?.replayId,
             )
         }
 

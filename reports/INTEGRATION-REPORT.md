@@ -1,78 +1,115 @@
 # REPLAY integration report
 
-13 Dec 2026, phase 6.
+14 Dec 2026, phase 7. Supabase and Discord are configured.
 
-Every integration below is written and compiled into the APK. **None has been run against its real service**: ETC
-Labs hasn't created the accounts they need yet. No credentials were invented. Until each one is set up, REPLAY says
-plainly that it isn't available in this version and works fully without it. The setup steps are in
-[docs/etc/CONFIGURATION.md](../docs/etc/CONFIGURATION.md).
+| Integration | Implemented | Configured | Tested from the PC | Tested in the app on a phone |
+|---|---|---|---|---|
+| ETC Account (username and password) | yes | **yes**, live project | **72/72 live checks passed** | **not yet**: awaiting your test |
+| REPLAY Cloud sync | yes | **yes** | **passed** (the app's exact requests) | **not yet** |
+| Account and cloud deletion | yes | **yes** | **passed** | **not yet** |
+| Kurox legacy profile | yes | tables and functions live | — | waiting for ETC Labs to run the provisioning script |
+| Discord Rich Presence | yes (Mochy's code, REPLAY identity) | **yes**, Application ID in the build | configuration checks only | **not verified**: needs a real Discord client |
+| Google Drive backup | yes | no Android OAuth client | — | — |
 
-## ETC Account (username and password)
+## Supabase project
 
-You sign in with a **username and password only**. There's no Google sign-in, and REPLAY never asks for a Google
-password.
+- Project "Replay" (`vlhmdthqjotjxopoarnv`, ETC Labs organisation, region ap-southeast-1, Postgres 17).
+- The app holds only the URL and the **publishable** key (`sb_publishable_…`), in git-ignored `local.properties`
+  and compiled into the APK's BuildConfig.
+- No secret key, service-role key or database password is in the source, the APK or this repository. The Edge
+  Functions read the service role from Supabase's own environment.
+- Set up with the Supabase CLI 3.6.0, signed in by ETC Labs (checksum verified).
 
-| Part | Where |
+### Migrations applied (6)
+
+| Migration | What it does |
 |---|---|
-| App: account client (register, sign in, refresh, recover, change password, sign out, delete) | `etc/account/EtcAccount.kt` |
-| App: screens (create account, sign in, live username check, recovery codes, change password) | `etc/account/EtcAccountForms.kt`, `EtcAccountScreen.kt` |
-| App: username rules (3–20 characters: letters, digits, `.` and `_`; no dot at either end or `..`; reserved names) | `etc/account/UsernameRules.kt` |
-| Database: usernames, recovery-code hashes, attempt log, RLS, functions | `supabase/migrations/20261214000000_etc_account.sql` |
-| Server: register, log in, recover | `supabase/functions/account-register`, `account-login`, `account-recover`, `_shared/account.ts` |
-| Server: delete account | `supabase/functions/delete-account` |
+| `20261212000000_etc_cloud.sql` | cloud tables, forced RLS (each user sees only their own rows), sync RPCs |
+| `20261213000000_replay_legacy_profiles.sql` | Kurox legacy profile tables (closed to the app) and claim functions |
+| `20261214000000_etc_account.sql` | username, REPLAY ID, recovery-code hashes, attempt log, rate limit |
+| `20261215000000_etc_account_hardening.sql` | **new.** The app may update only 4 harmless profile columns; the username and REPLAY ID come only from server-set metadata; the REPLAY ID can never change; reserved names are refused in the database itself |
+| `20261215000100_etc_service_role_grants.sql` | **new.** Newer Supabase projects don't grant `service_role` on new objects, so the account functions were refused; explicit grants for `service_role` only |
+| `20261215000200_etc_search_path.sql` | **new.** Security advisor fix |
 
-**Security, as designed.**
-- Passwords go only to Supabase Auth, which stores only a hash. REPLAY never stores them.
-- Recovery codes are shown once and stored only as bcrypt hashes (pgcrypto). Each one works once.
-- The service-role key lives only in Supabase's function secrets; the app has only the public anon key.
-- Row Level Security is on for every table. The username, recovery-code and attempt tables can't be read or written
-  by the app at all (`revoke all ... from anon, authenticated`). Each person can read only their own profile row.
-- Rate limits per username: 10 failed logins in 15 minutes, 5 failed recoveries an hour.
-- A recovery ends every other session (`etc_end_sessions`).
-- A username can't be used to look up which account owns it: a wrong username and a wrong password get the same answer.
-- The phone's **REPLAY ID** is kept when an account is created, if it's free. Signing in on another phone brings the
-  account's REPLAY ID back.
+### Edge Functions deployed (4)
 
-**Checked off-device:**
-- the Kotlin compiles;
-- the username rules are unit tested;
-- the app, the Edge Functions and the database constraint use the same rules and the same 19 reserved names (checked
-  by reading all three);
-- all 5 Edge Functions parse as TypeScript (Node's type stripping plus `--check`).
+`account-register`, `account-login`, `account-recover` and `delete-account`, bundled server-side (`--use-api`).
 
-Results are in [TEST-REPORT.md](TEST-REPORT.md).
+The gateway's JWT check is off for all four: the first three are public by design and rate limited inside, and
+`delete-account` verifies the caller's token itself with `auth.getUser`.
 
-**Not checked:** a real round trip, which needs the Supabase project. Deno and the Supabase CLI aren't installed on
-the build PC, so the functions haven't been executed.
+### Defects found by testing against the real project, and fixed
 
-## REPLAY Cloud (sync, backup, restore)
+1. **Accounts created without username or REPLAY ID.** Supabase Auth writes custom `app_metadata` after its insert,
+   so the new-user trigger couldn't see it. `account-register` now writes them to the profile itself, as the
+   service role, and undoes the account if the unique indexes reject them.
+2. **Account functions refused by the database** (`permission denied for function etc_username_available`). Fixed
+   with the `service_role` grants migration.
+3. **Two security gaps** (found in review before deployment): a user could rewrite their REPLAY ID or username
+   through the REST API, and Supabase's public sign-up endpoint could skip REPLAY's username checks. Both closed by
+   the hardening migration.
+4. **`legacy_profile_json` had a mutable search path**, flagged by Supabase's security advisor. Fixed.
 
-Unchanged from phase 5 apart from the account it belongs to. It works only once signed in to ETC Account, and needs
-the same Supabase project.
+### Live test results (`tools/etc/test_supabase_live.py`, log `build-output/replay7-supabase-live-3.log`)
 
-## Discord status
+72/72 passed against the real project, using only the publishable key, with the same requests the app sends. The
+test accounts were deleted afterwards (0 users left).
 
-REPLAY uses its **own** Discord application identity ("Listening to REPLAY"). The setup is in
-[docs/etc/DISCORD.md](../docs/etc/DISCORD.md).
+| Area | What was checked |
+|---|---|
+| Anonymous access | can't read any REPLAY table (8 checked), can't call service-only functions; can ask whether a username is free |
+| Registration | reserved, too-short and duplicate (any case) names refused; short passwords refused; 8 recovery codes; an 11-digit REPLAY ID; a taken REPLAY ID isn't reused |
+| Profile | own username and REPLAY ID readable; REPLAY ID and username **can't** be changed through the API; the cloud-sync switch can |
+| Login | right password works; case-insensitive username; a wrong password and an unknown user get the same answer; refresh token works |
+| Cloud sync | liked songs, saved albums and artists, preferences, playlists with ordered songs, plays, device registration; summary counts match |
+| Conflict and retry | an older playlist copy doesn't overwrite a newer one; the same play sent twice is stored once; an unlike is a tombstone |
+| Restore | incremental pull and playlist songs come back in order |
+| Isolation | a second user sees none of the first user's rows in 10 tables and views, and can't insert, update or delete them; the first user's data is intact afterwards |
+| Cloud deletion | "delete my cloud data" empties every table for that user |
+| Recovery | a code sets a new password; the same code fails the second time; the old password and old sessions stop working |
+| Rate limit | after 10 wrong passwords the 11th try gets 429, even with the right password |
+| Sign-out and account deletion | logout accepted; a deleted account can't sign in; its username is free again |
 
-- **Sign-in:** OAuth 2.0 with PKCE on Discord's own page, scope `sdk.social_layer_presence`.
-- **Never used:** self-bots, user-token extraction or hardcoded credentials. Older Mochy builds that read a web token
-  have it wiped.
-- **Transport:** a gateway connection authenticated with that OAuth token, the way the Discord Social SDK does it.
-  When REPLAY's Discord application is registered, ETC Labs should confirm with Discord's developer terms that this
-  use of the Social SDK scope is approved for the application.
-- **Status now:** blocked; the page shows "Integration unavailable". It needs `DISCORD_CLIENT_ID` (in `local.properties`) from REPLAY's
-  own Discord application.
+Supabase security advisor, after the fixes:
+- 0 search-path warnings.
+- 6 warnings that SECURITY DEFINER functions are callable by app roles. These are deliberate: each returns only the
+  caller's own data (`auth.uid()`) or a narrow answer ("is this username free", "this legacy profile's status").
+  None returns another user's data.
 
-## Google Drive backup
+### Not tested from the PC
 
-Code kept from phase 4. It probably needs an Android OAuth client for `com.etclabs.replay` registered by ETC Labs.
+- The app's own UI flows on a phone, and offline queueing inside the app. The offline queue and retry logic run in
+  the app (`etc/sync/`); the server side of retry is covered above.
+- Restoring on a second real phone.
 
-## What ETC Labs has to provide (all free tier)
+## Discord
 
-1. A Supabase project: its URL and anon key in `local.properties`. Then three migrations, four functions, and
-   "Confirm email" turned off.
-2. A Discord application for REPLAY: its client ID in `local.properties`.
-3. Optional: a Google Cloud Android OAuth client for Drive backup.
-4. Optional: website, source and community links, an update repository, and a release keystore.
-5. Once Supabase is up: run the Kurox provisioning script once, typing the recovery code at the prompt.
+- Application "Replay" (`1581739037344014497`) exists: Discord's public application endpoint answered 200.
+  - Its name has a trailing space ("Replay "). You may want to rename it to REPLAY in the portal.
+  - The activity name REPLAY shows is set by the app, not this field.
+- `DISCORD_CLIENT_ID` is in `local.properties`, so the build includes it, along with the matching redirect scheme
+  `discord-1581739037344014497` in the manifest.
+- **Public Client: probably on.** A token request with a dummy code returned `invalid_grant` (code rejected), not
+  `invalid_client`. That means Discord accepted the client without a secret.
+- **The redirect URI and Social SDK enablement can't be seen from outside.** Please confirm in the portal:
+  - OAuth2 → Redirects contains `discord-1581739037344014497:/authorize/callback`;
+  - the Social SDK is enabled.
+
+**Compared with Discord's documented Android method** (docs.discord.com, Social SDK, Mobile / Account Linking on
+Mobile / Setting Rich Presence):
+- **Matches:** the redirect format, mandatory PKCE, the `openid sdk.social_layer_presence` scopes, and no client
+  secret in the app.
+- **Differs:** Discord documents sending presence through the Social SDK library (`Client::UpdateRichPresence`).
+  REPLAY (Mochy's code) opens its own gateway connection with the same OAuth token. It isn't a self-bot and uses no
+  user token or bot token, but the docs don't cover this route, so a Discord change could break it.
+- **Fallback, if that's needed or preferred:** the Social SDK Android library. It's downloaded from the Developer
+  Portal with ETC Labs' account and wrapped through JNI.
+
+Already in the code:
+- song title, artist and artwork (via Discord external assets);
+- updates on play, pause (the paused song stays up to 10 min, or clears at once with "clear on pause"), resume, skip
+  and stop;
+- reconnects with 1 s → 5 min backoff;
+- the controls in Settings → Integrations → Discord.
+
+**Rich Presence has not been verified with a real Discord client.**

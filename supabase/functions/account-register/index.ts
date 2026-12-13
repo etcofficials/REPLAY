@@ -38,14 +38,30 @@ Deno.serve(async (req) => {
     email: signInEmail,
     password,
     email_confirm: true,
-    user_metadata: { username, replay_id: replayId, joined_on: joinedOn },
+    // app_metadata is what the database trusts (only the service role can set it); user_metadata is for display
+    app_metadata: { username, replay_id: replayId, joined_on: joinedOn },
+    user_metadata: { username, replay_id: replayId },
   });
   if (error || !created?.user) {
     // a race for the same name ends here, on the unique index
     if ((error?.message ?? "").toLowerCase().includes("duplicate")) return json(409, { error: "username_taken" });
     return json(500, { error: "create_failed" });
   }
-  if (email) await db.from("etc_profiles").update({ recovery_email: true }).eq("user_id", created.user.id);
+  // Supabase Auth adds custom app_metadata after its insert, so the new-user trigger can't see the username; the
+  // profile gets its username and REPLAY ID here, as the service role. The unique indexes settle any race.
+  const { error: profileError } = await db.from("etc_profiles").update({
+    username,
+    username_key: username.toLowerCase(),
+    display_name: username,
+    replay_id: replayId,
+    joined_on: joinedOn ?? new Date().toISOString().slice(0, 10),
+    recovery_email: email !== null,
+  }).eq("user_id", created.user.id);
+  if (profileError) {
+    await db.auth.admin.deleteUser(created.user.id);
+    const taken = profileError.code === "23505" && (profileError.message ?? "").includes("username");
+    return json(taken ? 409 : 500, { error: taken ? "username_taken" : "create_failed" });
+  }
 
   const codes = newRecoveryCodes();
   await db.rpc("etc_set_recovery_codes", { p_user: created.user.id, p_codes: codes });

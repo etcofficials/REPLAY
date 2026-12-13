@@ -527,7 +527,8 @@ class SkinParserTest {
         assertEquals(setOf(SkinFlag.HasNext, SkinFlag.HasPrev, SkinFlag.RepeatOne, SkinFlag.Lossless), player.flags)
 
         val queue = player.blocks[1] as SkinBlock.QueueList
-        assertEquals(20, queue.limit)
+        // ETC Labs: the parser now clamps a queue list to 1..200 (the tree queue defaults to 50), so the 99 asked for is kept
+        assertEquals(99, queue.limit)
         assertEquals(72.dp, queue.coverSize)
         assertTrue(queue.times)
         assertTrue(queue.numbers)

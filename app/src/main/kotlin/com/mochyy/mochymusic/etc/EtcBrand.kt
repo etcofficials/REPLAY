@@ -34,7 +34,7 @@ object EtcBrand {
     fun packName(packId: String, raw: String): String = if (packId == EssentialsPackId) EssentialsName else raw
 
     /** ETC Labs' official contact details, shown under "Connect with ETC Labs" on the profile page */
-    const val ContactEmail = "etcofficials028@gmail.com"
+    const val ContactEmail = "etcofficials28@gmail.com"
     const val InstagramHandle = "@etcofficials"
     const val InstagramUrl = "https://www.instagram.com/etcofficials?bqrl=MWw0N3RydTVxemR1Mw=="
 
