@@ -1,0 +1,5 @@
+build/
+.gradle/
+.kotlin/
+# yt-dlp and ffmpeg are downloaded/copied at packaging time, never committed
+appResources/windows/bin/

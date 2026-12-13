@@ -458,6 +458,20 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                                     )
 
                                     CategoryBubble(
+                                        title = stringResource(R.string.etc_theme_title),
+                                        iconRes = R.drawable.palette,
+                                        selected = selected == com.mochyy.mochymusic.etc.theme.ThemeRoute,
+                                        onClick = { open(com.mochyy.mochymusic.etc.theme.ThemeRoute) }
+                                    )
+
+                                    CategoryBubble(
+                                        title = stringResource(R.string.etc_blend),
+                                        iconRes = R.drawable.group,
+                                        selected = selected == com.mochyy.mochymusic.etc.blend.BlendHomeRoute,
+                                        onClick = { open(com.mochyy.mochymusic.etc.blend.BlendHomeRoute) }
+                                    )
+
+                                    CategoryBubble(
                                         title = stringResource(R.string.etc_mig_title),
                                         iconRes = R.drawable.download,
                                         selected = selected == com.mochyy.mochymusic.etc.migration.MigrationRoute,

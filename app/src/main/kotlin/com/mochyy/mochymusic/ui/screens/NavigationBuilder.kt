@@ -554,6 +554,31 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.etc.profile.ReplayProfileScreen(navController = navController)
     }
 
+    // REPLAY themes
+    composable(com.mochyy.mochymusic.etc.theme.ThemeRoute) {
+        com.mochyy.mochymusic.etc.theme.ThemeScreen(navController = navController)
+    }
+
+    // REPLAY Blend: your Blends, create, one Blend, and an invitation
+    composable(com.mochyy.mochymusic.etc.blend.BlendHomeRoute) {
+        com.mochyy.mochymusic.etc.blend.BlendHomeScreen(navController = navController)
+    }
+    composable(com.mochyy.mochymusic.etc.blend.BlendCreateRoute) {
+        com.mochyy.mochymusic.etc.blend.BlendCreateScreen(navController = navController)
+    }
+    composable(
+        com.mochyy.mochymusic.etc.blend.BlendRoute,
+        arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType }),
+    ) {
+        com.mochyy.mochymusic.etc.blend.BlendScreen(navController = navController)
+    }
+    composable(
+        com.mochyy.mochymusic.etc.blend.BlendJoinRoute,
+        arguments = listOf(androidx.navigation.navArgument("code") { type = androidx.navigation.NavType.StringType }),
+    ) {
+        com.mochyy.mochymusic.etc.blend.BlendJoinScreen(navController = navController)
+    }
+
     // REPLAY Intelligence: its settings, the mood picker and one mix
     composable(com.mochyy.mochymusic.etc.intel.IntelRoute) {
         com.mochyy.mochymusic.etc.intel.IntelSettingsScreen(navController = navController)

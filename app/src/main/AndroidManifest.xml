@@ -208,6 +208,15 @@
                 <data android:scheme="vnd.youtube" />
                 <data android:scheme="vnd.youtube.launch" />
             </intent-filter>
+            <!-- ETC Labs: a REPLAY Blend invite, replay://blend/<CODE>, opens the invitation page -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="replay" android:host="blend" />
+            </intent-filter>
 
             <!-- Share filter -->
             <intent-filter>

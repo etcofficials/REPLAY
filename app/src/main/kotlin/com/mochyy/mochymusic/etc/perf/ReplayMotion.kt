@@ -12,7 +12,6 @@ import android.os.PowerManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +89,8 @@ object ReplayMotion {
 @Composable
 fun rememberMotionLevel(): MotionLevel {
     val context = LocalContext.current
-    remember(context) { ReplayMotion.start(context) }
+    // started once, outside composition
+    androidx.compose.runtime.LaunchedEffect(context) { ReplayMotion.start(context) }
     val level by ReplayMotion.current.collectAsState()
     // Android's "remove animations" (read here, where it's a Compose state that updates by itself)
     return if (!com.mochyy.mochymusic.ui.utils.AppMotion.enabled) MotionLevel.Minimal else level

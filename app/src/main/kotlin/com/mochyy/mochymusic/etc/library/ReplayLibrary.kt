@@ -105,10 +105,10 @@ class ReplayLibraryViewModel @Inject constructor(private val database: MusicData
     }
 }
 
-private val Page = Color(0xFF0D0B0E)
-private val CardBg = Color(0xFF19161B)
-private val Ink = Color(0xFFF6F2F5)
-private val InkSoft = Color(0xFFBDB4BB)
+private val Page: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.background
+private val CardBg: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.card
+private val Ink: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.ink
+private val InkSoft: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.inkSoft
 
 /**
  * REPLAY's Library, after ETC Labs' design: Your Library, a search of it, Import Your Music, Songs, Playlists, Albums and
@@ -121,7 +121,7 @@ fun ReplayLibraryHome(navController: NavController, viewModel: ReplayLibraryView
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refresh() }
     val (picture) = rememberPreference(ProfilePicUriKey, "")
     val accent by animateColorAsState(
-        androidx.compose.ui.graphics.lerp(Color(0xFFFF5A6E), ArtworkPalette.from(LocalArtworkColor.current).accent, 0.3f),
+        androidx.compose.ui.graphics.lerp(com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.accent, ArtworkPalette.from(LocalArtworkColor.current).accent, 0.3f),
         tween(400),
         label = "libraryAccent",
     )

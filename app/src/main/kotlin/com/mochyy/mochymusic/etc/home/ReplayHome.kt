@@ -168,10 +168,10 @@ class ReplayHomeViewModel @Inject constructor(
     }
 }
 
-private val Page = Color(0xFF0B0A0E)
-private val CardBg = Color(0xFF16141B)
-private val Ink = Color(0xFFF5F2F7)
-private val InkSoft = Color(0xFFB9B3C2)
+private val Page: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.background
+private val CardBg: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.card
+private val Ink: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.ink
+private val InkSoft: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.inkSoft
 
 /**
  * REPLAY's home, after ETC Labs' design: the wordmark and the profile, a greeting, search, the four quick tiles, your
@@ -194,7 +194,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     val seed = LocalArtworkColor.current
     // subtle: REPLAY peach nudged a third of the way toward the song's own accent
     val accent by animateColorAsState(
-        androidx.compose.ui.graphics.lerp(Color(0xFFFFB38A), ArtworkPalette.from(seed).accent, 0.35f),
+        androidx.compose.ui.graphics.lerp(com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.accent, ArtworkPalette.from(seed).accent, 0.35f),
         tween(400),
         label = "homeAccent",
     )
@@ -303,6 +303,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 MoodButton(R.drawable.more_horiz, stringResource(R.string.etc_mood_more), accent) { navController.navigate(MoodsRoute) }
             }
         }
+        item("blend") { com.mochyy.mochymusic.etc.blend.BlendEntryCard { navController.navigate(com.mochyy.mochymusic.etc.blend.BlendHomeRoute) } }
         if (recent.isNotEmpty()) {
             item("recent_h") { SectionHeader(stringResource(R.string.etc_home_continue), accent) }
             item("recent") { SongRow(recent, accent) { i -> play(recent, i, "") } }

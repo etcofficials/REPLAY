@@ -64,6 +64,7 @@ fun EtcAccountScreen(
     viewModel: EtcAccountViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val session by viewModel.session.collectAsState()
     val signIn by viewModel.signIn.collectAsState()
@@ -154,8 +155,8 @@ fun EtcAccountScreen(
                         enabled = !busy,
                         onClick = {
                             viewModel.restoreSettings(
-                                context.getString(R.string.etc_cloud_restored_settings),
-                                context.getString(R.string.etc_cloud_no_settings),
+                                resources.getString(R.string.etc_cloud_restored_settings),
+                                resources.getString(R.string.etc_cloud_no_settings),
                             )
                         },
                     ),
@@ -302,6 +303,7 @@ private fun statusLine(status: SyncStatus, pending: Int, on: Boolean, lastSyncMs
 @Composable
 internal fun PromptDialog(prompt: EtcAccountPrompt, viewModel: EtcAccountViewModel) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val (title, body, yes) = when (prompt) {
         EtcAccountPrompt.FirstBackup -> Triple(
             stringResource(R.string.etc_cloud_first_backup_title), stringResource(R.string.etc_cloud_first_backup_body), stringResource(R.string.etc_cloud_first_backup_yes),
@@ -328,8 +330,8 @@ internal fun PromptDialog(prompt: EtcAccountPrompt, viewModel: EtcAccountViewMod
                     onClick = {
                         when (prompt) {
                             EtcAccountPrompt.FirstBackup, is EtcAccountPrompt.Merge -> viewModel.turnSyncOn()
-                            EtcAccountPrompt.ConfirmDeleteCloud -> viewModel.deleteCloudData(context.getString(R.string.etc_cloud_deleted))
-                            EtcAccountPrompt.ConfirmDeleteAccount -> viewModel.deleteAccount(context.getString(R.string.etc_account_deleted))
+                            EtcAccountPrompt.ConfirmDeleteCloud -> viewModel.deleteCloudData(resources.getString(R.string.etc_cloud_deleted))
+                            EtcAccountPrompt.ConfirmDeleteAccount -> viewModel.deleteAccount(resources.getString(R.string.etc_account_deleted))
                             EtcAccountPrompt.WhatIsKept -> viewModel.dismissPrompt()
                         }
                     },

@@ -1,0 +1,565 @@
+// Pages.kt
+// REPLAY for Windows (ETC Labs). Home, Search, Library and its lists, Profile and Settings.
+
+package com.etclabs.replay.desktop.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.etclabs.replay.desktop.BuildConfig
+import com.etclabs.replay.desktop.data.Account
+import com.etclabs.replay.desktop.data.Cloud
+import com.etclabs.replay.desktop.data.Library
+import com.etclabs.replay.desktop.data.Song
+import com.etclabs.replay.desktop.media.DiscordPresence
+import com.etclabs.replay.desktop.media.Player
+import com.etclabs.replay.desktop.media.Search
+import com.etclabs.replay.desktop.media.Tools
+import com.etclabs.replay.desktop.theme.LocalTokens
+import com.etclabs.replay.desktop.theme.ThemeName
+import com.etclabs.replay.desktop.theme.Themes
+import kotlinx.coroutines.launch
+import java.time.LocalTime
+
+@Composable
+fun PageColumn(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp)) { content() }
+}
+
+@Composable
+fun PageTitle(text: String, sub: String? = null) {
+    val t = LocalTokens.current
+    Text(text, color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+    if (sub != null) Text(sub, color = t.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+fun songMenu(song: Song): List<Pair<String, () -> Unit>> {
+    val scope = rememberCoroutineScope()
+    val liked = Library.isLiked(song.id)
+    return listOf(
+        "Play next" to { Player.playNext(song) },
+        "Add to queue" to { Player.addToQueue(song) },
+        (if (liked) "Remove from Liked Songs" else "Add to Liked Songs") to { scope.launch { Library.setLiked(song, !liked) } },
+    )
+}
+
+@Composable
+fun SongList(songs: List<Song>, title: String) {
+    val index by Player.index.collectAsState()
+    val queue by Player.queue.collectAsState()
+    val liked by Library.liked.collectAsState()
+    val currentId = queue.getOrNull(index)?.id
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        songs.forEachIndexed { i, s ->
+            SongRow(s, i, s.id == currentId, liked.any { it.id == s.id }, onPlay = { Player.play(songs, i) }, menu = songMenu(s))
+        }
+    }
+}
+
+// ---- Home
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomePage(state: AppState) {
+    val t = LocalTokens.current
+    val session by Account.session.collectAsState()
+    val history by Library.history.collectAsState()
+    val playlists by Library.playlists.collectAsState()
+    val liked by Library.liked.collectAsState()
+    val hour = LocalTime.now().hour
+    val greeting = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Late night" }
+    val daylist = remember(history) { Library.daylist(hour) }
+    val recent = remember(history) { Library.recentSongs(12) }
+    val partName = listOf("Morning", "Afternoon", "Evening", "Night")[Library.dayPart(hour)]
+    PageColumn {
+        Text(greeting + ",", color = t.inkSoft, fontSize = 16.sp)
+        Text(session?.username ?: "Listener", color = t.ink, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+        Text("Your music. Your moment.", color = t.inkSoft, fontSize = 14.sp)
+        Spacer(Modifier.height(18.dp))
+        // search box that opens Search
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.width(520.dp).height(46.dp).clip(RoundedCornerShape(50)).background(t.input).border(1.dp, t.border, RoundedCornerShape(50))
+                .pointerHoverIcon(PointerIcon.Hand).clickable { state.go(Page.Search); state.focusSearch++ }.padding(horizontal = 18.dp),
+        ) { Text("⌕  Search for songs, albums, artists…   Ctrl+F", color = t.inkSoft, fontSize = 14.sp) }
+        Spacer(Modifier.height(14.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuickTile("♥", "Liked", "${liked.size}") { state.go(Page.Liked) }
+            QuickTile("≡", "Playlists", "${playlists.size}") { state.go(Page.Playlists) }
+            QuickTile("↺", "History", "Recently") { state.go(Page.Recent) }
+            QuickTile("◐", "Blend", "With friends") { state.go(Page.Blend) }
+        }
+        if (daylist.isNotEmpty()) {
+            SectionTitle("Daylist")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(t.card).border(1.dp, t.border, RoundedCornerShape(18.dp)).padding(18.dp),
+            ) {
+                NetImage(daylist.first().thumbnail, Modifier.size(96.dp), RoundedCornerShape(12.dp))
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("$partName Daylist", color = t.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("What you play at this time of day · ${daylist.size} songs", color = t.inkSoft, fontSize = 13.sp)
+                }
+                Pill("Play") { Player.play(daylist) }
+                Spacer(Modifier.width(8.dp))
+                Pill("Open", primary = false) { state.mixTitle = "$partName Daylist"; state.mixSongs = daylist; state.go(Page.Mix) }
+            }
+        }
+        if (recent.isNotEmpty()) {
+            SectionTitle("Continue listening", "See all") { state.go(Page.Recent) }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(recent) { i, s -> TileCard(s.title, s.artist, s.thumbnail, 168.dp) { Player.play(recent, i) } }
+            }
+        }
+        if (playlists.isNotEmpty()) {
+            SectionTitle("Your playlists", "See all") { state.go(Page.Playlists) }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(playlists.take(12)) { p -> TileCard(p.name, "${p.songs.size} songs", p.thumbnail, 168.dp) { state.openPlaylist = p; state.go(Page.PlaylistDetail) } }
+            }
+        }
+        if (recent.isEmpty() && playlists.isEmpty()) {
+            SectionTitle("Start here")
+            EmptyNote(if (session == null) "Search for any song to start listening. Sign in to your ETC Account in Settings to bring your REPLAY library, likes and Blends from Android." else "Your REPLAY library is empty so far. Search for a song to start; what you play here and on Android shows up on both.")
+        }
+    }
+}
+
+@Composable
+private fun QuickTile(glyph: String, label: String, value: String, onClick: () -> Unit) {
+    val t = LocalTokens.current
+    Column(Modifier.width(150.dp).clip(RoundedCornerShape(16.dp)).background(t.card).border(1.dp, t.border, RoundedCornerShape(16.dp)).pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick).padding(16.dp)) {
+        Text(glyph, color = t.accent, fontSize = 20.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = t.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = t.inkSoft, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun MixPage(state: AppState) {
+    PageColumn {
+        PageTitle(state.mixTitle, "${state.mixSongs.size} songs")
+        Spacer(Modifier.height(12.dp))
+        Row { Pill("Play") { Player.play(state.mixSongs) }; Spacer(Modifier.width(8.dp)); Pill("Shuffle", primary = false) { Player.setShuffle(true); Player.play(state.mixSongs.shuffled()) } }
+        Spacer(Modifier.height(16.dp))
+        SongList(state.mixSongs, state.mixTitle)
+    }
+}
+
+// ---- Search
+
+@Composable
+fun SearchPage(state: AppState) {
+    val t = LocalTokens.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(state.focusSearch) { runCatching { focus.requestFocus() } }
+    fun go() {
+        if (query.isBlank()) return
+        searching = true; searched = true
+        scope.launch { results = Search.songs(query); searching = false }
+    }
+    PageColumn {
+        PageTitle("Search")
+        Spacer(Modifier.height(14.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.width(620.dp).height(50.dp).clip(RoundedCornerShape(50)).background(t.input).border(1.dp, t.border, RoundedCornerShape(50)).padding(horizontal = 18.dp),
+        ) {
+            Text("⌕", color = t.inkSoft, fontSize = 18.sp)
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                textStyle = TextStyle(color = t.ink, fontSize = 15.sp), cursorBrush = SolidColor(t.accent),
+                modifier = Modifier.weight(1f).focusRequester(focus).onFocusChanged { state.typing = it.isFocused }
+                    .onKeyEvent { if (it.key == Key.Enter) { go(); true } else false },
+                decorationBox = { inner -> if (query.isEmpty()) Text("What do you want to listen to?", color = t.inkSoft, fontSize = 15.sp); inner() },
+            )
+            if (query.isNotEmpty()) IconButtonText("✕", "Clear", size = 28.dp) { query = ""; results = emptyList(); searched = false }
+        }
+        Spacer(Modifier.height(18.dp))
+        when {
+            !Tools.ready -> EmptyNote("Search needs REPLAY's playback helpers (yt-dlp and ffmpeg), which weren't found. Reinstall REPLAY for Windows.")
+            searching -> Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = t.accent) }
+            searched && results.isEmpty() -> EmptyNote("Nothing found for \"$query\". Try other words.")
+            results.isNotEmpty() -> SongList(results, "Search")
+            else -> {
+                SectionTitle("Browse by mood")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("Chill", "Focus", "Workout", "Romantic", "Party", "Sleep").forEach { m ->
+                        Pill(m, primary = false) { query = "$m songs"; go() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- Library
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LibraryPage(state: AppState) {
+    val t = LocalTokens.current
+    val liked by Library.liked.collectAsState()
+    val playlists by Library.playlists.collectAsState()
+    val albums by Library.albums.collectAsState()
+    val artists by Library.artists.collectAsState()
+    val history by Library.history.collectAsState()
+    val status by Library.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    PageColumn {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { PageTitle("Your Library", status.ifBlank { "All your music, in one place." }) }
+            if (Account.session.value != null) Pill("Sync now", primary = false) { scope.launch { Library.sync() } }
+        }
+        Spacer(Modifier.height(18.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LibTile("♥", "Liked Songs", liked.size) { state.go(Page.Liked) }
+            LibTile("≡", "Playlists", playlists.size) { state.go(Page.Playlists) }
+            LibTile("◉", "Albums", albums.size) { state.go(Page.Albums) }
+            LibTile("☺", "Artists", artists.size) { state.go(Page.Artists) }
+            LibTile("↺", "Recently Played", history.map { it.song.id }.distinct().size) { state.go(Page.Recent) }
+        }
+        if (Account.session.value == null) {
+            Spacer(Modifier.height(18.dp))
+            EmptyNote("Local mode: what you like and play is kept on this PC. Sign in to your ETC Account (Settings) to sync with REPLAY on Android.")
+        }
+    }
+}
+
+@Composable
+private fun LibTile(glyph: String, label: String, count: Int, onClick: () -> Unit) {
+    val t = LocalTokens.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.width(260.dp).height(92.dp).clip(RoundedCornerShape(18.dp)).background(t.card).border(1.dp, t.border, RoundedCornerShape(18.dp))
+            .pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick).padding(horizontal = 20.dp),
+    ) {
+        Text(glyph, color = t.accent, fontSize = 26.sp)
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(label, color = t.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("%,d".format(count), color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun LikedPage(state: AppState) {
+    val liked by Library.liked.collectAsState()
+    var filter by remember { mutableStateOf("") }
+    var sort by remember { mutableStateOf(0) }
+    val shown = remember(liked, filter, sort) {
+        liked.filter { filter.isBlank() || it.title.contains(filter, true) || it.artist.contains(filter, true) }.let { l ->
+            when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.sortedBy { it.artist.lowercase() }; else -> l }
+        }
+    }
+    ListPage("Liked Songs", "${liked.size} songs", shown, filter, { filter = it }, sort, { sort = it }, state)
+}
+
+@Composable
+fun RecentPage() {
+    val history by Library.history.collectAsState()
+    val songs = remember(history) { history.map { it.song }.distinctBy { it.id } }
+    PageColumn {
+        PageTitle("Recently Played", "From REPLAY on this PC and your other devices")
+        Spacer(Modifier.height(14.dp))
+        if (songs.isEmpty()) EmptyNote("Nothing played yet.") else SongList(songs, "Recent")
+    }
+}
+
+@Composable
+private fun ListPage(title: String, sub: String, songs: List<Song>, filter: String, onFilter: (String) -> Unit, sort: Int, onSort: (Int) -> Unit, state: AppState) {
+    PageColumn {
+        PageTitle(title, sub)
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pill("Play", enabled = songs.isNotEmpty()) { Player.play(songs) }
+            Pill("Shuffle", primary = false, enabled = songs.isNotEmpty()) { Player.setShuffle(true); Player.play(songs.shuffled()) }
+            Spacer(Modifier.width(12.dp))
+            OutlinedTextField(filter, onFilter, placeholder = { Text("Filter") }, singleLine = true, modifier = Modifier.width(240.dp).onFocusChanged { state.typing = it.isFocused })
+            listOf("Recent", "Title", "Artist").forEachIndexed { i, s -> Pill(s, primary = sort == i) { onSort(i) } }
+        }
+        Spacer(Modifier.height(14.dp))
+        if (songs.isEmpty()) EmptyNote(if (filter.isBlank()) "Nothing here yet." else "No songs match \"$filter\".") else SongList(songs, title)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlaylistsPage(state: AppState) {
+    val playlists by Library.playlists.collectAsState()
+    PageColumn {
+        PageTitle("Playlists", "${playlists.size} playlists")
+        Spacer(Modifier.height(16.dp))
+        if (playlists.isEmpty()) EmptyNote("No playlists yet. Playlists you make in REPLAY on Android appear here once you're signed in.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            playlists.forEach { p -> TileCard(p.name, "${p.songs.size} songs", p.thumbnail) { state.openPlaylist = p; state.go(Page.PlaylistDetail) } }
+        }
+    }
+}
+
+@Composable
+fun PlaylistDetailPage(state: AppState) {
+    val p = state.openPlaylist ?: return
+    PageColumn {
+        Row(verticalAlignment = Alignment.Bottom) {
+            NetImage(p.thumbnail, Modifier.size(180.dp), RoundedCornerShape(16.dp))
+            Spacer(Modifier.width(22.dp))
+            Column {
+                Text("PLAYLIST", color = LocalTokens.current.inkSoft, fontSize = 12.sp, letterSpacing = 2.sp)
+                PageTitle(p.name, "${p.songs.size} songs")
+                Spacer(Modifier.height(12.dp))
+                Row { Pill("Play", enabled = p.songs.isNotEmpty()) { Player.play(p.songs) }; Spacer(Modifier.width(8.dp)); Pill("Shuffle", primary = false) { Player.setShuffle(true); Player.play(p.songs.shuffled()) } }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        SongList(p.songs, p.name)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SavedPage(title: String, albums: Boolean) {
+    val list by (if (albums) Library.albums else Library.artists).collectAsState()
+    PageColumn {
+        PageTitle(title, "${list.size} saved")
+        Spacer(Modifier.height(16.dp))
+        if (list.isEmpty()) EmptyNote("Nothing saved yet. ${title} you save in REPLAY on Android appear here.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            list.forEach { s -> TileCard(s.title, s.subtitle, s.thumbnail) { } }
+        }
+    }
+}
+
+@Composable
+fun NotYetPage(title: String, text: String) {
+    PageColumn {
+        PageTitle(title)
+        Spacer(Modifier.height(16.dp))
+        EmptyNote(text)
+    }
+}
+
+// ---- Profile
+
+@Composable
+fun ProfilePage(state: AppState) {
+    val t = LocalTokens.current
+    val session by Account.session.collectAsState()
+    val history by Library.history.collectAsState()
+    val liked by Library.liked.collectAsState()
+    val playlists by Library.playlists.collectAsState()
+    val top = remember(history) { Library.topArtists() }
+    val totalMs = remember(history) { history.sumOf { it.playMs } }
+    PageColumn {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(120.dp).clip(CircleShape).background(t.elevated).border(3.dp, t.accent, CircleShape), contentAlignment = Alignment.Center) {
+                Text((session?.username ?: "?").take(1).uppercase(), color = t.accent, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(24.dp))
+            Column {
+                Text(session?.username ?: "Not signed in", color = t.ink, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                session?.replayId?.let { Text("PROFILE  USR#$it", color = t.inkSoft, fontSize = 14.sp, letterSpacing = 1.sp) }
+                if (session == null) Pill("Sign in", modifier = Modifier.padding(top = 10.dp)) { state.go(Page.Settings) }
+            }
+        }
+        SectionTitle("Your listening")
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Stat("${history.size}", "recent plays")
+            Stat("%dh %02dm".format(totalMs / 3_600_000, totalMs / 60_000 % 60), "listening time")
+            Stat("${liked.size}", "liked songs")
+            Stat("${playlists.size}", "playlists")
+        }
+        if (top.isNotEmpty()) {
+            SectionTitle("Favourite artists")
+            Text(top.joinToString("   ·   ") { "${it.first} (${it.second})" }, color = t.inkSoft, fontSize = 14.sp)
+        }
+        SectionTitle("Blend")
+        Pill("Open your Blends", primary = false) { state.go(Page.Blend) }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String) {
+    val t = LocalTokens.current
+    Column(Modifier.width(180.dp).clip(RoundedCornerShape(16.dp)).background(t.card).padding(18.dp)) {
+        Text(value, color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = t.inkSoft, fontSize = 12.sp)
+    }
+}
+
+// ---- Settings
+
+@Composable
+fun SettingsPage(state: AppState) {
+    val t = LocalTokens.current
+    val session by Account.session.collectAsState()
+    val discord by DiscordPresence.state.collectAsState()
+    PageColumn {
+        PageTitle("Settings")
+        SectionTitle("Theme")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThemeName.entries.forEach { n ->
+                val sample = Themes.of(n, true)
+                val on = t.name == n || (n == ThemeName.SYSTEM && false)
+                Column(
+                    Modifier.width(132.dp).clip(RoundedCornerShape(14.dp)).background(sample.background)
+                        .border(if (on) 2.dp else 1.dp, if (on) sample.accent else sample.border, RoundedCornerShape(14.dp))
+                        .pointerHoverIcon(PointerIcon.Hand).clickable { state.onTheme(n) }.padding(12.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp)).background(sample.card)) {
+                        Box(Modifier.padding(8.dp).size(20.dp).clip(RoundedCornerShape(5.dp)).background(sample.accent))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(n.label, color = sample.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+        SectionTitle("ETC Account")
+        if (!Cloud.configured) EmptyNote("Accounts aren't available in this build.")
+        else if (session == null) AccountForms(state)
+        else {
+            val scope = rememberCoroutineScope()
+            Text("Signed in as ${session!!.username ?: "—"}" + (session!!.replayId?.let { "  ·  USR#$it" } ?: ""), color = t.ink, fontSize = 15.sp)
+            Text("Your library, likes, playlists, history and Blends sync with REPLAY on Android.", color = t.inkSoft, fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill("Sync now", primary = false) { scope.launch { Library.sync() } }
+                Pill("Sign out", primary = false) { scope.launch { Account.signOut() } }
+            }
+        }
+        SectionTitle("Discord")
+        var on by remember { mutableStateOf(DiscordPresence.enabled) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(on, onCheckedChange = { on = it; DiscordPresence.setEnabled(it) }, enabled = BuildConfig.DISCORD_APP_ID.isNotBlank())
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("Show what you're listening to on Discord", color = t.ink, fontSize = 14.sp)
+                Text(if (BuildConfig.DISCORD_APP_ID.isBlank()) "Not available in this build" else "Uses the Discord app on this PC. Status: $discord", color = t.inkSoft, fontSize = 12.sp)
+            }
+        }
+        SectionTitle("Keyboard shortcuts")
+        listOf(
+            "Space" to "Play / pause", "Ctrl + → / ←" to "Next / previous", "Ctrl + ↑ / ↓" to "Volume", "Ctrl + F" to "Search",
+            "Ctrl + L" to "Lyrics", "Ctrl + Q" to "Queue", "Ctrl + S" to "Shuffle", "Ctrl + R" to "Repeat", "Ctrl + B" to "Collapse sidebar", "Esc" to "Close the side panel",
+        ).forEach { (k, v) -> Row { Text(k, color = t.ink, fontSize = 13.sp, modifier = Modifier.width(150.dp)); Text(v, color = t.inkSoft, fontSize = 13.sp) } }
+        SectionTitle("About")
+        Text("REPLAY for Windows ${BuildConfig.VERSION} by ETC Labs. Your music. Your moment.", color = t.ink, fontSize = 14.sp)
+        Text("Contact: etcofficials28@gmail.com  ·  Instagram @etcofficials", color = t.inkSoft, fontSize = 13.sp)
+        Text("Free software under GPL-3.0. REPLAY is built on Mochy Music by realidkroo. Playback uses yt-dlp and FFmpeg; lyrics from LRCLIB.", color = t.inkSoft, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+@Composable
+private fun AccountForms(state: AppState) {
+    val t = LocalTokens.current
+    val scope = rememberCoroutineScope()
+    var mode by remember { mutableStateOf(0) } // 0 sign in, 1 create, 2 recover
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
+    Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Sign in", primary = mode == 0) { mode = 0; message = null }
+            Pill("Create account", primary = mode == 1) { mode = 1; message = null }
+            Pill("Forgot password", primary = mode == 2) { mode = 2; message = null }
+        }
+        OutlinedTextField(username, { username = it.take(20) }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth().onFocusChanged { state.typing = it.isFocused })
+        if (mode == 2) OutlinedTextField(code, { code = it.take(20) }, label = { Text("Recovery code") }, singleLine = true, modifier = Modifier.fillMaxWidth().onFocusChanged { state.typing = it.isFocused })
+        OutlinedTextField(password, { password = it.take(128) }, label = { Text(if (mode == 2) "New password" else "Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().onFocusChanged { state.typing = it.isFocused })
+        message?.let { Text(it, color = t.accent, fontSize = 13.sp) }
+        Pill(if (busy) "Working…" else listOf("Sign in", "Create account", "Set new password")[mode], enabled = !busy && username.length >= 3 && password.length >= (if (mode == 0) 1 else 8)) {
+            busy = true; message = null
+            scope.launch {
+                runCatching {
+                    when (mode) {
+                        0 -> Account.signIn(username, password)
+                        1 -> codes = Account.register(username, password)
+                        else -> Account.recover(username, code, password)
+                    }
+                    Library.sync()
+                }.onFailure { message = Account.friendly(it) }
+                busy = false
+            }
+        }
+        Text("Passwords need at least 8 characters. Usernames: 3 to 20 letters, numbers, . and _.", color = t.inkSoft, fontSize = 12.sp)
+    }
+    if (codes.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.width(420.dp).clip(RoundedCornerShape(14.dp)).background(t.card).border(1.dp, t.accent, RoundedCornerShape(14.dp)).padding(16.dp)) {
+            Text("Save your recovery codes", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Each one resets your password once. REPLAY never shows them again.", color = t.inkSoft, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(codes.joinToString("\n"), color = t.accent, fontSize = 15.sp) }
+            Spacer(Modifier.height(8.dp))
+            Pill("I've saved them", primary = false) { codes = emptyList() }
+        }
+    }
+}
+
+@Composable
+fun ContentPadding() = PaddingValues(0.dp)

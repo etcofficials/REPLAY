@@ -46,6 +46,8 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("etc_account", com.mochyy.mochymusic.etc.account.EtcAccountRoute, R.string.etc_account, R.drawable.person),
     SettingsCategoryDef("etc_performance", com.mochyy.mochymusic.etc.settings.PerformanceRoute, R.string.etc_performance, R.drawable.speed),
     SettingsCategoryDef("etc_intel", com.mochyy.mochymusic.etc.intel.IntelRoute, R.string.etc_intel_title, R.drawable.all_inclusive),
+    SettingsCategoryDef("etc_blend", com.mochyy.mochymusic.etc.blend.BlendHomeRoute, R.string.etc_blend, R.drawable.group),
+    SettingsCategoryDef("etc_theme", com.mochyy.mochymusic.etc.theme.ThemeRoute, R.string.etc_theme_title, R.drawable.palette),
     SettingsCategoryDef("etc_migration", com.mochyy.mochymusic.etc.migration.MigrationRoute, R.string.etc_mig_title, R.drawable.download),
     SettingsCategoryDef("devices", DeviceIntegrationRoute, R.string.devices_title, R.drawable.cast_connected),
     SettingsCategoryDef("modules", "modules", R.string.settings_modules_category, R.drawable.library_add),
@@ -244,6 +246,8 @@ internal val SettingsIndex = listOf(
 
     // REPLAY
     SettingsEntry("Performance & Battery", "Performance & Battery", com.mochyy.mochymusic.etc.settings.PerformanceRoute, "performance battery speed lag smooth animation waveform background sync cache data power", R.string.etc_performance),
+    SettingsEntry("REPLAY Theme", "REPLAY Theme", com.mochyy.mochymusic.etc.theme.ThemeRoute, "theme dark light emerald amoled black midnight vinyl dusk colours appearance", R.string.etc_theme_title),
+    SettingsEntry("REPLAY Blend", "REPLAY Blend", com.mochyy.mochymusic.etc.blend.BlendHomeRoute, "blend friends shared playlist taste compatibility invite code together", R.string.etc_blend),
     SettingsEntry("REPLAY Intelligence", "REPLAY Intelligence", com.mochyy.mochymusic.etc.intel.IntelRoute, "recommendations autoplay continuity mood mix daylist personalised learn reset genre artist exclude", R.string.etc_intel_title),
     SettingsEntry("Terms of Use", "Terms of Use", "etc_legal/terms", "terms of use legal agreement rules", R.string.etc_legal_terms),
     SettingsEntry("Privacy Policy", "Privacy Policy", "etc_legal/privacy", "privacy policy data collection personal information", R.string.etc_legal_privacy),

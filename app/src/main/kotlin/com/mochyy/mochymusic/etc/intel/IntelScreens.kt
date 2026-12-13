@@ -236,6 +236,7 @@ fun IntelSettingsScreen(navController: NavController) {
 @Composable
 fun FeedbackChips(item: MediaItem?, onChangeMood: () -> Unit, modifier: Modifier = Modifier, ink: Color = Color.White) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val (intel, _) = rememberIntel()
     val locked by intel.moodLocked.collectAsState()
     val connection = LocalPlayerConnection.current
@@ -262,7 +263,7 @@ fun FeedbackChips(item: MediaItem?, onChangeMood: () -> Unit, modifier: Modifier
             val artist = intel.signalOf(item).artists.firstOrNull() ?: return@Chip
             intel.dislikeArtist(artist)
             intel.forgetTaste()
-            Toast.makeText(context, context.getString(R.string.etc_fb_done_artist, artist), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.etc_fb_done_artist, artist), Toast.LENGTH_SHORT).show()
         }
         Chip(stringResource(R.string.etc_fb_keep_mood), ink, selected = locked) { intel.keepMood(!locked) }
         Chip(stringResource(R.string.etc_fb_change_mood), ink, onClick = onChangeMood)

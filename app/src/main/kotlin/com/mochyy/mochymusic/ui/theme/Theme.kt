@@ -30,6 +30,7 @@ import com.materialkolor.score.Score
 import com.mochyy.mochymusic.modules.skin.ActiveSkin
 import com.mochyy.mochymusic.modules.skin.ActiveTheme
 import com.mochyy.mochymusic.ui.component.FlickerTap
+import com.mochyy.mochymusic.etc.theme.colorScheme
 
 val DefaultThemeColor = Color(0xFF8E8E8E)
 
@@ -40,6 +41,8 @@ const val ForceDarkTheme = true
 fun MochyTheme(
     darkTheme: Boolean = ForceDarkTheme,
     pureBlack: Boolean = false,
+    // ETC Labs: the REPLAY theme the listener picked; when given, Material's colours come from it
+    replay: com.mochyy.mochymusic.etc.theme.ReplayTokens? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -87,8 +90,10 @@ fun MochyTheme(
     }
 
     val look = ActiveSkin.theme
-    val colorScheme = remember(baseColorScheme, pureBlack, darkTheme, look) {
-        if (darkTheme && pureBlack) {
+    val colorScheme = remember(baseColorScheme, pureBlack, darkTheme, look, replay) {
+        if (replay != null) {
+            replay.colorScheme().let { if (!replay.isLight && pureBlack) it.pureBlack(true) else it }
+        } else if (darkTheme && pureBlack) {
             baseColorScheme.pureBlack(true)
         } else {
             baseColorScheme

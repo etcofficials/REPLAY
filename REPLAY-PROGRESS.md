@@ -68,33 +68,64 @@ Last updated: 13 Dec 2026, phase 6, autonomous run.
 `reports/`: RECOMMENDATION-REPORT.md, MIGRATION-REPORT.md, INTEGRATION-REPORT.md, TEST-REPORT.md,
 PHYSICAL-DEVICE-TESTS.md. BUILD-REPORT.md and PERFORMANCE-REPORT.md are written after the final build.
 
-## Discord (14 Dec 2026)
-- REPLAY's Discord Application ID `1581739037344014497` was added to `local.properties` as `DISCORD_CLIENT_ID`
-  (a public ID; the file is git-ignored). **Not built into an APK yet:** the current `REPLAY-fast.apk` (`feaf0477…`)
-  predates it.
-- Checked against Discord's docs (docs.discord.com, Social SDK "Mobile", "Account Linking on Mobile", "Setting Rich Presence"):
-  - **Match:** redirect `discord-1581739037344014497:/authorize/callback`, PKCE, scopes `openid sdk.social_layer_presence`,
-    no client secret in the app.
-  - **Difference:** Discord's documented Android route sends presence through the Social SDK library
-    (`Client::UpdateRichPresence`). REPLAY (Mochy's code) sends it over its own gateway connection, authenticated with
-    the same OAuth token. The docs don't cover that route. It's not a self-bot and uses no user token, but Discord could
-    change it. If ETC Labs wants the documented route, the fallback is the Social SDK Android library (downloaded from
-    the Developer Portal by ETC Labs).
-- Developer Portal settings ETC Labs must set:
-  - OAuth2: add the redirect `discord-1581739037344014497:/authorize/callback`; turn on **Public Client** (needed
-    because REPLAY has no backend secret).
-  - Enable the Social SDK for the application.
-  - Optional: a Rich Presence art asset for REPLAY's logo.
-- Already covered by the code: presence on play, pause (frozen up to 10 min, or cleared at once with "clear on
-  pause"), resume, skip and stop; reconnects with 1 s → 5 min backoff; artwork through external assets; controls in
-  Settings → Integrations → Discord.
-- **Not verified with a real Discord client.**
+## Phase 7 (14 Dec 2026): Supabase and Discord configured
+- **Supabase** project "Replay" (`vlhmdthqjotjxopoarnv`).
+  - URL and publishable key are in `local.properties` (git-ignored): `ETC_SUPABASE_URL`, `ETC_SUPABASE_ANON_KEY`.
+  - The CLI is at `G:/DevTools/supabase-cli/supabase.exe` (3.6.0, checksum verified), signed in by ETC Labs and
+    linked (`supabase/.temp`, git-ignored).
+  - 6 migrations applied (3 new: hardening, service_role grants, search path). 4 Edge Functions deployed with
+    `--use-api --no-verify-jwt --yes` (the CLI needs `--yes` in agent mode).
+  - Live suite: `python -I tools/etc/test_supabase_live.py`. **72/72 passed** (`build-output/replay7-supabase-live-3.log`);
+    its test users are deleted afterwards.
+  - Security advisor: 0 search-path warnings. 6 SECURITY DEFINER warnings, all deliberate and scoped to the caller.
+- **Discord**: `DISCORD_CLIENT_ID=1581739037344014497` in `local.properties`.
+  - A PC check suggests Public Client is on.
+  - The redirect and Social SDK settings must be confirmed by ETC Labs in the portal.
+  - Rich Presence has not been verified on a real client.
+  - REPLAY uses its own gateway connection, not Discord's documented Social SDK library; see INTEGRATION-REPORT.md.
+- **Contact email** changed to etcofficials28@gmail.com (EtcBrand, Terms, Privacy).
+- **Lint** ran for the first time (`build-output/replay7-lint.log`): 12 errors in REPLAY code, all fixed. The rest is Mochy's.
+- **Inherited tests:**
+  - ModuleSecurity: fixed in code (`youtube_login` added to the sensitive routes).
+  - SkinParser: stale assertion updated (the code clamps to 200 on purpose).
+  - Crossmix and AGSL: left unchanged and documented (a test/code disagreement inside Mochy, and a test input
+    flattened by rounding).
+- **APK backup:** `REPLAY-fast-phase6-backup.apk` (`feaf0477…`).
+
+## Final master directive (14 Dec 2026), in progress
+Order: finish Android → Blend (Android + Windows) → themes/UI → APK → Android release → Windows app → Windows release
+→ ETC LAB website → deploy.
+
+- **Blend backend: done and live.**
+  - Migrations: `20261216000000_etc_blend.sql`, plus fixes `…000100` and `…000200`.
+  - `tools/etc/test_blend_live.py`: **51/51** (`build-output/replay8-blend-live-3.log`).
+  - Spec: `docs/etc/BLEND.md`.
+- **Blend Android: written.** `etc/blend/` (BlendRepository, BlendTaste, BlendScreens); routes; Home and Profile
+  entries; Settings; the `replay://blend/CODE` deep link; refresh during the cloud sync worker.
+- **Themes Android: written.** `etc/theme/ReplayThemes.kt`:
+  - Midnight Dark, Midnight Light, Emerald, AMOLED Black, Vinyl Dusk, System;
+  - Material scheme and REPLAY screens use the tokens; spec in `docs/etc/THEMES.md`;
+  - limitation: Mochy's dark-only screens stay dark in Midnight Light.
+- **Android compile** with Blend and themes: `build-output/replay8-compile-1.log` (running; then fix errors, then
+  the FAST build).
+- **Unit tests** (before Blend and themes): 445/447; the 2 failures are documented upstream ones (Crossmix, AGSL).
+- **Windows app: written, not yet compiled.** `desktop/` (Compose for Desktop 1.11.1, Kotlin 2.3.10):
+  - account, cloud library with an offline queue, Blend, search and playback (yt-dlp + ffmpeg), lyrics (LRCLIB),
+    Discord IPC, themes, shortcuts;
+  - installer: `desktop/packaging/replay.iss` (Inno Setup);
+  - yt-dlp 2026.12.12 (checksum verified) and ffmpeg are in `desktop/appResources/windows/bin` (git-ignored);
+  - running the downloaded yt-dlp on this PC was **denied by the permission system**, so Windows search and
+    playback can't be tested here.
+- **ETC LAB website: written; local build OK.** `G:\ETC-LAB`:
+  - catalog JSON, `scripts/build.mjs`, `src/assets`, Pages workflow;
+  - the local build pulled the real releases; all 7 download links return 200;
+  - REPLAY appears once its repository is published.
 
 ## Exact next step
-0. Rebuild the FAST APK so it carries the Discord ID (back up `REPLAY-fast.apk` as `REPLAY-fast-phase6-backup.apk` first),
-   then update DISCORD.md, CONFIGURATION.md, INTEGRATION-REPORT.md and BUILD-REPORT.md with the above.
-Implementation, automated testing and the phase 6 FAST build are complete. What's left:
-1. **Older test phone:** only once the user explicitly confirms it's connected and authorised. Run
-   `reports/PHYSICAL-DEVICE-TESTS.md`; fix defects; rebuild (back up the current APK first as `REPLAY-fast-phase6-backup.apk`).
-2. Optional: lint on its own (`./gradlew :app:lintArm64FossFast`) when memory allows.
-3. External setup by ETC Labs (Supabase, Discord), then the real round trips in `docs/etc/CONFIGURATION.md`.
+1. Fix Android compile errors (if any) → FAST build → copy to `build-output/REPLAY-fast.apk` (phase 6 backed up
+   as `REPLAY-fast-phase6-backup.apk`) → verify.
+2. Create the GitHub repo `etcofficials/REPLAY` (public, GPL source): push the `etc-music` branch as `main`. Release
+   v10.2.1-replay.1 with the APK and its SHA-256.
+3. `cd desktop && ../gradlew.bat -p desktop createDistributable` → zip as the portable build → ISCC installer →
+   release the Windows build.
+4. Create the repo `etcofficials/etc-lab`, push `G:\ETC-LAB`, enable Pages (GitHub Actions source), check the URL.

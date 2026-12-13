@@ -46,6 +46,7 @@ private enum class Stage { Name, Code, Done }
 @Composable
 fun LegacyRestoreDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val legacy = remember(context) {
         EntryPointAccessors.fromApplication(context.applicationContext, EtcEntryPoint::class.java).etcLegacy()
     }
@@ -57,7 +58,7 @@ fun LegacyRestoreDialog(onDismiss: () -> Unit) {
     var note by remember { mutableStateOf<String?>(null) }
     var restored by remember { mutableStateOf<LegacyProfile?>(null) }
 
-    fun failure(e: Exception) = context.getString(R.string.etc_legacy_failed, e.message ?: e.javaClass.simpleName)
+    fun failure(e: Exception) = resources.getString(R.string.etc_legacy_failed, e.message ?: e.javaClass.simpleName)
 
     fun lookUp() {
         if (name.isBlank() || busy) return
@@ -67,12 +68,12 @@ fun LegacyRestoreDialog(onDismiss: () -> Unit) {
             try {
                 when (legacy.lookUp(name)) {
                     LegacyLookup.Waiting -> stage = Stage.Code
-                    LegacyLookup.NotReserved -> note = context.getString(R.string.etc_legacy_not_reserved)
-                    LegacyLookup.ClaimedByAnother -> note = context.getString(R.string.etc_legacy_claimed_other)
-                    LegacyLookup.Locked -> note = context.getString(R.string.etc_legacy_locked)
+                    LegacyLookup.NotReserved -> note = resources.getString(R.string.etc_legacy_not_reserved)
+                    LegacyLookup.ClaimedByAnother -> note = resources.getString(R.string.etc_legacy_claimed_other)
+                    LegacyLookup.Locked -> note = resources.getString(R.string.etc_legacy_locked)
                     LegacyLookup.AlreadyYours -> {
                         legacy.refresh()
-                        note = context.getString(R.string.etc_legacy_yours)
+                        note = resources.getString(R.string.etc_legacy_yours)
                     }
                 }
             } catch (e: CancellationException) {
@@ -98,7 +99,7 @@ fun LegacyRestoreDialog(onDismiss: () -> Unit) {
                         restored = result.profile
                         stage = Stage.Done
                     }
-                    is LegacyClaim.Refused -> note = context.getString(
+                    is LegacyClaim.Refused -> note = resources.getString(
                         when (result.reason) {
                             "wrong_code" -> R.string.etc_legacy_wrong
                             "rate_limited" -> R.string.etc_legacy_rate_limited

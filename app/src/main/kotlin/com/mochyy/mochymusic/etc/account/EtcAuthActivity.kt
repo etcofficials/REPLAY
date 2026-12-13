@@ -16,4 +16,5 @@ interface EtcEntryPoint {
     fun etcAccount(): EtcAccount
     fun etcCloudSync(): EtcCloudSync
     fun etcLegacy(): EtcLegacy
+    fun blendRepository(): com.mochyy.mochymusic.etc.blend.BlendRepository
 }

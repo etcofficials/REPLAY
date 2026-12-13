@@ -86,10 +86,10 @@ import java.time.format.FormatStyle
 /** the person's own profile page */
 const val ReplayProfileRoute = "etc_profile"
 
-private val Page = Color(0xFF0C0B0F)
-private val CardBg = Color(0xFF17151C)
-private val Ink = Color(0xFFF5F2F7)
-private val InkSoft = Color(0xFFB9B3C2)
+private val Page: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.background
+private val CardBg: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.card
+private val Ink: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.ink
+private val InkSoft: Color @androidx.compose.runtime.Composable get() = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.inkSoft
 
 /**
  * REPLAY's profile page, after ETC Labs' design: the picture (tap the pencil to change it), the username, the REPLAY ID
@@ -111,7 +111,7 @@ fun ReplayProfileScreen(navController: NavController, viewModel: UserProfileView
     val liked by viewModel.likedCount.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
     val accent by androidx.compose.animation.animateColorAsState(
-        androidx.compose.ui.graphics.lerp(Color(0xFFFFB38A), ArtworkPalette.from(LocalArtworkColor.current).accent, 0.3f),
+        androidx.compose.ui.graphics.lerp(com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current.accent, ArtworkPalette.from(LocalArtworkColor.current).accent, 0.3f),
         androidx.compose.animation.core.tween(400),
         label = "profileAccent",
     )
@@ -247,6 +247,9 @@ fun ReplayProfileScreen(navController: NavController, viewModel: UserProfileView
                 Stat(R.drawable.favorite_border, liked.toString(), stringResource(R.string.etc_profile_liked), accent, Modifier.weight(1f))
                 Stat(R.drawable.queue_music, (playlists?.size ?: 0).toString(), stringResource(R.string.etc_home_playlists), accent, Modifier.weight(1f))
             }
+            Spacer(Modifier.height(12.dp))
+            // Blend activity: the Blends this listener belongs to
+            com.mochyy.mochymusic.etc.blend.BlendEntryCard(compact = true) { navController.navigate(com.mochyy.mochymusic.etc.blend.BlendHomeRoute) }
             Spacer(Modifier.height(12.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,

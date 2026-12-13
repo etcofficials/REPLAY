@@ -646,10 +646,13 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val replayTokens = com.mochyy.mochymusic.etc.theme.rememberReplayTokens()
         MochyTheme(
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
+            replay = replayTokens,
         ) {
+          androidx.compose.runtime.CompositionLocalProvider(com.mochyy.mochymusic.etc.theme.LocalReplayTheme provides replayTokens) {
             migrationReport?.let { report ->
                 com.mochyy.mochymusic.etc.migration.MigrationReportDialog(report, onDismiss = { migrationReport = null })
             }
@@ -1494,7 +1497,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
+      }
+        }
 
     // fastest mode at the current screen size; android 15+ needs it too, left alone it kept lyrics and the turntable at 60hz on 120hz phones
     @Suppress("DEPRECATION")
@@ -1669,6 +1673,13 @@ class MainActivity : ComponentActivity() {
         fun safeRouteId(raw: String?): String? =
             raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && !it.contains('/') && !it.contains("..") && !it.contains('?') && !it.contains('#') && !it.any(Char::isWhitespace) }
 
+        // ETC Labs: a REPLAY Blend invite, replay://blend/<CODE>
+        if (uri.scheme == "replay" && uri.host == "blend") {
+            uri.pathSegments.firstOrNull()?.filter { it.isLetterOrDigit() }?.take(16)?.takeIf { it.isNotEmpty() }?.let { code ->
+                navController.navigate(com.mochyy.mochymusic.etc.blend.blendJoinRoute(code))
+            }
+            return
+        }
         when (val path = uri.pathSegments.firstOrNull()) {
             "playlist" -> safeRouteId(uri.getQueryParameter("list"))?.let { playlistId ->
                 if (playlistId.startsWith("OLAK5uy_")) {

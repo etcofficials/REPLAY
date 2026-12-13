@@ -22,8 +22,12 @@ import java.util.concurrent.TimeUnit
 class EtcCloudSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (!EtcCloudSync.enabledOnThisPhone(applicationContext)) return Result.success()
-        val sync = EntryPointAccessors.fromApplication(applicationContext, EtcEntryPoint::class.java).etcCloudSync()
-        return when (sync.sync()) {
+        val entry = EntryPointAccessors.fromApplication(applicationContext, EtcEntryPoint::class.java)
+        val sync = entry.etcCloudSync()
+        val status = sync.sync()
+        // the same run keeps this listener's Blends current; each rebuilds only if someone's taste changed
+        runCatching { entry.blendRepository().refreshAll() }
+        return when (status) {
             is SyncStatus.Failed -> if (runAttemptCount < MaxRetries) Result.retry() else Result.success()
             else -> Result.success()
         }
