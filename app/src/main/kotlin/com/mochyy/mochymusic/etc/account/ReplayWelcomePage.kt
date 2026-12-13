@@ -105,6 +105,9 @@ fun ReplayWelcomePage(onDone: () -> Unit, viewModel: EtcAccountViewModel = hiltV
         footer = {
             if (current != null) {
                 OnbButton(stringResource(R.string.etc_welcome_continue), onClick = onDone, modifier = Modifier.fillMaxWidth())
+            } else if (!configured) {
+                // no REPLAY Cloud project in this build: no Google button that can't work, guest is the way on
+                OnbButton(stringResource(R.string.etc_welcome_guest), onClick = onDone, modifier = Modifier.fillMaxWidth())
             } else {
                 OnbButton(
                     stringResource(
@@ -114,7 +117,7 @@ fun ReplayWelcomePage(onDone: () -> Unit, viewModel: EtcAccountViewModel = hiltV
                         },
                     ),
                     onClick = ::openSignIn,
-                    enabled = configured && (signIn == EtcSignIn.Idle || signIn is EtcSignIn.Failed),
+                    enabled = signIn == EtcSignIn.Idle || signIn is EtcSignIn.Failed,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OnbButton(
@@ -127,14 +130,12 @@ fun ReplayWelcomePage(onDone: () -> Unit, viewModel: EtcAccountViewModel = hiltV
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!configured) com.mochyy.mochymusic.etc.settings.GoogleAwaitingCard()
             OnbCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.etc_welcome_cloud_title), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(R.string.etc_welcome_cloud_body), color = Onb.Subtitle, fontSize = 12.sp, lineHeight = 17.sp)
                     Text(stringResource(R.string.etc_welcome_guest_body), color = Onb.Subtitle, fontSize = 12.sp, lineHeight = 17.sp)
-                    if (!configured) {
-                        Text(stringResource(R.string.etc_welcome_not_configured), color = Color.White, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold)
-                    }
                     if (current != null) {
                         Text(
                             stringResource(R.string.etc_welcome_signed_in, current.name ?: current.email ?: ""),

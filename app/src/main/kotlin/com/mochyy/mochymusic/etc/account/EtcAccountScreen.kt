@@ -119,7 +119,8 @@ fun EtcAccountScreen(
         IntegrationPageSubtitle(stringResource(R.string.etc_account_subtitle))
 
         if (!viewModel.isConfigured) {
-            SettingsGroup(items = listOf(SettingsItem(title = { Text(stringResource(R.string.etc_account_not_configured)) })))
+            // no REPLAY Cloud project in this build: what's missing, instead of a sign-in button that can't work
+            com.mochyy.mochymusic.etc.settings.GoogleAwaitingCard()
             return@SubSettingsScaffold
         }
 

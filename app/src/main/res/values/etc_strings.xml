@@ -163,6 +163,31 @@
     <string name="etc_welcome_guest_body">As a guest everything works: playback, your library, playlists, likes and settings stay on this phone. You can sign in later from Settings.</string>
     <string name="etc_welcome_not_configured">Sign-in isn\'t set up in this build of REPLAY, so it\'s guest only for now.</string>
 
+    <!-- features waiting for ETC Labs' own registrations -->
+    <string name="etc_awaiting_label">AWAITING CONFIGURATION</string>
+    <string name="etc_discord_awaiting_title">REPLAY\'s Discord application isn\'t connected yet</string>
+    <string name="etc_discord_awaiting_body">Discord status needs REPLAY\'s own Discord application, and this build doesn\'t have its Application ID. Until it does, REPLAY sends nothing to Discord. No Discord token or unofficial method is ever used.</string>
+    <string name="etc_discord_awaiting_step1">ETC Labs creates an application named REPLAY in the Discord Developer Portal and sets its icon.</string>
+    <string name="etc_discord_awaiting_step2">Under OAuth2 it turns on Public Client and adds the redirect discord-APPLICATION_ID:/authorize/callback.</string>
+    <string name="etc_discord_awaiting_step3">It turns on the Social SDK for the application, so it may show Rich Presence.</string>
+    <string name="etc_discord_awaiting_step4">The Application ID goes into DISCORD_CLIENT_ID in local.properties and REPLAY is built again.</string>
+    <string name="etc_discord_nothing_playing">Nothing is playing. Play a song and the status your friends would see shows here.</string>
+    <string name="etc_google_awaiting_title">Google sign-in isn\'t connected yet</string>
+    <string name="etc_google_awaiting_body">REPLAY Account signs in with Google through REPLAY Cloud (Supabase), and this build has no REPLAY Cloud project yet. Everything else works as a guest, kept on this phone.</string>
+    <string name="etc_google_awaiting_step1">ETC Labs creates a Supabase project and runs the two REPLAY Cloud migrations.</string>
+    <string name="etc_google_awaiting_step2">It creates a Google OAuth client (Web application) whose redirect is the project\'s /auth/v1/callback, and enters it under Supabase, Authentication, Google.</string>
+    <string name="etc_google_awaiting_step3">It adds replay-auth://callback to Supabase\'s redirect URLs.</string>
+    <string name="etc_google_awaiting_step4">The project URL and anon key go into ETC_SUPABASE_URL and ETC_SUPABASE_ANON_KEY in local.properties, and REPLAY is built again.</string>
+
+    <!-- profile page: version and Connect with ETC Labs -->
+    <string name="etc_about_version">Version %1$s</string>
+    <string name="etc_about_version_build">Version %1$s · build %2$s</string>
+    <string name="etc_about_tagline">A music player by ETC Labs</string>
+    <string name="etc_connect_title">Connect with ETC Labs</string>
+    <string name="etc_connect_email">Email</string>
+    <string name="etc_connect_instagram">Instagram</string>
+    <string name="etc_connect_no_app">No app here can open that. %1$s was copied instead.</string>
+
     <!-- REPLAY's own player -->
     <string name="etc_by_etc_labs" translatable="false">BY ETC LABS</string>
     <string name="etc_player_collapse">Close player</string>

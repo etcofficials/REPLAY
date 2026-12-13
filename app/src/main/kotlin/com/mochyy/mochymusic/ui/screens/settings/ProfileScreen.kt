@@ -99,6 +99,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -919,6 +920,13 @@ fun ProfileScreen(navController: NavController) {
                             hasUpdate = hasUpdate,
                             onCardClick = { zoomOutState.showUpdateSheet(updateState, onOpenDevSpace = openDevSpace) },
                         )
+                        Spacer(Modifier.height(12.dp))
+                        DeveloperCard(onClick = { zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace) })
+
+                        // ETC Labs: how to reach the team
+                        Spacer(Modifier.height(26.dp))
+                        ConnectWithEtcLabs()
+
                         // REPLAY: the community banner goes to REPLAY's own community, and stays hidden until there is one (ETC_COMMUNITY_URL)
                         com.mochyy.mochymusic.etc.EtcBrand.communityUrl?.let { community ->
                             Spacer(Modifier.height(12.dp))
@@ -930,8 +938,6 @@ fun ProfileScreen(navController: NavController) {
                                 onClick = { context.openDevUrl(community) },
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
-                        DeveloperCard(onClick = { zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace) })
                         Spacer(Modifier.height(12.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1303,146 +1309,193 @@ private fun MascotBannerCard(
     }
 }
 
-private data class VersionDisplay(
-    val major: String,
-    val headline: String,
-    val semver: String,
-)
-
-private fun parseVersionDisplay(raw: String): VersionDisplay {
-    val token = raw.substringBefore(' ').trim().ifEmpty { "10.0.0" }
-    val numeric = token.substringBefore('-')
-    // Front label uses only the single major integer (10, 11, 12...) plus release channel (Beta while in beta)
-    val major = numeric.substringBefore('.').ifBlank { token }
-    val channelRaw = token.substringAfter('-', "").trim().ifEmpty {
-        when {
-            raw.contains("alpha", ignoreCase = true) -> "Alpha"
-            raw.contains("rc", ignoreCase = true) -> "RC"
-            else -> "Beta"
-        }
-    }
-    val channel = channelRaw.replaceFirstChar { it.uppercase() }
-    return VersionDisplay(major = major, headline = "$major $channel", semver = numeric)
-}
-
+// ETC Labs: the version as a clean row (no release-channel label); tapping it still opens the update sheet
 @Composable
 private fun VersionCard(
     hasUpdate: Boolean,
     onCardClick: () -> Unit,
 ) {
-    val version = remember { parseVersionDisplay(BuildConfig.VERSION_NAME) }
+    val raw = BuildConfig.VERSION_NAME
+    val version = remember(raw) { raw.substringBefore(' ').trim().ifEmpty { raw } }
+    val build = remember(raw) { raw.substringAfter('#', "").trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) } }
     val interaction = remember { MutableInteractionSource() }
-    val watermarkMeasurer = rememberTextMeasurer()
-    BoxWithConstraints(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .tactilePressScale(interaction)
             .clip(RoundedCornerShape(CardCornerDp))
             .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onCardClick)
-            .clipToBounds(),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        val k = widthScale(maxWidth.value)
-        val watermarkSizeSp = figureSp(186f * k)
-
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .fillMaxWidth()
-                .drawWithCache {
-                    // Unbounded giant major-version watermark sliced cleanly by the right & bottom card edges
-                    val layout = watermarkMeasurer.measure(
-                        text = version.major,
-                        style = TextStyle(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Black,
-                            fontSize = watermarkSizeSp,
-                            letterSpacing = (-10f * k).sp,
-                            color = Color.White.copy(alpha = 0.055f),
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                        softWrap = false,
-                        maxLines = 1,
-                    )
-                    // Start the first digit just past "/x.y.z" so the trailing digit is cut off cleanly on the right
-                    val x = size.width * 0.56f
-                    // Place cap top just beneath the "version" row so the bottom clips cleanly past the card floor
-                    val y = size.height * 0.22f - layout.size.height * 0.15f
-                    onDrawBehind {
-                        drawText(layout, topLeft = Offset(x, y))
-                    }
-                }
-                .padding(horizontal = 22.dp, vertical = 20.dp),
+                .size(44.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color(0xFF0E0B14))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(13.dp)),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mochy_mark),
-                        contentDescription = null,
-                        tint = Color(0xFFA0A0A0),
-                        modifier = Modifier.size(width = 16.dp, height = 17.5.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.profile_version_label),
-                        style = TextStyle(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            letterSpacing = (-0.2).sp,
-                            color = Color(0xFFA0A0A0),
-                        ),
-                    )
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = version.headline,
-                        style = TextStyle(
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = figureSp(44f * k),
-                            lineHeight = figureSp(44f * k),
-                            letterSpacing = (-1.9).sp,
-                            color = Color.White,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "/${version.semver}",
-                        style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = figureSp(12.5f * k),
-                            letterSpacing = 0.4.sp,
-                            color = Color(0xFFB0B0B0),
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                }
-            }
-            AnimatedVisibility(
-                visible = hasUpdate,
-                enter = scaleIn(
-                    animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
-                    initialScale = 0.35f,
-                ) + fadeIn(tween(durationMillis = 160)),
-                exit = scaleOut(
-                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                    targetScale = 0.35f,
-                ) + fadeOut(tween(durationMillis = 120)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 3.dp),
-            ) {
-                UpdatePill(onClick = onCardClick)
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_mochy_mark),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+            )
         }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = com.mochyy.mochymusic.etc.EtcBrand.AppName,
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    letterSpacing = 1.6.sp,
+                    color = Color.White,
+                ),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (build != null) stringResource(R.string.etc_about_version_build, version, build)
+                else stringResource(R.string.etc_about_version, version),
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = Color(0xFFA0A0A0),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.etc_about_tagline),
+                style = TextStyle(fontFamily = InterFontFamily, fontSize = 12.sp, color = Color(0xFF707070)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        AnimatedVisibility(
+            visible = hasUpdate,
+            enter = scaleIn(
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+                initialScale = 0.35f,
+            ) + fadeIn(tween(durationMillis = 160)),
+            exit = scaleOut(
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                targetScale = 0.35f,
+            ) + fadeOut(tween(durationMillis = 120)),
+        ) {
+            UpdatePill(onClick = onCardClick)
+        }
+    }
+}
+
+// ETC Labs: the team's email and Instagram, each a card that opens the mail app or the page
+@Composable
+private fun ConnectWithEtcLabs() {
+    val context = LocalContext.current
+    fun copyInstead(text: String) {
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(text, text))
+        android.widget.Toast.makeText(context, context.getString(R.string.etc_connect_no_app, text), android.widget.Toast.LENGTH_LONG).show()
+    }
+    SectionHeading(stringResource(R.string.etc_connect_title))
+    ContactCard(
+        iconRes = R.drawable.etc_mail,
+        label = stringResource(R.string.etc_connect_email),
+        value = com.mochyy.mochymusic.etc.EtcBrand.ContactEmail,
+        onClick = {
+            val email = com.mochyy.mochymusic.etc.EtcBrand.ContactEmail
+            val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$email"))
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, com.mochyy.mochymusic.etc.EtcBrand.AppName)
+            try {
+                context.startActivity(intent)
+            } catch (e: android.content.ActivityNotFoundException) {
+                copyInstead(email)
+            }
+        },
+    )
+    Spacer(Modifier.height(10.dp))
+    ContactCard(
+        iconRes = R.drawable.etc_instagram,
+        label = stringResource(R.string.etc_connect_instagram),
+        value = com.mochyy.mochymusic.etc.EtcBrand.InstagramHandle,
+        onClick = {
+            val url = com.mochyy.mochymusic.etc.EtcBrand.InstagramUrl
+            try {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            } catch (e: android.content.ActivityNotFoundException) {
+                copyInstead(url)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ContactCard(iconRes: Int, label: String, value: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val nudge = animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f),
+        label = "contactNudge",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactilePressScale(interaction)
+            .clip(RoundedCornerShape(CardCornerDp))
+            .background(PageCard)
+            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 18.dp, vertical = 15.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.07f)),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = Color(0xFF8A8A8A)),
+                maxLines = 1,
+            )
+            Text(
+                text = value,
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = Color.White,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            painter = painterResource(R.drawable.chevron_right_px),
+            contentDescription = null,
+            tint = Color(0xFF6A6A6A),
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer { translationX = nudge.value * 4.dp.toPx() },
+        )
     }
 }
 

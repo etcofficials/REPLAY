@@ -99,7 +99,10 @@ The parts that are switched off are removed from the data before the activity is
 5. Optional: host `assets/discord/v1/` publicly (for example on REPLAY's GitHub) and set
    `ETC_DISCORD_ASSETS_BASE` to that folder.
 
-Without `DISCORD_CLIENT_ID` the Discord page says "Not set up in this build of REPLAY" and no login opens.
+Without `DISCORD_CLIENT_ID`, Settings → Integrations → Discord shows an **Awaiting configuration** card listing
+these steps, and nothing else: no status preview, no made-up song and no login button. REPLAY sends nothing to
+Discord. With it, the page previews only what's actually playing; with nothing playing, it says so. Only ETC Labs
+can create the application, so it can't be done from the code. Nothing has been invented in its place.
 
 ## Testing status
 

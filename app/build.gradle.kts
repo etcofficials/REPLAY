@@ -223,11 +223,17 @@ extensions.configure<ApplicationExtension> {
             java.directories.add("src/foss/kotlin")
             res.directories.add("src/foss/res")
         }
-        listOf("release", "profileable", "fast").forEach { buildType ->
+        listOf("release", "profileable").forEach { buildType ->
             maybeCreate(buildType).apply {
                 java.directories.add("src/noDriveBackup/kotlin")
                 kotlin.directories.add("src/noDriveBackup/kotlin")
             }
+        }
+        // ETC Labs: the FAST build backs up to Google Drive exactly like debug (same sign-in code, same library below),
+        // so backups and exports behave the same in the build ETC Labs tests
+        maybeCreate("fast").apply {
+            java.directories.add("src/debug/kotlin")
+            kotlin.directories.add("src/debug/kotlin")
         }
     }
 
@@ -295,7 +301,9 @@ extensions.configure<ApplicationExtension> {
         // not debuggable so ART uses the baseline profile, but no r8, so it builds about as fast as debug
         create("fast") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".fast"
+            // ETC Labs: the FAST build is REPLAY's one test install, com.etclabs.replay labelled "REPLAY"; initWith copied
+            // debug's ".debug" suffix, so it's cleared here
+            applicationIdSuffix = null
             isDebuggable = false
             isProfileable = true
             isMinifyEnabled = false
@@ -450,6 +458,7 @@ dependencies {
     // tooling must not ship in release since it pulls in the inspector which keeps composition inspection tables reachable, nothing in main imports it and there are no previews so debug only costs us nothing
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation("com.google.android.gms:play-services-auth:22.0.0")
+    "fastImplementation"("com.google.android.gms:play-services-auth:22.0.0")
     implementation("com.mochyy.mochymusic:google-drive-backup")
     implementation(libs.compose.animation)
     implementation(libs.compose.reorderable)

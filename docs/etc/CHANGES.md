@@ -136,3 +136,19 @@ Run `git diff etc-music-phase1` for the exact changes. In short:
 | `supabase/migrations/20261213000000_replay_legacy_profiles.sql` (new) | Legacy profiles, claim attempts, server functions, listening total |
 | `supabase/provision/provision_legacy_profile.py`, `reset_legacy_lock.sql` (new) | Provisioning (hash only) and lock reset |
 | `src/fast/res/` (new, before this phase) | "REPLAY Fast" label and shortcut target for the fast build type |
+
+## Phase 4 (after tag `replay-phase4-start`)
+
+| File | Change |
+|---|---|
+| `etc/player/ReplayUpNext.kt` (new; moved out of `ReplayPlayer.kt`) | Up Next panel: drag up into the queue, which scrolls in place with the current song highlighted, tap to play, reorder by handle (`PlayerConnection.moveQueueItem`, shuffle-aware); drag down, pull down at the list top, or press back to fold it |
+| `etc/player/ReplayPlayer.kt` | Background drawn in two full-screen layers instead of four (no solid fill under the opaque backdrop; veil drawn in the quarter-size pools layer) |
+| `app/build.gradle.kts` | FAST build: application id `com.etclabs.replay` (no `.fast` suffix); Google Drive backup code and `play-services-auth` as in debug |
+| `app/src/fast/res/` (removed), `app/src/debug/res/values/app_name.xml` | Launcher label "REPLAY" for every build |
+| `viewmodels/TransferViewModel.kt` | Export file is named `replay-export-<date>.zip` |
+| `ui/screens/settings/ProfileScreen.kt` | The "10 Beta" version card becomes a clean version row (REPLAY, version and build, update pill); new **Connect with ETC Labs** section (email, Instagram); order: about REPLAY, version, app info & contributors, Connect with ETC Labs, community, support |
+| `etc/EtcBrand.kt` | ETC Labs' contact email and Instagram |
+| `res/drawable/etc_mail.xml`, `etc_instagram.xml` (new) | Contact icons |
+| `etc/settings/EtcConfigCards.kt` (new) | "Awaiting configuration" cards for Discord and Google |
+| `ui/screens/settings/integrations/discord/DiscordScreen.kt`, `res/values/settings_extra_strings.xml` | Without REPLAY's Discord app: only the awaiting card. With it: the preview shows real playback only |
+| `etc/account/ReplayWelcomePage.kt`, `EtcAccountScreen.kt` | No Google button when there's no REPLAY Cloud project; the awaiting card instead, and guest is the way on |

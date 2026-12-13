@@ -79,11 +79,8 @@ fun DiscordScreen(
     val login by viewModel.login.collectAsState()
     val connection by viewModel.connection.collectAsState()
     val playing by viewModel.nowPlaying.collectAsState()
-    val larp = com.mochyy.mochymusic.ui.player.rememberLarpMode()
-    val larpQuality = larp?.let { com.mochyy.mochymusic.ui.player.larpQualityText(it) }
-    // nothing playing: show a made-up song so the preview still means something (reflecting Larp mode when on)
-    val sample = remember { NowPlaying.sample(System.currentTimeMillis()) }
-    val track = playing ?: if (larpQuality != null) sample.copy(quality = larpQuality) else sample
+    // ETC Labs: the preview shows only what's really playing; nothing playing, it says so instead of showing a made-up song
+    val track: NowPlaying? = playing
 
     LaunchedEffect(signedIn) {
         if (signedIn) viewModel.refreshProfile()
@@ -127,6 +124,13 @@ fun DiscordScreen(
             onBack = { navController.navigateUp() },
         ) {
             IntegrationPageSubtitle(stringResource(R.string.discord_subtitle_rich_presence))
+            // ETC Labs: without REPLAY's own Discord application in this build there's nothing to sign in to, so the page
+            // says exactly what's missing rather than showing a status preview that can never go live
+            if (!viewModel.isConfigured) {
+                com.mochyy.mochymusic.etc.settings.DiscordAwaitingCard()
+                Spacer(Modifier.height(32.dp))
+                return@SubSettingsScaffold
+            }
             DiscordToggleCard(
                 checked = settings.enabled,
                 onCheckedChange = { on -> viewModel.edit { copy(enabled = on) } },
@@ -134,12 +138,16 @@ fun DiscordScreen(
                 enabled = signedIn,
             )
             Spacer(Modifier.height(12.dp))
-            DiscordProfileCard(
-                profile = profile.takeIf { signedIn },
-                track = track,
-                settings = settings,
-                modifier = Modifier.onGloballyPositioned { previewBottomPx = it.boundsInWindow().bottom },
-            )
+            if (track != null) {
+                DiscordProfileCard(
+                    profile = profile.takeIf { signedIn },
+                    track = track,
+                    settings = settings,
+                    modifier = Modifier.onGloballyPositioned { previewBottomPx = it.boundsInWindow().bottom },
+                )
+            } else {
+                com.mochyy.mochymusic.etc.settings.DiscordNothingPlayingCard()
+            }
             Spacer(Modifier.height(12.dp))
             AccountButton(
                 configured = viewModel.isConfigured,
@@ -163,7 +171,7 @@ fun DiscordScreen(
             Spacer(Modifier.height(220.dp))
         }
 
-        DiscordFloatingPreview(
+        if (viewModel.isConfigured && track != null) DiscordFloatingPreview(
             visible = previewHidden,
             track = track,
             settings = settings,

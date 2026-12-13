@@ -401,7 +401,6 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
         background = { ReplayBackdrop(colors, palette, clock, pulse) },
     ) { landscape, _, _ ->
         val insets = styleInsets(landscape)
-        var upNextOpen by remember { mutableStateOf(false) }
         val tabs = rememberTabState(actions)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth
@@ -444,10 +443,9 @@ fun ReplayPlayerStyle(actions: StyleActions, modifier: Modifier = Modifier, prev
                     ReplayUtilityRow(actions, palette, Modifier.padding(horizontal = 30.dp))
                 }
                 ReplayUpNext(
-                    open = upNextOpen,
-                    onOpenChange = { upNextOpen = it },
                     palette = palette,
                     actions = actions,
+                    fullHeight = h * 0.76f,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .widthIn(max = 560.dp)
@@ -507,9 +505,19 @@ private fun openMenu(actions: StyleActions) {
 // the text readable; the pools are soft, so they're drawn at a quarter size too
 @Composable
 private fun ReplayBackdrop(colors: AmbientColors, palette: () -> ReplayPalette, clock: () -> Float, pulse: ReplayPulse) {
-    Box(Modifier.fillMaxSize().background(Color(0xFF0B0A10))) {
+    // two full-screen layers in all: Mochy's backdrop (which paints every pixel, so nothing is drawn under it), and the
+    // palette's pools with the readability veil in one quarter-size layer over it
+    Box(Modifier.fillMaxSize()) {
         AmbientBackdrop(colors = colors, time = clock, modifier = Modifier.fillMaxSize())
         val step by remember { derivedStateOf { floor(clock() * 30f) } }
+        val veil = remember {
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.46f),
+                0.22f to Color.Black.copy(alpha = 0.14f),
+                0.55f to Color.Black.copy(alpha = 0.22f),
+                1f to Color.Black.copy(alpha = 0.72f),
+            )
+        }
         Spacer(
             Modifier
                 .fillMaxSize()
@@ -529,19 +537,8 @@ private fun ReplayBackdrop(colors: AmbientColors, palette: () -> ReplayPalette, 
                         Brush.radialGradient(listOf(p.secondary.copy(alpha = 0.22f + 0.1f * lift), Color.Transparent), center = b, radius = r),
                         radius = r, center = b,
                     )
+                    drawRect(veil)
                 },
-        )
-        Spacer(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.46f),
-                        0.22f to Color.Black.copy(alpha = 0.14f),
-                        0.55f to Color.Black.copy(alpha = 0.22f),
-                        1f to Color.Black.copy(alpha = 0.72f),
-                    ),
-                ),
         )
     }
 }
@@ -1419,174 +1416,4 @@ private fun UtilityButton(icon: Int, description: String, palette: () -> ReplayP
 @Composable
 private fun UtilityDivider() {
     Spacer(Modifier.size(width = 1.dp, height = 30.dp).background(Color.White.copy(alpha = 0.16f)))
-}
-
-// ---- up next ------------------------------------------------------------------------------------
-
-private val UpNextHeight = 78.dp
-private val Bump = 14.dp
-
-/**
- * The glass Up Next panel: what plays next from the real queue, a button that plays it now, and the arrow to the full
- * queue page. Tap the panel (or its handle) and it opens upwards with the next few songs, any of which plays when
- * tapped.
- */
-@Composable
-private fun ReplayUpNext(
-    open: Boolean,
-    onOpenChange: (Boolean) -> Unit,
-    palette: () -> ReplayPalette,
-    actions: StyleActions,
-    modifier: Modifier = Modifier,
-) {
-    val connection = LocalPlayerConnection.current
-    val queue = connection?.uiState?.queueState?.collectAsState()?.value
-    val upcoming = remember(queue) {
-        if (queue == null || queue.currentIndex < 0) emptyList() else queue.items.drop(queue.currentIndex + 1).take(4)
-    }
-    val next = upcoming.firstOrNull()
-    val density = LocalDensity.current
-    val shape = remember(density) { NotchedPanelShape(with(density) { 26.dp.toPx() }, with(density) { Bump.toPx() }) }
-    val toggleLabel = stringResource(if (open) R.string.etc_up_next_collapse else R.string.etc_up_next_expand)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .drawBehind {
-                val p = palette()
-                drawRect(Color(0xFF0C0B11).copy(alpha = if (open) 0.82f else 0.5f))
-                drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.White.copy(alpha = 0.03f))))
-                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, p.secondary.copy(alpha = 0.12f))))
-                // the handle on the panel's raised middle
-                val hw = 34.dp.toPx()
-                drawLine(
-                    Color.White.copy(alpha = 0.5f),
-                    Offset(size.width / 2f - hw / 2f, Bump.toPx() * 0.62f),
-                    Offset(size.width / 2f + hw / 2f, Bump.toPx() * 0.62f),
-                    strokeWidth = 3.5.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
-            }
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.06f))), shape)
-            .padding(top = Bump + 6.dp),
-    ) {
-        AnimatedVisibility(
-            visible = open && upcoming.isNotEmpty(),
-            enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-            exit = shrinkVertically(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)) + fadeOut(),
-        ) {
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 4.dp)) {
-                for (item in upcoming) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { connection?.playQueueItem(item.uid) }
-                            .padding(horizontal = 6.dp),
-                    ) {
-                        AsyncImage(
-                            model = item.artworkUri,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.08f)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, color = Ink, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(item.artist, color = InkSoft, style = TextStyle(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (item.duration > 0L) {
-                            Text(makeTimeString(item.duration), color = InkSoft, style = TextStyle(fontSize = 12.sp))
-                        }
-                    }
-                }
-                Spacer(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.08f)))
-            }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(UpNextHeight - Bump - 6.dp).padding(start = 18.dp, end = 10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clickable(indication = null, interactionSource = null) { onOpenChange(!open) }
-                    .semantics {
-                        contentDescription = toggleLabel
-                        role = Role.Button
-                    },
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.queue_music),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(Ink),
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(stringResource(R.string.etc_up_next), color = Ink, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
-                    Text(
-                        text = when {
-                            next != null -> listOf(next.title, next.artist).filter { it.isNotBlank() }.joinToString(" · ")
-                            queue != null && queue.items.isNotEmpty() -> stringResource(R.string.etc_up_next_empty)
-                            else -> stringResource(R.string.etc_up_next_from_queue)
-                        },
-                        color = InkSoft,
-                        style = TextStyle(fontSize = 13.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (next != null) {
-                GlassCircleButton(R.drawable.play, stringResource(R.string.etc_up_next_play), size = 44.dp) { connection?.seekToNext() }
-            }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clickable(indication = null, interactionSource = null) { actions.onQueue?.invoke() },
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.chevron_right_px),
-                    contentDescription = stringResource(R.string.etc_up_next_open),
-                    colorFilter = ColorFilter.tint(Ink),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-// a rounded panel whose top edge rises in the middle into a soft raised tab, the design's Up Next shape
-private class NotchedPanelShape(private val radius: Float, private val bump: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val w = size.width
-        val h = size.height
-        val r = radius.coerceAtMost(h / 2f)
-        val top = bump
-        val cx = w / 2f
-        val half = (w * 0.2f).coerceAtLeast(bump * 3f)
-        val ease = bump * 2.2f
-        val path = Path().apply {
-            moveTo(0f, top + r)
-            quadraticTo(0f, top, r, top)
-            lineTo(cx - half - ease, top)
-            cubicTo(cx - half - ease * 0.35f, top, cx - half - ease * 0.25f, 0f, cx - half + ease * 0.3f, 0f)
-            lineTo(cx + half - ease * 0.3f, 0f)
-            cubicTo(cx + half + ease * 0.25f, 0f, cx + half + ease * 0.35f, top, cx + half + ease, top)
-            lineTo(w - r, top)
-            quadraticTo(w, top, w, top + r)
-            lineTo(w, h - r)
-            quadraticTo(w, h, w - r, h)
-            lineTo(r, h)
-            quadraticTo(0f, h, 0f, h - r)
-            close()
-        }
-        return Outline.Generic(path)
-    }
 }

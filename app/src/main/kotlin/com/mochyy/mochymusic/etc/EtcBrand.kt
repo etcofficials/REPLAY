@@ -27,6 +27,11 @@ object EtcBrand {
     /** REPLAY's community (a Discord invite or forum), or null until ETC_COMMUNITY_URL is set; the profile's community banner hides without it */
     val communityUrl: String? = BuildConfig.ETC_COMMUNITY_URL.takeIf { it.startsWith("https://") }
 
+    /** ETC Labs' official contact details, shown under "Connect with ETC Labs" on the profile page */
+    const val ContactEmail = "etcofficials028@gmail.com"
+    const val InstagramHandle = "@etcofficials"
+    const val InstagramUrl = "https://www.instagram.com/etcofficials?bqrl=MWw0N3RydTVxemR1Mw=="
+
     /** a public folder holding replay.png and the status pictures from assets/discord/v1, or null */
     val discordAssetsBase: String? = BuildConfig.ETC_DISCORD_ASSETS_BASE.trimEnd('/').takeIf { it.startsWith("https://") }
 }
