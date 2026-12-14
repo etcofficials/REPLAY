@@ -44,6 +44,9 @@ class DiscordViewModel @Inject constructor(
     val signedIn: StateFlow<Boolean> = auth.signedIn
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** ETC Labs: the status can go through the Discord app on this phone, without signing in (Social SDK) */
+    val viaDiscordApp: Boolean get() = presence.viaDiscordApp()
+
     val profile: StateFlow<DiscordProfile?> = auth.profile
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

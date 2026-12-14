@@ -113,6 +113,9 @@ object DiscordPresence {
         _state.value = "Disconnected"
     }
 
+    /** REPLAY's logo, as published on ETC LAB, for the small picture */
+    private const val ReplayLogoUrl = "https://etcofficials.github.io/etc-lab/assets/logos/replay.png"
+
     fun update() {
         if (!enabled) return
         scope.launch {
@@ -125,7 +128,15 @@ object DiscordPresence {
                     .put("details", song.title.take(128))
                     .put("state", song.artist.take(128).ifBlank { "REPLAY" })
                     .put("timestamps", JSONObject().put("start", start).apply { if (song.duration > 0) put("end", start + song.duration * 1000L) })
-                    .put("assets", JSONObject().put("large_image", song.thumbnail ?: "replay").put("large_text", song.albumName ?: "REPLAY by ETC Labs"))
+                    // the cover large, REPLAY's logo small (both https addresses Discord fetches itself)
+                    .put(
+                        "assets",
+                        JSONObject()
+                            .put("large_image", song.thumbnail ?: ReplayLogoUrl)
+                            .put("large_text", song.albumName ?: "REPLAY by ETC Labs")
+                            .put("small_image", ReplayLogoUrl)
+                            .put("small_text", "REPLAY"),
+                    )
                     .put("buttons", org.json.JSONArray().put(JSONObject().put("label", "Listen on YouTube Music").put("url", "https://music.youtube.com/watch?v=${song.id}")))
             } else null
             val key = activity?.toString()?.replace(Regex("\"start\":\\d+"), "") ?: "none"

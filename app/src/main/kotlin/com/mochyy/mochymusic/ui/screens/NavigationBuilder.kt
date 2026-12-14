@@ -317,6 +317,11 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
+    // REPLAY: every new release (Home's New Releases "See All" and Explore's); this route had no page, so opening it crashed
+    composable(com.mochyy.mochymusic.etc.home.NewReleasesRoute) {
+        com.mochyy.mochymusic.etc.home.NewReleasesScreen(navController = navController)
+    }
+
     coverSourceComposable("history") {
         HistoryScreen(navController = navController)
     }

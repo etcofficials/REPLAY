@@ -126,4 +126,64 @@ class DiscordOAuthTransactionsTest {
         assertEquals("invalid_grant", DiscordTokenReply.errorCode("""{"error":"invalid_grant","error_description":"Invalid \"code\" in request."}"""))
         assertEquals("unknown", DiscordTokenReply.errorCode("<html>"))
     }
+
+    // ---- the authorization request (the invalid_scope report) ----
+
+    private val clientId = "1581739037344014497"
+    private fun query(url: String): Map<String, String> =
+        url.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+
+    @Test
+    fun theRequestAsksForDiscordsDefaultPresenceScopesPlusIdentify() {
+        val q = query(DiscordOAuthRequest.authorizeUrl(clientId, "st", "v".repeat(64)))
+        // openid and sdk.social_layer_presence are Discord's documented Social SDK presence scopes; identify reads the profile
+        assertEquals("openid%20sdk.social_layer_presence%20identify", q["scope"])
+        assertTrue("openid must be there", DiscordOAuthRequest.Scopes.contains("openid"))
+        assertEquals("no scope twice", DiscordOAuthRequest.Scopes.size, DiscordOAuthRequest.Scopes.toSet().size)
+    }
+
+    @Test
+    fun spacesAreEncodedAsPercent20NotPlus() {
+        val url = DiscordOAuthRequest.authorizeUrl(clientId, "st", "v".repeat(64))
+        assertTrue(url, !url.contains('+'))
+        assertTrue(url, !url.contains(' '))
+        assertEquals("a%20b", DiscordOAuthRequest.encode("a b"))
+    }
+
+    @Test
+    fun theRedirectIsTheRegisteredOneExactly() {
+        assertEquals("discord-1581739037344014497:/authorize/callback", DiscordOAuthRequest.redirectUri(clientId))
+        val q = query(DiscordOAuthRequest.authorizeUrl(clientId, "st", "v".repeat(64)))
+        assertEquals("discord-1581739037344014497%3A%2Fauthorize%2Fcallback", q["redirect_uri"])
+        assertEquals(clientId, q["client_id"])
+        assertEquals("code", q["response_type"])
+        assertTrue(DiscordOAuthRequest.authorizeUrl(clientId, "st", "v").startsWith("https://discord.com/oauth2/authorize?"))
+    }
+
+    @Test
+    fun pkceUsesS256AndNeverSendsTheVerifier() {
+        // RFC 7636 appendix B's own example
+        val verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", DiscordOAuthRequest.challenge(verifier))
+        val url = DiscordOAuthRequest.authorizeUrl(clientId, "the-state", verifier)
+        val q = query(url)
+        assertEquals("S256", q["code_challenge_method"])
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", q["code_challenge"])
+        assertEquals("the-state", q["state"])
+        assertTrue("the verifier stays on the phone", !url.contains(verifier))
+    }
+
+    @Test
+    fun discordsErrorsAreToldApart() {
+        assertEquals(DiscordOAuthError.InvalidScope, DiscordOAuthError.of("invalid_scope"))
+        assertEquals(DiscordOAuthError.AccessDenied, DiscordOAuthError.of("access_denied"))
+        assertEquals(DiscordOAuthError.InvalidRedirect, DiscordOAuthError.of("invalid_redirect_uri"))
+        assertEquals(DiscordOAuthError.InvalidGrant, DiscordOAuthError.of("invalid_grant"))
+        assertEquals(DiscordOAuthError.UnauthorizedClient, DiscordOAuthError.of("unauthorized_client"))
+        assertEquals(DiscordOAuthError.Unknown, DiscordOAuthError.of("something_new"))
+        assertEquals(DiscordOAuthError.Unknown, DiscordOAuthError.of(null))
+        // an invalid_scope callback is a denial for a sign-in this phone started, not an expiry or a mismatch
+        assertEquals(DiscordCallbackCheck.Denied("invalid_scope"), check(listOf(tx), code = null, error = "invalid_scope"))
+    }
 }
+

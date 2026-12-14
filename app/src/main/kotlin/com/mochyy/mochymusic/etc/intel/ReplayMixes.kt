@@ -20,7 +20,11 @@ import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.utils.PreferencesCache
 import com.mochyy.mochymusic.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -43,6 +47,13 @@ data class ReplayMix(
     /** for a mood mix, the catalogue category it came from */
     val moodTitle: String? = null,
 )
+
+/** how making a mix went: made, not enough real data to make it (a fair answer), or it failed (network, timeout) */
+sealed interface MixResult {
+    data class Ready(val mix: ReplayMix) : MixResult
+    data object NotEnough : MixResult
+    data class Failed(val reason: String) : MixResult
+}
 
 /** one suggested song and the real reason it's suggested (the song it's like, or the catalogue shelf it's from) */
 data class Suggestion(val item: MediaItem, val reason: String)
@@ -70,8 +81,12 @@ class ReplayMixes @Inject constructor(
     private val database: MusicDatabase,
     private val intel: ReplayIntelligence,
 ) {
+    // the lock guards only the cache and the list of mixes being made, never the making itself: Super Mix makes Mix 2
+    // through get() while it's being made, and holding a lock across that waited on itself forever (every later mix
+    // page then loaded for ever)
     private val mutex = Mutex()
     private val cache = HashMap<String, Pair<Long, ReplayMix?>>()
+    private val making = SingleFlight<String, MixResult>(CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     /** how many plays the history needs before a library mix means anything */
     val enoughHistory: Int = 12
@@ -81,12 +96,36 @@ class ReplayMixes @Inject constructor(
     }
 
     /** a mix, from the cache while it's fresh (library mixes 2 h, catalogue ones 6 h); [refresh] makes a new one now */
-    suspend fun get(kind: MixKind, mood: String? = null, refresh: Boolean = false): ReplayMix? = mutex.withLock {
+    suspend fun get(kind: MixKind, mood: String? = null, refresh: Boolean = false): ReplayMix? =
+        (result(kind, mood, refresh) as? MixResult.Ready)?.mix
+
+    /**
+     * A mix with how it went. The same mix asked for twice at once is made once; a mix that couldn't be made because of
+     * an error or a timeout (45 s) isn't cached, so trying again tries again; "not enough data" is cached like a mix.
+     */
+    suspend fun result(kind: MixKind, mood: String? = null, refresh: Boolean = false): MixResult {
         val key = "$kind:${mood.orEmpty()}:${if (kind == MixKind.Daylist) DayPart.of(LocalTime.now().hour) else ""}"
         val ttl = if (kind == MixKind.Familiar || kind == MixKind.Daylist) 2 * HourMs else 6 * HourMs
-        if (!refresh) cache[key]?.let { (at, mix) -> if (System.currentTimeMillis() - at < ttl) return@withLock mix }
+        if (!refresh) mutex.withLock {
+            cache[key]?.let { (at, mix) ->
+                if (System.currentTimeMillis() - at < ttl) return if (mix != null) MixResult.Ready(mix) else MixResult.NotEnough
+            }
+        }
+        val outcome = making.run(key) { make(kind, mood, refresh) }
+        mutex.withLock {
+            when (outcome) {
+                is MixResult.Ready -> cache[key] = System.currentTimeMillis() to outcome.mix
+                MixResult.NotEnough -> cache[key] = System.currentTimeMillis() to null
+                is MixResult.Failed -> Unit
+            }
+        }
+        return outcome
+    }
+
+    private suspend fun make(kind: MixKind, mood: String?, refresh: Boolean): MixResult {
         val made = runCatching {
-            when (kind) {
+            withTimeout(MakeTimeoutMs) {
+                when (kind) {
                 MixKind.Familiar -> familiar()
                 MixKind.Discoveries -> discoveries()
                 MixKind.SuperMix -> superMix()
@@ -95,10 +134,17 @@ class ReplayMixes @Inject constructor(
                 MixKind.Calm -> moodMix(listOf("chill", "relax", "calm", "sleep"), MixKind.Calm)
                 MixKind.Mood -> mood?.let { moodMix(listOf(it.lowercase()), MixKind.Mood) }
                 MixKind.Query -> mood?.let { queryMix(it) }
+                }
             }
-        }.onFailure { Timber.tag(Tag).w(it, "couldn't make %s", kind) }.getOrNull()
-        cache[key] = System.currentTimeMillis() to made
-        made
+        }
+        return made.fold(
+            onSuccess = { mix -> if (mix != null) MixResult.Ready(mix) else MixResult.NotEnough },
+            onFailure = { e ->
+                if (e is CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+                Timber.tag(Tag).w(e, "couldn't make %s", kind)
+                MixResult.Failed(if (e is kotlinx.coroutines.TimeoutCancellationException) "timeout" else e.javaClass.simpleName)
+            },
+        )
     }
 
     // ---- library mixes ------------------------------------------------------------------------------
@@ -270,7 +316,7 @@ class ReplayMixes @Inject constructor(
     private suspend fun catalogueSuggestions(): List<Suggestion> {
         val home = com.mochyy.mochymusic.etc.home.CatalogCache.home() ?: return emptyList()
         val shelf = home.sections.firstOrNull { section -> section.items.count { it is SongItem } >= 4 } ?: return emptyList()
-        return shelf.items.filterIsInstance<SongItem>().map { Suggestion(it.toMediaItem(), shelf.title) }.filterSuggestionsDisliked().take(20)
+        return shelf.items.filterIsInstance<SongItem>().distinctBy { it.id }.map { Suggestion(it.toMediaItem(), shelf.title) }.filterSuggestionsDisliked().take(20)
     }
 
     private suspend fun List<Suggestion>.filterSuggestionsDisliked(): List<Suggestion> {
@@ -417,6 +463,7 @@ class ReplayMixes @Inject constructor(
 
     private companion object {
         const val Tag = "ReplayMixes"
+        const val MakeTimeoutMs = 45_000L
         const val HourMs = 3_600_000L
         const val DayMs = 86_400_000L
     }

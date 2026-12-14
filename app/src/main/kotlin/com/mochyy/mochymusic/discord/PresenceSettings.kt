@@ -80,13 +80,15 @@ data class PresenceSettings(
     val enabled: Boolean = true,
     val kind: PresenceKind = PresenceKind.LISTENING,
     val refreshSeconds: Int = DefaultRefreshSeconds,
-    val name: String = "{artist} on {app}",
+    // ETC Labs: the Rich Presence layout ETC Labs chose (Listening; details = song, state = artist; the cover large,
+    // REPLAY's logo small; the song's real times): Discord shows "Listening to REPLAY". No party or Ask to Join.
+    val name: String = "{app}",
     val details: String = "{name}",
     val state: String = "{artist}",
     val largeText: String = "",
-    val smallText: String = "{quality}",
+    val smallText: String = "{app}",
     val largeImage: PresenceImage = PresenceImage.ARTWORK,
-    val smallImage: PresenceImage = PresenceImage.PLAYBACK_STATUS,
+    val smallImage: PresenceImage = PresenceImage.APP_LOGO,
     val button1: PresenceButton = PresenceButton("See on YouTube Music", PresenceButtonTarget.YOUTUBE_MUSIC),
     val button2: PresenceButton = PresenceButton("Open REPLAY", PresenceButtonTarget.MOCHY),
     /** how long one full turn of the rotating artwork takes */

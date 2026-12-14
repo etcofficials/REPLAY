@@ -18,7 +18,8 @@ object UsernameRules {
 
     private val allowed = Regex("^[A-Za-z0-9._]+$")
     private val reserved = setOf(
-        "replay", "etc", "etclabs", "etc_labs", "etcofficials", "admin", "administrator", "root", "support", "help",
+        // "etcofficials" was here; ETC Labs asked for it to be registrable as its own account (…_etc_unreserve_etcofficials.sql)
+        "replay", "etc", "etclabs", "etc_labs", "admin", "administrator", "root", "support", "help",
         "system", "moderator", "official", "null", "undefined", "me", "you", "settings", "account",
     )
 

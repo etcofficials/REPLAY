@@ -138,3 +138,26 @@ No figures are given, and none were estimated as if measured.
 - **Content depends on the catalogue:** AI playlists (Phonk, Punjabi and so on) depend on what it holds for those
   words in the listener's region. When nothing matches, the mix page says so instead of showing a fake list.
 - **Albums and Artists shortcuts** open the Library, since there's no direct route to its tabs.
+
+## Motion and interaction upgrade (second pass)
+Everything above is kept: the same sections, content, cards, layout, mini-player and navigation.
+
+| What | How |
+|---|---|
+| **Opening sequence** | atmosphere, then wordmark, then avatar (from 80% scale), greeting and name, search (from 96%), the six shortcuts one by one, then Suggested for You; 1.3 s, played once per visit (not again on coming back from a playlist); one `Animatable` read in the draw phase |
+| **Living background** | `HomeAtmosphere`: three soft pools of light (the song's accent, its palette's second colour, REPLAY's warmth) drifting on slow paths, a cycle every 24 s. Circles, not full-screen washes; its own layer; colours ease when the song changes |
+| **Greeting** | the greeting and the name crossfade when they change; the small sound mark's bars rise once with the greeting, then rest (nothing loops) |
+| **Shortcuts** | the icon pops and the edge takes the accent while pressed; counts roll to new values |
+| **Carousels** | Suggested for You, Recently Played and New Releases snap to cards (`rememberSnapFlingBehavior`); artwork drifts against the scroll inside its frame (parallax, enlarged 10% so no edge shows), read in `graphicsLayer`, so scrolling recomposes nothing |
+| **Song cards** | a heart (top right) likes or unlikes the song as the song menu does (the song joins the library, YouTube Music likes sync), popping as it fills; only that heart changes, the page never reloads; the playing song's card shows three small bars that move only while it plays |
+| **Playback state** | play turns to pause with a scale and fade; the card's light and edge brighten on the playing song (existing) |
+| **Section reveals** | unchanged: each section rises in once, never again on scrolling back |
+| **Mini-player** | not changed: it already crossfades artwork between songs, swaps play and pause with a scale and fade, bounces on press and morphs in and out of Now Playing. Rewriting the core player would put playback at risk |
+
+### Performance impact (by design; not measured on a device)
+- **Drifting light:** while the home is in front, about three radial-gradient circles per frame, in their own layer.
+  Paused in the background or when covered, slowed on Battery Saver or heat, still under minimal motion.
+- **Now-playing bars:** animate only on the playing card while playing.
+- **Parallax:** a draw-phase translation per visible card; no recomposition.
+- **Likes:** one database write; the hearts follow the liked-songs flow.
+- **Measure on a device:** home scroll frame times with every section loaded.

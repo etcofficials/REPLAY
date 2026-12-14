@@ -54,6 +54,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <queries>
+        <!-- ETC Labs: Discord Rich Presence through the Discord app (Social SDK) checks it's installed -->
+        <package android:name="com.discord" />
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>

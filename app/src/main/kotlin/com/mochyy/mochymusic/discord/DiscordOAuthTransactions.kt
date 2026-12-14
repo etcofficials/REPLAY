@@ -142,3 +142,86 @@ object DiscordTokenReply {
     fun errorCode(body: String): String =
         runCatching { json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.contentOrNull }.getOrNull() ?: "unknown"
 }
+
+/**
+ * The authorization request REPLAY sends to Discord, built here (plain Kotlin, unit-tested) so its scopes, encoding and
+ * PKCE challenge can be checked exactly. Scopes: Discord's documented default for Social SDK Rich Presence
+ * ("openid sdk.social_layer_presence", Client::GetDefaultPresenceScopes) plus "identify", which /users/@me needs for the
+ * name and picture REPLAY shows. "sdk.social_layer_presence" is only granted once the Social SDK is enabled for the
+ * application in Discord's Developer Portal; until then Discord answers invalid_scope.
+ */
+object DiscordOAuthRequest {
+    const val AuthorizeEndpoint = "https://discord.com/oauth2/authorize"
+    val Scopes = listOf("openid", "sdk.social_layer_presence", "identify")
+
+    fun redirectUri(clientId: String) = "discord-$clientId:/authorize/callback"
+
+    /** the full authorize URL; spaces are encoded as %20, never as + */
+    fun authorizeUrl(clientId: String, state: String, verifier: String): String = buildString {
+        append(AuthorizeEndpoint).append('?')
+        append(
+            listOf(
+                "client_id" to clientId,
+                "response_type" to "code",
+                "redirect_uri" to redirectUri(clientId),
+                "scope" to Scopes.joinToString(" "),
+                "state" to state,
+                "code_challenge" to challenge(verifier),
+                "code_challenge_method" to "S256",
+            ).joinToString("&") { (k, v) -> "$k=${encode(v)}" },
+        )
+    }
+
+    fun encode(value: String): String = java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    /** the PKCE S256 challenge (RFC 7636): base64url of the verifier's SHA-256, without padding */
+    fun challenge(verifier: String): String = base64Url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+
+    // java.util.Base64 needs Android 8 and REPLAY runs on 7, so the URL-safe alphabet is applied here
+    private const val Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    private fun base64Url(bytes: ByteArray): String = buildString {
+        var i = 0
+        while (i < bytes.size) {
+            val b0 = bytes[i].toInt() and 0xff
+            val b1 = if (i + 1 < bytes.size) bytes[i + 1].toInt() and 0xff else -1
+            val b2 = if (i + 2 < bytes.size) bytes[i + 2].toInt() and 0xff else -1
+            append(Alphabet[b0 shr 2])
+            append(Alphabet[((b0 and 0x03) shl 4) or (if (b1 >= 0) b1 shr 4 else 0)])
+            if (b1 >= 0) append(Alphabet[((b1 and 0x0f) shl 2) or (if (b2 >= 0) b2 shr 6 else 0)])
+            if (b2 >= 0) append(Alphabet[b2 and 0x3f])
+            i += 3
+        }
+    }
+}
+
+/** what an OAuth error from Discord means, so the page can say what actually went wrong */
+enum class DiscordOAuthError {
+    /** the person said no on Discord's page */
+    AccessDenied,
+    /** a requested scope isn't allowed for this application (the Social SDK presence scope needs the Social SDK enabled) */
+    InvalidScope,
+    /** the redirect isn't registered for this application */
+    InvalidRedirect,
+    /** the request itself was refused (a missing or malformed parameter) */
+    InvalidRequest,
+    /** the application may not use this flow (for a phone app: Public Client off) */
+    UnauthorizedClient,
+    /** the code didn't work in the token exchange (used, expired, or the PKCE verifier didn't match) */
+    InvalidGrant,
+    /** Discord had a problem on its side */
+    ServerError,
+    Unknown;
+
+    companion object {
+        fun of(code: String?): DiscordOAuthError = when (code?.lowercase()) {
+            "access_denied" -> AccessDenied
+            "invalid_scope" -> InvalidScope
+            "invalid_redirect_uri" -> InvalidRedirect
+            "invalid_request" -> InvalidRequest
+            "unauthorized_client", "invalid_client" -> UnauthorizedClient
+            "invalid_grant" -> InvalidGrant
+            "server_error", "temporarily_unavailable" -> ServerError
+            else -> Unknown
+        }
+    }
+}

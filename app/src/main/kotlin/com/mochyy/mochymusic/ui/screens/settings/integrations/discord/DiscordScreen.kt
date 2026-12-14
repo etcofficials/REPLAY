@@ -134,8 +134,9 @@ fun DiscordScreen(
             DiscordToggleCard(
                 checked = settings.enabled,
                 onCheckedChange = { on -> viewModel.edit { copy(enabled = on) } },
-                status = statusLine(context, viewModel.isConfigured, signedIn, settings.enabled, connection, login),
-                enabled = signedIn,
+                status = statusLine(context, viewModel.isConfigured, signedIn || viewModel.viaDiscordApp, settings.enabled, connection, login),
+                // ETC Labs: with the Discord app on the phone the status works without signing in
+                enabled = signedIn || viewModel.viaDiscordApp,
             )
             Spacer(Modifier.height(12.dp))
             if (track != null) {

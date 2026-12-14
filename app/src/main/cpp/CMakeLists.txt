@@ -64,3 +64,15 @@ target_include_directories(mochyfx PRIVATE fx ../../../../modules/api/native)
 target_compile_options(mochyfx PRIVATE -O3 -ffp-contract=fast -Wall -fvisibility=hidden)
 target_link_libraries(mochyfx jamesdsp_eel2 log dl)
 target_link_options(mochyfx PRIVATE "-Wl,-z,max-page-size=16384")
+
+# ETC Labs: REPLAY's bridge to Discord's Social SDK (Rich Presence through the Discord app, no sign-in). Only when the
+# SDK is present: the Gradle build sets DISCORD_SOCIAL_SDK=ON when third_party/discord_social_sdk/discord_partner_sdk.aar
+# exists, and adds the AAR, whose native library comes in through Prefab. The SDK's C++ wrapper needs C++20.
+if(DISCORD_SOCIAL_SDK)
+    find_package(discord_partner_sdk REQUIRED CONFIG)
+    add_library(replay_discord SHARED discord/replay_discord.cpp)
+    set_target_properties(replay_discord PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(replay_discord PRIVATE -O2 -fvisibility=hidden)
+    target_link_libraries(replay_discord discord_partner_sdk::discord_partner_sdk log)
+    target_link_options(replay_discord PRIVATE "-Wl,-z,max-page-size=16384")
+endif()

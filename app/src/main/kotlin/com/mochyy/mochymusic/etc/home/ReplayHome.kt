@@ -6,6 +6,7 @@ package com.mochyy.mochymusic.etc.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -14,6 +15,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -108,6 +111,7 @@ import com.mochyy.mochymusic.etc.intel.mixRoute
 import com.mochyy.mochymusic.etc.perf.MotionLevel
 import com.mochyy.mochymusic.etc.perf.rememberMotionLevel
 import com.mochyy.mochymusic.etc.player.ReplayWordmark
+import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
@@ -122,7 +126,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalTime
@@ -138,11 +145,27 @@ data class HomePlaylist(val id: String, val name: String, val songs: Int, val ar
 @Immutable
 data class HomeShelf(val title: String, val albums: List<AlbumItem>, val playlists: List<PlaylistItem>)
 
-/** a section that loads on its own: still loading, failed (with a way to try again), or here */
+/** why a section couldn't load, so the page says the real reason instead of always blaming the connection */
+enum class LoadProblem {
+    /** no network, or the catalogue couldn't be reached */
+    Offline,
+    /** the music source answered with an error */
+    SourceError,
+    /** the music source answered, with nothing to show */
+    Empty,
+}
+
+/** a section that loads on its own: still loading, failed (with why, and a way to try again), or here */
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
-    data object Failed : Load<Nothing>
+    data class Failed(val why: LoadProblem = LoadProblem.SourceError) : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
+}
+
+/** what a catalogue fetch came back with: the items, or why there are none */
+sealed interface Fetched<out T> {
+    data class Ok<T>(val value: T) : Fetched<T>
+    data class Problem(val why: LoadProblem) : Fetched<Nothing>
 }
 
 /**
@@ -155,7 +178,30 @@ sealed interface Load<out T> {
 class ReplayHomeViewModel @Inject constructor(
     private val database: MusicDatabase,
     private val mixes: ReplayMixes,
+    private val syncUtils: com.mochyy.mochymusic.utils.SyncUtils,
 ) : ViewModel() {
+    /** the liked songs' ids, so a card's heart follows likes made anywhere; a like changes only that heart */
+    val likedIds: StateFlow<Set<String>> = database.likedSongIdsSince(0L)
+        .map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** likes or unlikes a song from a card, the same way the song menu does (the song joins the library first) */
+    fun toggleLike(item: MediaItem) {
+        val metadata = item.metadata ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            database.transaction {
+                val existing = getSongByIdBlocking(metadata.id)
+                val song = if (existing == null) {
+                    insert(metadata, com.mochyy.mochymusic.db.entities.SongEntity::toggleLike)
+                    metadata.toSongEntity().toggleLike()
+                } else {
+                    existing.song.toggleLike().also { update(it) }
+                }
+                syncUtils.likeSong(song)
+            }
+        }
+    }
+
     private val _counts = MutableStateFlow(HomeCounts())
     val counts: StateFlow<HomeCounts> = _counts.asStateFlow()
     private val _recent = MutableStateFlow<Load<List<MediaItem>>>(Load.Loading)
@@ -196,23 +242,21 @@ class ReplayHomeViewModel @Inject constructor(
     private suspend fun loadSuggestions(refresh: Boolean = false) {
         _suggestions.value = Load.Loading
         val list = runCatching { mixes.suggestions(refresh) }.getOrDefault(emptyList())
-        _suggestions.value = if (list.isEmpty()) Load.Failed else Load.Ready(list)
+        _suggestions.value = if (list.isEmpty()) Load.Failed(LoadProblem.Empty) else Load.Ready(list)
     }
 
     private suspend fun loadNewReleases(refresh: Boolean = false) {
         _newReleases.value = Load.Loading
-        val list = CatalogCache.newReleases(refresh).orEmpty()
-        _newReleases.value = if (list.isEmpty()) Load.Failed else Load.Ready(list.take(16))
+        _newReleases.value = when (val got = CatalogCache.newReleasesResult(refresh)) {
+            is Fetched.Ok -> Load.Ready(got.value.take(16))
+            is Fetched.Problem -> Load.Failed(got.why)
+        }
     }
 
     // the catalogue's own shelves of albums and playlists, beyond the songs used for suggestions
     private suspend fun loadShelves() {
         val home = CatalogCache.home() ?: return
-        _shelves.value = home.sections.mapNotNull { section ->
-            val albums = section.items.filterIsInstance<AlbumItem>()
-            val playlists = section.items.filterIsInstance<PlaylistItem>()
-            if (albums.size + playlists.size < 3) null else HomeShelf(section.title, albums.take(12), playlists.take(12))
-        }.take(3)
+        _shelves.value = buildShelves(home.sections)
     }
 
     private suspend fun loadLibrary() = withContext(Dispatchers.IO) {
@@ -256,9 +300,34 @@ object CatalogCache {
         CatalogBackend.home().getOrNull()?.also { home = System.currentTimeMillis() to it }
     }
 
-    suspend fun newReleases(refresh: Boolean = false): List<AlbumItem>? = withContext(Dispatchers.IO) {
-        if (!refresh) releases?.let { (at, list) -> if (System.currentTimeMillis() - at < 6 * 3_600_000L) return@withContext list }
-        CatalogBackend.newReleaseAlbums().getOrNull()?.takeIf { it.isNotEmpty() }?.also { releases = System.currentTimeMillis() to it }
+    suspend fun newReleases(refresh: Boolean = false): List<AlbumItem>? =
+        (newReleasesResult(refresh) as? Fetched.Ok)?.value
+
+    /**
+     * New releases from the catalogue, from the first of its own sources that has them: its new-albums list, then its
+     * Explore page's new releases, then any new-release shelf on its home feed. All real catalogue data; nothing made
+     * up. When none has any, the reason is the real one: no connection (an I/O failure), an error from the music
+     * source, or a source that simply returned nothing. Each failure is logged with its type.
+     */
+    suspend fun newReleasesResult(refresh: Boolean = false): Fetched<List<AlbumItem>> = withContext(Dispatchers.IO) {
+        if (!refresh) releases?.let { (at, list) -> if (System.currentTimeMillis() - at < 6 * 3_600_000L) return@withContext Fetched.Ok(list) }
+        val got = firstReleases(
+            listOf(
+                { CatalogBackend.newReleaseAlbums() },
+                { CatalogBackend.explore().map { it.newReleaseAlbums } },
+                {
+                    runCatching {
+                        home(refresh)?.sections.orEmpty()
+                            .filter { section -> section.title.lowercase().let { "release" in it || "new album" in it || "new music" in it } }
+                            .flatMap { it.items.filterIsInstance<AlbumItem>() }
+                    }
+                },
+            ),
+            onError = { timber.log.Timber.tag("CatalogCache").w(it, "a new-releases source failed") },
+        )
+        if (got is Fetched.Ok) releases = System.currentTimeMillis() to got.value
+        else timber.log.Timber.tag("CatalogCache").w("new releases: none from any source (%s)", (got as Fetched.Problem).why)
+        got
     }
 }
 
@@ -354,6 +423,16 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     val revealed = rememberSaveable { mutableStateOf(setOf<String>()) }
     var customOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val liked by viewModel.likedIds.collectAsStateWithLifecycle()
+    // the opening: atmosphere, wordmark, avatar, greeting, search, the shortcuts one by one, then Suggested for You;
+    // played once per visit (not again on coming back from a playlist), skipped under minimal motion
+    var entered by rememberSaveable { mutableStateOf(false) }
+    val opening = remember { Animatable(if (entered || motion == MotionLevel.Minimal) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (opening.value < 1f) opening.animateTo(1f, tween(if (motion == MotionLevel.Full) 1_300 else 700, easing = FastOutSlowInEasing))
+        entered = true
+    }
+    val secondary = remember(seed) { ArtworkPalette.from(seed).container }
 
     val play: (List<MediaItem>, Int, String) -> Unit = { items, index, title ->
         val item = items.getOrNull(index)
@@ -363,6 +442,8 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     val openMix: (MixKind, String?) -> Unit = { kind, query -> navController.navigate(mixRoute(kind, query)) }
 
     Box(Modifier.fillMaxSize().background(Page)) {
+        // the living atmosphere behind everything: soft pools of the song's colours drifting very slowly
+        HomeAtmosphere(accent, secondary, Modifier.fillMaxSize().graphicsLayer { alpha = homeStage(opening.value, 0f) })
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = bottom + 24.dp),
@@ -384,12 +465,13 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                         .padding(top = top + 10.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).homeStaged(opening, 1f)) {
                             ReplayWordmark(Modifier.height(22.dp), lit = accent)
                             Text(stringResource(R.string.etc_by_etc_labs), color = InkSoft, fontSize = 10.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 5.dp))
                         }
                         Box(
                             Modifier
+                                .homeStaged(opening, 2f, scaleFrom = 0.8f)
                                 .size(48.dp)
                                 .drawBehind { drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent)), radius = size.minDimension * 0.75f) },
                         ) {
@@ -407,16 +489,22 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                             )
                         }
                     }
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
-                        Text(stringResource(greetingFor(hour)), color = InkSoft, fontSize = 20.sp)
+                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp).homeStaged(opening, 3f)) {
+                        // the greeting changes with the time of day by crossfading; the name crossfades when it's edited
+                        AnimatedContent(greetingFor(hour), transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(250)) }, label = "greeting") { res ->
+                            Text(stringResource(res), color = InkSoft, fontSize = 20.sp)
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                username.ifBlank { stringResource(R.string.etc_home_listener) },
-                                color = Ink, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                            )
+                            AnimatedContent(username, transitionSpec = { fadeIn(tween(400)) togetherWith fadeOut(tween(250)) }, label = "name", modifier = Modifier.weight(1f, fill = false)) { name ->
+                                Text(
+                                    name.ifBlank { stringResource(R.string.etc_home_listener) },
+                                    color = Ink, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Spacer(Modifier.width(10.dp))
-                            Image(painterResource(R.drawable.graphic_eq), null, colorFilter = ColorFilter.tint(accent), modifier = Modifier.size(26.dp))
+                            // the little sound mark rises once with the greeting, then rests
+                            SoundMark(accent, opening)
                         }
                         Text(stringResource(R.string.etc_about_tagline_short), color = InkSoft, fontSize = 15.sp)
                     }
@@ -428,6 +516,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .homeStaged(opening, 4f, scaleFrom = 0.96f)
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth()
                         .height(54.dp)
@@ -449,29 +538,41 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item { QuickTile(R.drawable.favorite_border, stringResource(R.string.etc_home_liked), counts.liked.toString(), accent) { navController.navigate("auto_playlist/liked") } }
-                    item { QuickTile(R.drawable.queue_music, stringResource(R.string.etc_home_playlists), counts.playlists.toString(), accent) { navController.navigate("library/playlists") } }
-                    item { QuickTile(R.drawable.album, stringResource(R.string.etc_home_albums), counts.albums.toString(), accent) { navController.navigate("library") } }
-                    item { QuickTile(R.drawable.artist, stringResource(R.string.etc_home_artists), counts.artists.toString(), accent) { navController.navigate("library") } }
-                    item { QuickTile(R.drawable.history, stringResource(R.string.etc_home_history), stringResource(R.string.etc_home_recently), accent) { navController.navigate("history") } }
-                    item { QuickTile(R.drawable.download, stringResource(R.string.etc_home_downloads), counts.downloads.toString(), accent) { navController.navigate("auto_playlist/downloaded") } }
+                    item { QuickTile(R.drawable.favorite_border, stringResource(R.string.etc_home_liked), counts.liked.toString(), accent, Modifier.homeStaged(opening, 5.0f)) { navController.navigate("auto_playlist/liked") } }
+                    item { QuickTile(R.drawable.queue_music, stringResource(R.string.etc_home_playlists), counts.playlists.toString(), accent, Modifier.homeStaged(opening, 5.4f)) { navController.navigate("library/playlists") } }
+                    item { QuickTile(R.drawable.album, stringResource(R.string.etc_home_albums), counts.albums.toString(), accent, Modifier.homeStaged(opening, 5.8f)) { navController.navigate("library") } }
+                    item { QuickTile(R.drawable.artist, stringResource(R.string.etc_home_artists), counts.artists.toString(), accent, Modifier.homeStaged(opening, 6.2f)) { navController.navigate("library") } }
+                    item { QuickTile(R.drawable.history, stringResource(R.string.etc_home_history), stringResource(R.string.etc_home_recently), accent, Modifier.homeStaged(opening, 6.6f)) { navController.navigate("history") } }
+                    item { QuickTile(R.drawable.download, stringResource(R.string.etc_home_downloads), counts.downloads.toString(), accent, Modifier.homeStaged(opening, 7.0f)) { navController.navigate("auto_playlist/downloaded") } }
                 }
             }
 
             // 4. Suggested for You
-            item("suggested_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_suggested), accent) }
+            item("suggested_h", contentType = "header_row") { Box(Modifier.homeStaged(opening, 7.6f)) { SectionHeader(stringResource(R.string.etc_home_suggested), accent) } }
             item("suggested", contentType = "song_row") {
-                Reveal("suggested", revealed, motion) {
+                Box(Modifier.homeStaged(opening, 8.2f)) {
                     when (val s = suggestions) {
                         Load.Loading -> SkeletonRow(CardWidth, CardWidth + 58.dp)
-                        Load.Failed -> RetryNote(stringResource(R.string.etc_home_suggest_failed), accent, viewModel::retrySuggestions)
+                        is Load.Failed -> RetryNote(stringResource(R.string.etc_home_suggest_failed), accent, viewModel::retrySuggestions)
                         is Load.Ready -> {
                             val items = remember(s.value) { s.value.map { it.item } }
-                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            val rowState = rememberLazyListState()
+                            val parallax = rememberParallax(rowState)
+                            LazyRow(
+                                state = rowState,
+                                flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
                                 itemsIndexed(s.value, key = { _, it -> "s" + it.item.mediaId }) { i, suggestion ->
+                                    val key = "s" + suggestion.item.mediaId
                                     SongCard(
                                         item = suggestion.item, reason = suggestion.reason, accent = accent, motion = motion,
                                         playing = suggestion.item.mediaId == playingId && isPlaying,
+                                        current = suggestion.item.mediaId == playingId,
+                                        liked = suggestion.item.mediaId in liked,
+                                        onLike = { viewModel.toggleLike(suggestion.item) },
+                                        parallax = { parallax(key) },
                                     ) { play(items, i, "") }
                                 }
                             }
@@ -485,13 +586,28 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
             item("recent", contentType = "song_row") {
                 Reveal("recent", revealed, motion) {
                     when (val r = recent) {
-                        Load.Loading, Load.Failed -> SkeletonRow(CardWidth, CardWidth + 40.dp)
+                        Load.Loading, is Load.Failed -> SkeletonRow(CardWidth, CardWidth + 40.dp)
                         is Load.Ready -> if (r.value.isEmpty()) {
                             EmptyNote(stringResource(R.string.etc_home_recent_empty))
                         } else {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            val rowState = rememberLazyListState()
+                            val parallax = rememberParallax(rowState)
+                            LazyRow(
+                                state = rowState,
+                                flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
                                 itemsIndexed(r.value, key = { _, it -> "r" + it.mediaId }) { i, item ->
-                                    SongCard(item = item, reason = null, accent = accent, motion = motion, playing = item.mediaId == playingId && isPlaying) { play(r.value, i, "") }
+                                    val key = "r" + item.mediaId
+                                    SongCard(
+                                        item = item, reason = null, accent = accent, motion = motion,
+                                        playing = item.mediaId == playingId && isPlaying,
+                                        current = item.mediaId == playingId,
+                                        liked = item.mediaId in liked,
+                                        onLike = { viewModel.toggleLike(item) },
+                                        parallax = { parallax(key) },
+                                    ) { play(r.value, i, "") }
                                 }
                             }
                         }
@@ -500,20 +616,30 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
             }
 
             // 6. New Releases, from the catalogue: titles, artists and artwork as it gives them (a year only if it has one)
-            item("releases_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_new_releases), accent, onSeeAll = { navController.navigate("new_release") }) }
+            item("releases_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_new_releases), accent, onSeeAll = { navController.navigate(NewReleasesRoute) }) }
             item("releases", contentType = "album_row") {
                 Reveal("releases", revealed, motion) {
                     when (val n = newReleases) {
                         Load.Loading -> SkeletonRow(CardWidth, CardWidth + 40.dp)
-                        Load.Failed -> RetryNote(stringResource(R.string.etc_home_releases_failed), accent, viewModel::retryNewReleases)
-                        is Load.Ready -> LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(n.value, key = { "n" + it.browseId }) { album ->
-                                CoverCard(
-                                    artwork = album.thumbnail,
-                                    title = album.title,
-                                    subtitle = listOfNotNull(album.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() }, album.year?.toString()).joinToString(" · "),
-                                    motion = motion,
-                                ) { navController.navigate("album/${album.browseId}") }
+                        is Load.Failed -> RetryNote(stringResource(problemText(n.why)), accent, viewModel::retryNewReleases)
+                        is Load.Ready -> {
+                            val rowState = rememberLazyListState()
+                            val parallax = rememberParallax(rowState)
+                            LazyRow(
+                                state = rowState,
+                                flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                items(n.value, key = { "n" + it.browseId }) { album ->
+                                    CoverCard(
+                                        artwork = album.thumbnail,
+                                        title = album.title,
+                                        subtitle = listOfNotNull(album.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() }, album.year?.toString()).joinToString(" · "),
+                                        motion = motion,
+                                        parallax = { parallax("n" + album.browseId) },
+                                    ) { navController.navigate("album/${album.browseId}") }
+                                }
                             }
                         }
                     }
@@ -522,7 +648,8 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
 
             // 7. Made for You: REPLAY Intelligence's mixes from this phone's listening; someone new sees the catalogue's
             // own playlists instead, under the catalogue's shelf name
-            val catalogPlaylists = shelves.flatMap { shelf -> shelf.playlists.map { shelf.title to it } }.take(8)
+            // one playlist can sit on two shelves: each shows once (its key must be unique in the row)
+            val catalogPlaylists = shelves.flatMap { shelf -> shelf.playlists.map { shelf.title to it } }.distinctBy { it.second.id }.take(8)
             if (madeForYou.isNotEmpty() || catalogPlaylists.isNotEmpty()) {
                 item("mfy_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_made_for_you), accent) }
                 item("mfy", contentType = "feature_row") {
@@ -668,6 +795,45 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
 
 private val CardWidth = 150.dp
 
+/**
+ * The catalogue's album and playlist shelves for the home: shelves with at least three of them, each album and
+ * playlist once (the catalogue can repeat one, and a repeated key crashes a lazy row), at most twelve of each.
+ */
+internal fun buildShelves(sections: List<com.mochyy.mochymusic.module.catalog.HomePage.Section>): List<HomeShelf> =
+    sections.mapNotNull { section ->
+        val albums = section.items.filterIsInstance<AlbumItem>().distinctBy { it.browseId }
+        val playlists = section.items.filterIsInstance<PlaylistItem>().distinctBy { it.id }
+        if (albums.size + playlists.size < 3) null else HomeShelf(section.title, albums.take(12), playlists.take(12))
+    }.take(3)
+
+/**
+ * The first real list of new releases among [sources] (tried in order), each album once; or, when none has any,
+ * why: an I/O failure means no connection, another error means the music source failed, nothing at all means empty.
+ */
+internal suspend fun firstReleases(sources: List<suspend () -> Result<List<AlbumItem>>>, onError: (Throwable) -> Unit = {}): Fetched<List<AlbumItem>> {
+    val errors = mutableListOf<Throwable>()
+    for (source in sources) {
+        val result = source()
+        result.exceptionOrNull()?.let { errors += it; onError(it) }
+        val list = result.getOrNull().orEmpty().distinctBy { it.browseId }
+        if (list.isNotEmpty()) return Fetched.Ok(list)
+    }
+    return Fetched.Problem(
+        when {
+            errors.any { it is java.io.IOException } -> LoadProblem.Offline
+            errors.isNotEmpty() -> LoadProblem.SourceError
+            else -> LoadProblem.Empty
+        },
+    )
+}
+
+/** what to say when New Releases can't be shown, by the real reason */
+internal fun problemText(why: LoadProblem): Int = when (why) {
+    LoadProblem.Offline -> R.string.etc_home_releases_offline
+    LoadProblem.SourceError -> R.string.etc_home_releases_source
+    LoadProblem.Empty -> R.string.etc_home_releases_empty
+}
+
 private fun greetingFor(hour: Int): Int = when (hour) {
     in 5..11 -> R.string.etc_home_morning
     in 12..16 -> R.string.etc_home_afternoon
@@ -689,6 +855,78 @@ private fun yourMixTitle(kind: MixKind): Int = when (kind) {
 }
 
 // ---- motion -------------------------------------------------------------------------------------------
+
+/** how far an element at [index] in the opening is through its entrance, given the opening's progress */
+private fun homeStage(p: Float, index: Float, length: Float = 0.32f): Float = ((p - index * 0.075f) / length).coerceIn(0f, 1f)
+
+/** fades and lifts an element in at its turn in the opening; read in the draw phase, so nothing recomposes */
+private fun Modifier.homeStaged(opening: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, index: Float, scaleFrom: Float = 1f): Modifier = graphicsLayer {
+    val t = homeStage(opening.value, index)
+    val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+    alpha = eased
+    translationY = (1f - eased) * 18.dp.toPx()
+    if (scaleFrom != 1f) {
+        val sc = scaleFrom + (1f - scaleFrom) * eased
+        scaleX = sc
+        scaleY = sc
+    }
+}
+
+/**
+ * The home's living atmosphere: three soft pools of light in the playing song's colours (and REPLAY's warmth) that drift
+ * along slow paths, a full cycle every 24 seconds. Circles, not full-screen washes, so little is drawn; its own layer,
+ * so the drift redraws only itself. The drift runs only while the home is in front, slows on Battery Saver or heat and
+ * stops under minimal motion (rememberSwayClock); colours ease when the song changes.
+ */
+@Composable
+private fun HomeAtmosphere(accent: Color, secondary: Color, modifier: Modifier) {
+    val clock = com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 24_000)
+    val second by animateColorAsState(secondary, tween(900), label = "atmoSecond")
+    androidx.compose.foundation.Canvas(modifier) {
+        val t = (clock?.value ?: 0f) * 2f * kotlin.math.PI.toFloat()
+        val w = size.width
+        val h = size.height
+        fun pool(color: Color, alpha: Float, cx: Float, cy: Float, r: Float) {
+            val c = Offset(cx, cy)
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = c, radius = r), radius = r, center = c)
+        }
+        pool(accent, 0.13f, w * (0.82f + 0.06f * kotlin.math.sin(t)), h * (0.10f + 0.03f * kotlin.math.cos(t)), w * 0.75f)
+        pool(second, 0.10f, w * (0.10f + 0.07f * kotlin.math.cos(t + 2f)), h * (0.42f + 0.05f * kotlin.math.sin(t + 2f)), w * 0.70f)
+        pool(Color(0xFFFF8A65), 0.06f, w * (0.65f + 0.08f * kotlin.math.sin(t + 4f)), h * (0.78f + 0.04f * kotlin.math.cos(t + 4f)), w * 0.65f)
+    }
+}
+
+/**
+ * Where an item sits in its carousel, from -1 (left edge) to 1 (right edge), for the artwork's parallax. Read inside a
+ * graphicsLayer, so scrolling redraws the artwork's layer and recomposes nothing.
+ */
+@Composable
+private fun rememberParallax(state: androidx.compose.foundation.lazy.LazyListState): (Any) -> Float = remember(state) {
+    { key ->
+        val info = state.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.key == key }
+        if (item == null) 0f else {
+            val viewport = (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(1)
+            val center = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+            ((item.offset + item.size / 2f - center) / viewport).coerceIn(-1f, 1f)
+        }
+    }
+}
+
+/** the small sound mark by the name: its bars rise once with the greeting and then rest; nothing loops */
+@Composable
+private fun SoundMark(accent: Color, opening: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>) {
+    androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
+        val rise = homeStage(opening.value, 3.6f, 0.4f)
+        val heights = listOf(0.35f, 0.75f, 1f, 0.6f, 0.4f)
+        val gap = size.width / (heights.size * 2f)
+        heights.forEachIndexed { i, hgt ->
+            val barH = size.height * hgt * (0.25f + 0.75f * rise)
+            val x = gap / 2 + i * gap * 2
+            drawLine(accent, Offset(x + gap / 2, size.height / 2 - barH / 2), Offset(x + gap / 2, size.height / 2 + barH / 2), strokeWidth = gap, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
 
 /**
  * A section rises in (fade and 24 dp) the first time it's shown, then never again, even after scrolling away and back:
@@ -759,23 +997,31 @@ private fun SectionHeader(text: String, accent: Color, icon: Int? = null, note: 
 }
 
 @Composable
-private fun QuickTile(icon: Int, label: String, value: String, accent: Color, onClick: () -> Unit) {
+private fun QuickTile(icon: Int, label: String, value: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val (source, scale) = pressScale()
+    val pressed by source.collectIsPressedAsState()
+    val iconLift by animateFloatAsState(if (pressed) 1.18f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "tileIcon")
+    val edge by animateColorAsState(if (pressed) accent.copy(alpha = 0.45f) else Hairline, tween(160), label = "tileEdge")
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .width(96.dp)
             .graphicsLayer { scaleX = scale(); scaleY = scale() }
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.verticalGradient(listOf(Ink.copy(alpha = 0.075f), Ink.copy(alpha = 0.03f))))
-            .border(1.dp, Hairline, RoundedCornerShape(18.dp))
+            .border(1.dp, edge, RoundedCornerShape(18.dp))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(vertical = 14.dp),
     ) {
-        Image(painterResource(icon), null, colorFilter = ColorFilter.tint(accent), modifier = Modifier.size(24.dp))
+        Image(painterResource(icon), null, colorFilter = ColorFilter.tint(accent), modifier = Modifier.size(24.dp).graphicsLayer { scaleX = iconLift; scaleY = iconLift })
         Spacer(Modifier.height(8.dp))
         Text(label, color = Ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, color = InkSoft, fontSize = 12.sp, maxLines = 1)
+        // a count that changes rolls to its new value
+        AnimatedContent(
+            value,
+            transitionSpec = { (slideInVertically(tween(260)) { it } + fadeIn(tween(260))) togetherWith (slideOutVertically(tween(200)) { -it } + fadeOut(tween(200))) },
+            label = "tileCount",
+        ) { v -> Text(v, color = InkSoft, fontSize = 12.sp, maxLines = 1) }
     }
 }
 
@@ -784,7 +1030,18 @@ private fun QuickTile(icon: Int, label: String, value: String, accent: Color, on
  * suggested. The play button turns to pause while this song plays, and the card picks up a soft light in the accent.
  */
 @Composable
-private fun SongCard(item: MediaItem, reason: String?, accent: Color, motion: MotionLevel, playing: Boolean, onPlay: () -> Unit) {
+private fun SongCard(
+    item: MediaItem,
+    reason: String?,
+    accent: Color,
+    motion: MotionLevel,
+    playing: Boolean,
+    current: Boolean = false,
+    liked: Boolean = false,
+    onLike: (() -> Unit)? = null,
+    parallax: () -> Float = { 0f },
+    onPlay: () -> Unit,
+) {
     val (source, scale) = pressScale()
     val glow by animateFloatAsState(if (playing) 1f else 0f, tween(400), label = "cardGlow")
     Column(
@@ -804,8 +1061,22 @@ private fun SongCard(item: MediaItem, reason: String?, accent: Color, motion: Mo
                     )
                 },
         ) {
-            Artwork(item.mediaMetadata.artworkUri, Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(CardBg), motion)
+            // the artwork drifts a little against the scroll inside its frame (parallax), slightly enlarged so no edge shows
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(CardBg)) {
+                Artwork(
+                    item.mediaMetadata.artworkUri,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val f = if (motion == MotionLevel.Minimal) 0f else parallax()
+                        translationX = -f * 10.dp.toPx()
+                        scaleX = 1.1f
+                        scaleY = 1.1f
+                    },
+                    motion,
+                )
+            }
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).border(1.dp, Color.White.copy(alpha = 0.07f + 0.25f * glow), RoundedCornerShape(20.dp)))
+            if (current) NowPlayingBars(playing, accent, motion, Modifier.align(Alignment.TopStart).padding(10.dp))
+            if (onLike != null) LikeBadge(liked, accent, Modifier.align(Alignment.TopEnd).padding(8.dp), onLike)
             PlayBadge(playing, accent, motion, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         }
         Text(item.mediaMetadata.title?.toString().orEmpty(), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -843,9 +1114,62 @@ private fun PlayBadge(playing: Boolean, accent: Color, motion: MotionLevel, modi
     }
 }
 
+/** a heart on a song card: it pops as it fills, and only this heart changes when it's tapped */
+@Composable
+private fun LikeBadge(liked: Boolean, accent: Color, modifier: Modifier, onLike: () -> Unit) {
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(liked) {
+        if (liked) {
+            pop.snapTo(0.7f)
+            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable(onClick = onLike),
+    ) {
+        Image(
+            painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
+            stringResource(if (liked) R.string.etc_unlike else R.string.etc_like),
+            colorFilter = ColorFilter.tint(if (liked) accent else Color.White),
+            modifier = Modifier.size(16.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+        )
+    }
+}
+
+/** three small bars on the card of the song that's playing; they move only while it plays, and rest when paused */
+@Composable
+private fun NowPlayingBars(playing: Boolean, accent: Color, motion: MotionLevel, modifier: Modifier) {
+    val animate = playing && motion != MotionLevel.Minimal
+    val t = if (animate) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "bars").animateFloat(
+            0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "barsT",
+        )
+    } else null
+    androidx.compose.foundation.Canvas(
+        modifier
+            .size(26.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.45f))
+            .padding(6.dp),
+    ) {
+        val phase = (t?.value ?: 0f) * 2f * kotlin.math.PI.toFloat()
+        val bw = size.width / 5f
+        for (i in 0..2) {
+            val level = if (t == null) 0.35f else 0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(phase + i * 2.1f))
+            val bh = size.height * level
+            drawRoundRect(accent, Offset(i * bw * 2f, size.height - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bw / 2))
+        }
+    }
+}
+
 /** an album or playlist: square cover, title and a line under it */
 @Composable
-private fun CoverCard(artwork: String?, title: String, subtitle: String, motion: MotionLevel, onClick: () -> Unit) {
+private fun CoverCard(artwork: String?, title: String, subtitle: String, motion: MotionLevel, parallax: () -> Float = { 0f }, onClick: () -> Unit) {
     val (source, scale) = pressScale()
     Column(
         Modifier
@@ -854,7 +1178,18 @@ private fun CoverCard(artwork: String?, title: String, subtitle: String, motion:
             .clickable(interactionSource = source, indication = null, onClick = onClick),
     ) {
         Box(Modifier.size(CardWidth)) {
-            Artwork(artwork, Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(CardBg), motion)
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(CardBg)) {
+                Artwork(
+                    artwork,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val f = if (motion == MotionLevel.Minimal) 0f else parallax()
+                        translationX = -f * 10.dp.toPx()
+                        scaleX = 1.1f
+                        scaleY = 1.1f
+                    },
+                    motion,
+                )
+            }
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp)))
         }
         Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))

@@ -112,3 +112,7 @@ lint/
 
 # Python bytecode
 __pycache__/
+
+# Discord Social SDK binaries (closed, Discord terms): kept local, never committed
+third_party/discord_social_sdk/*.aar
+third_party/discord_social_sdk/*.zip

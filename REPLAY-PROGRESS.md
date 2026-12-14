@@ -164,3 +164,41 @@ Order: finish Android → Blend (Android + Windows) → themes/UI → APK → An
   2. Configure a release keystore for store releases.
   3. Take the device measurements in the performance report.
 
+## Phone-test bug fixes (14 Dec 2026). No APK until ETC Labs confirms
+Reported from a real phone. Root causes were found in the source; no phone or Logcat was available here.
+
+1. **Mix pages (e.g. Chill) loading for ever.**
+   - Root cause: `ReplayMixes.get()` held one `Mutex` across the whole making of a mix. Super Mix calls `get()` for
+     Mix 2 while being made, and the mutex isn't re-entrant, so it waited on itself for ever. With enough history,
+     Home started Super Mix and every later mix page (Chill, Focus, moods, AI playlists) waited for ever.
+   - Fix: `SingleFlight` (the lock is held only to look up the running job; the same key at once is made once); a
+     45 s timeout; `MixResult` (`Ready` / `NotEnough` / `Failed`); failures aren't cached; the mix page shows
+     "Couldn't make this mix" with Try again instead of loading for ever.
+2. **New releases: "Check your connection" for every failure.**
+   - Root cause: the catalogue source returns an empty list when a call isn't supported or doesn't decode
+     (`BridgedModule.decodeOrDefault`), and Home showed the same connection message for any failure.
+   - Fix: three real catalogue sources in turn (new-albums list, then Explore's new releases, then a new-release shelf
+     on the home feed), each album once (`firstReleases`); the real reason shown (no connection, source error, or
+     nothing to show); each failure logged.
+   - Still needed: a phone log showing why the source's new-albums call fails on that phone.
+3. **See More crashing Home.**
+   - Root cause 1: New Releases' "See All" (and Explore's) went to the route `new_release`, which had **no page**,
+     so navigation throws `IllegalArgumentException` and the app crashes.
+   - Root cause 2 (likely when scrolling): catalogue shelves, Made for You's catalogue playlists and catalogue-picked
+     suggestions could hold the same item twice, and a repeated key crashes a lazy row.
+   - Fix: a New Releases page (`etc/home/NewReleasesScreen.kt`: grid, loading, error with Try again) registered as
+     `new_release`; duplicates removed (`buildShelves`, `distinctBy`).
+- **Regression tests (`HomeBugfixTest`, 10 tests):**
+  - re-entrant and concurrent mix making, and a failure retried;
+  - new-releases fallback order and the offline / source-error / empty reasons;
+  - duplicate albums and playlists;
+  - every route Home navigates to being registered.
+- **Phone checks still needed:** open Chill and other mixes; New Releases (and its message if it still fails);
+  See All on every section; scroll Home end to end and back.
+
+- **Test results (14 Dec 2026, `:app:testArm64FossDebugUnitTest`, log `build-output/replay14-unit-tests.log`):**
+  - 477 tests: 475 passed, 2 failed.
+  - `HomeBugfixTest` 10/10, `DiscordOAuthTransactionsTest` 18/18, `UsernameRulesTest` 5/5.
+  - The 2 failures are the known inherited `CrossmixTest` and `AgslTranspilerTest`, unchanged.
+  - The app code compiled cleanly.
+  - No APK was built, and there was no phone or Logcat test.

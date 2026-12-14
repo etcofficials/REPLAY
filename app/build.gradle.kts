@@ -25,6 +25,10 @@ plugins {
 // the release key's passwords sit in local.properties on this mac and in env vars on ci, without them release falls back to the debug key
 fun releaseSecret(name: String): String? = localProperties.getProperty(name) ?: System.getenv(name)
 val releaseKeystore = file("keystore/release.keystore")
+// ETC Labs: Discord's Social SDK (Rich Presence through the Discord app, no sign-in), only when ETC Labs has put it here
+// after enabling the Social SDK for REPLAY's Discord application (Developer Portal → Discord Social SDK → Downloads)
+val discordSocialSdk = rootProject.file("third_party/discord_social_sdk/discord_partner_sdk.aar")
+val hasDiscordSocialSdk = discordSocialSdk.exists()
 val hasReleaseSigning = releaseKeystore.exists() && listOf("STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD").all { releaseSecret(it) != null }
 
 extensions.configure<ApplicationExtension> {
@@ -39,8 +43,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.etclabs.replay"
         minSdk = 24
         targetSdk = 37
-        versionCode = 81
-        versionName = "10.2.1 build#1321"
+        versionCode = 82
+        versionName = "1.2.0-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -116,6 +120,7 @@ extensions.configure<ApplicationExtension> {
         externalNativeBuild {
             cmake {
                 arguments += "-DSTORE_GUARD_DIR=${storeGuardDir.absolutePath}"
+                arguments += "-DDISCORD_SOCIAL_SDK=${if (hasDiscordSocialSdk) "ON" else "OFF"}"
             }
         }
 
@@ -133,6 +138,7 @@ extensions.configure<ApplicationExtension> {
         val discordClientId = localProperties.getProperty("DISCORD_CLIENT_ID")
             ?: System.getenv("DISCORD_CLIENT_ID") ?: ""
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
+        buildConfigField("boolean", "DISCORD_SOCIAL_SDK", hasDiscordSocialSdk.toString())
         manifestPlaceholders["discordRedirectScheme"] =
             if (discordClientId.isNotBlank()) "discord-$discordClientId" else "replay-discord-unset"
 
@@ -338,6 +344,8 @@ extensions.configure<ApplicationExtension> {
     buildFeatures {
         compose = true
         buildConfig = true
+        // the Social SDK's native library comes in through Prefab, when it's present
+        prefab = hasDiscordSocialSdk
         // the pack sandbox talks to mochy over aidl
         aidl = true
     }
@@ -440,6 +448,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    // ETC Labs: Discord's Social SDK, only when it has been downloaded into third_party (see hasDiscordSocialSdk)
+    if (hasDiscordSocialSdk) implementation(files(discordSocialSdk))
     implementation(libs.guava)
     implementation(libs.coroutines.guava)
     implementation(libs.concurrent.futures)

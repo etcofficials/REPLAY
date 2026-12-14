@@ -694,4 +694,10 @@
     <!-- lyrics: the kind of timing the lyrics really have -->
     <string name="etc_lyrics_word_synced">WORD-SYNCED</string>
     <string name="etc_lyrics_line_synced">LINE-SYNCED</string>
+
+    <!-- bug fixes: honest mix and new-release errors -->
+    <string name="etc_mix_failed">Couldn\'t make this mix just now. The music catalogue didn\'t answer in time.</string>
+    <string name="etc_home_releases_offline">Couldn\'t reach the music catalogue for new releases. Check your connection.</string>
+    <string name="etc_home_releases_source">The music source couldn\'t load new releases just now.</string>
+    <string name="etc_home_releases_empty">The music source has no new releases to show right now.</string>
 </resources>

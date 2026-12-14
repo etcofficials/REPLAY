@@ -321,11 +321,17 @@ class MixViewModel @Inject constructor(val mixes: ReplayMixes) : ViewModel() {
     val mix: StateFlow<ReplayMix?> = _mix.asStateFlow()
     private val _loading = MutableStateFlow(true)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    /** the mix couldn't be made (network, timeout): the page says so and offers Try again, instead of loading forever */
+    private val _failed = MutableStateFlow(false)
+    val failed: StateFlow<Boolean> = _failed.asStateFlow()
 
     fun load(kind: MixKind, mood: String?, refresh: Boolean = false) {
         _loading.value = true
+        _failed.value = false
         viewModelScope.launch {
-            _mix.value = mixes.get(kind, mood, refresh)
+            val outcome = mixes.result(kind, mood, refresh)
+            _mix.value = (outcome as? MixResult.Ready)?.mix
+            _failed.value = outcome is MixResult.Failed
             _loading.value = false
         }
     }
@@ -339,6 +345,7 @@ fun MixScreen(navController: NavController, kindName: String?, mood: String?, vi
     val kind = MixKind.entries.firstOrNull { it.name == kindName } ?: MixKind.SuperMix
     val mix by viewModel.mix.collectAsState()
     val loading by viewModel.loading.collectAsState()
+    val failed by viewModel.failed.collectAsState()
     val connection = LocalPlayerConnection.current
     val saved = stringResource(R.string.etc_mix_saved)
     LaunchedEffect(kind, mood) { viewModel.load(kind, mood) }
@@ -347,6 +354,11 @@ fun MixScreen(navController: NavController, kindName: String?, mood: String?, vi
         val current = mix
         when {
             loading -> CircularProgressIndicator(Modifier.padding(24.dp))
+            failed -> Column(Modifier.padding(8.dp)) {
+                Text(stringResource(R.string.etc_mix_failed))
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { viewModel.load(kind, mood, refresh = true) }) { Text(stringResource(R.string.etc_home_retry)) }
+            }
             current == null -> Text(stringResource(R.string.etc_mix_none), modifier = Modifier.padding(8.dp))
             else -> {
                 Text(current.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))

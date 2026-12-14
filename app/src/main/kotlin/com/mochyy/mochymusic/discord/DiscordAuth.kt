@@ -84,15 +84,10 @@ class DiscordAuth @Inject constructor(
             it.remove(DiscordLoginVerifierKey)
         }
         _login.value = DiscordLogin.InBrowser
-        return Uri.parse("https://discord.com/oauth2/authorize").buildUpon()
-            .appendQueryParameter("client_id", ClientId)
-            .appendQueryParameter("response_type", "code")
-            .appendQueryParameter("redirect_uri", RedirectUri)
-            .appendQueryParameter("scope", Scopes)
-            .appendQueryParameter("state", state)
-            .appendQueryParameter("code_challenge", Pkce.challengeOf(verifier))
-            .appendQueryParameter("code_challenge_method", "S256")
-            .build()
+        val url = DiscordOAuthRequest.authorizeUrl(ClientId, state, verifier)
+        // the request's shape for diagnosis: its scopes and redirect, never the state or the PKCE values
+        Timber.tag(LogTag).i("Discord authorize: scope=%s redirect_uri=%s", DiscordOAuthRequest.Scopes.joinToString(" "), RedirectUri)
+        return Uri.parse(url)
     }
 
     /** For [DiscordLoginActivity], which closes straight away while this carries on. */
@@ -122,10 +117,7 @@ class DiscordAuth @Inject constructor(
             is DiscordCallbackCheck.Accepted -> exchange(outcome)
             is DiscordCallbackCheck.Denied -> {
                 endTransactionFor(redirect)
-                _login.value = DiscordLogin.Failed(
-                    if (outcome.error == "access_denied") "You said no on Discord's page, so REPLAY isn't connected."
-                    else "Discord didn't let the sign-in through (${outcome.error.take(40)}). Try again.",
-                )
+                _login.value = DiscordLogin.Failed(messageFor(DiscordOAuthError.of(outcome.error), outcome.error))
             }
             DiscordCallbackCheck.Duplicate -> Unit
             DiscordCallbackCheck.TransactionMissing -> _login.value = DiscordLogin.Failed(
@@ -165,13 +157,16 @@ class DiscordAuth @Inject constructor(
             )
             if (!reply.ok) {
                 // Discord's error code only (invalid_grant and the like); the reply never holds a token when it fails
-                Timber.tag(LogTag).w("Discord token exchange refused: HTTP ${reply.code} ${DiscordTokenReply.errorCode(reply.body)}")
-                _login.value = DiscordLogin.Failed("Discord didn't accept that sign-in. Tap Link Discord Account to try again.")
+                val code = DiscordTokenReply.errorCode(reply.body)
+                Timber.tag(LogTag).w("Discord token exchange refused: HTTP ${reply.code} $code")
+                _login.value = DiscordLogin.Failed(messageFor(DiscordOAuthError.of(code), code))
                 return
             }
             val token = saveTokens(reply.body)
-            val profile = DiscordProfile.fetch(token)
-            context.dataStore.edit { it[DiscordProfileKey] = profile.toJson() }
+            // the link is made once the tokens are kept; the name and picture are a nicety, fetched again later if this fails
+            runCatching { DiscordProfile.fetch(token) }
+                .onSuccess { profile -> context.dataStore.edit { it[DiscordProfileKey] = profile.toJson() } }
+                .onFailure { Timber.tag(LogTag).w("Discord profile not read yet (${it.javaClass.simpleName})") }
             _login.value = DiscordLogin.Idle
         } catch (e: CancellationException) {
             throw e
@@ -190,6 +185,19 @@ class DiscordAuth @Inject constructor(
                 )
             }
         }
+    }
+
+    // what to tell the person for each kind of refusal Discord gives
+    private fun messageFor(error: DiscordOAuthError, code: String): String = when (error) {
+        DiscordOAuthError.AccessDenied -> "You said no on Discord's page, so REPLAY isn't connected."
+        DiscordOAuthError.InvalidScope ->
+            "Discord refused REPLAY's Rich Presence permission (invalid_scope). The REPLAY app needs the Discord Social SDK turned on in Discord's Developer Portal."
+        DiscordOAuthError.InvalidRedirect -> "Discord doesn't know REPLAY's sign-in address yet (invalid_redirect_uri). It has to be added in Discord's Developer Portal."
+        DiscordOAuthError.UnauthorizedClient -> "Discord won't let REPLAY sign in this way (${code.take(30)}). Public Client must be on in Discord's Developer Portal."
+        DiscordOAuthError.InvalidGrant -> "Discord didn't accept that sign-in (invalid_grant). Tap Link Discord Account to try again."
+        DiscordOAuthError.InvalidRequest -> "Discord refused the sign-in request (invalid_request). Tap Link Discord Account to try again."
+        DiscordOAuthError.ServerError -> "Discord had a problem just now. Try again in a moment."
+        DiscordOAuthError.Unknown -> "Discord didn't let the sign-in through (${code.take(40)}). Try again."
     }
 
     private suspend fun endTransactionFor(redirect: Uri) {
@@ -326,10 +334,7 @@ class DiscordAuth @Inject constructor(
         private const val LogTag = "DiscordAuth"
 
         val ClientId: String get() = BuildConfig.DISCORD_CLIENT_ID
-        val RedirectUri: String get() = "discord-$ClientId:/authorize/callback"
-
-        // the social layer presence scope is discord's own bundle for apps that show what the user is doing, any app can turn it on in the developer portal unlike the activities write scope on its own which needs discord's approval
-        private const val Scopes = "openid identify sdk.social_layer_presence"
+        val RedirectUri: String get() = DiscordOAuthRequest.redirectUri(ClientId)
 
         /** renew a little before Discord's deadline, so a long song never meets an expired token */
         private const val RenewEarlyMs = 10 * 60_000L

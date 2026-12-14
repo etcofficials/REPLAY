@@ -168,6 +168,122 @@ end to end. The next phone test will show which category fires, if any.
 `backup/CloudSignIn.kt` (Dropbox and OneDrive backup sign-in, inherited from Mochy) has the same "delete on resume"
 pattern and could fail the same way.
 
+## 5. Discord "invalid_scope" (after the redirect was registered)
+
+### What REPLAY sends (`DiscordOAuthRequest.authorizeUrl`, unit-tested)
+`https://discord.com/oauth2/authorize?client_id=1581739037344014497&response_type=code&redirect_uri=discord-1581739037344014497%3A%2Fauthorize%2Fcallback&scope=openid%20sdk.social_layer_presence%20identify&state=…&code_challenge=…&code_challenge_method=S256`
+
+### Root cause
+- **The redirect URI works now.** Discord sent `error=invalid_scope` back to REPLAY's own callback, which it does
+  only for a registered redirect.
+- **`openid` was already being sent.** The earlier build sent `openid identify sdk.social_layer_presence`.
+  - `openid` and `identify` are standard scopes that any application may request.
+  - `sdk.social_layer_presence` is granted only to an application that **has the Discord Social SDK enabled**.
+- **So the refused scope is `sdk.social_layer_presence`**, and the fix is in Discord's Developer Portal, not in the
+  scope string.
+- **Not confirmed from Discord's side:** Discord's public application information shows no Social SDK flag, so this
+  can't be read from the PC. The error's meaning, and that the other two scopes are always allowed, are what point
+  here.
+
+### What to do in the Developer Portal (REPLAY app, ID 1581739037344014497)
+1. Open **Discord Social SDK** in the left menu, then **Getting Started**.
+2. Fill in the short form and submit it. This enables the Social SDK for the application.
+3. On the same page or the **OAuth2** page, check the Social SDK settings are saved.
+4. Leave **OAuth2 → Public Client** on.
+5. Leave the redirect `discord-1581739037344014497:/authorize/callback` as it is.
+
+Then tap **Link Discord Account** again. No new APK is needed for this step.
+
+### Code changes
+- **The authorize URL is built by `DiscordOAuthRequest`**, plain Kotlin and unit-tested:
+  - scopes are Discord's documented default for Social SDK presence (`openid sdk.social_layer_presence`) plus
+    `identify`, which `/users/@me` needs for the name and picture;
+  - spaces are encoded as `%20`, the redirect exactly as registered;
+  - the PKCE S256 challenge is checked against RFC 7636's own example.
+- **Discord's errors have their own categories (`DiscordOAuthError`)**, each with a message that says what to do:
+  - access denied;
+  - **invalid scope** (says the Social SDK must be on);
+  - invalid redirect, invalid request;
+  - unauthorized client (Public Client off), invalid grant;
+  - server error.
+  - The same applies to token-exchange errors.
+- **A link no longer fails over the profile.** It's made once the tokens are kept. If the name and picture can't be
+  read just then, they're fetched again when the Discord page opens.
+- **The log records only the request's scopes and redirect**, never state, verifier, code or token.
+
+### Tests
+`DiscordOAuthTransactionsTest`: 18 tests. The 5 new ones cover:
+- scope construction, with `openid` present and no duplicates;
+- `%20` encoding;
+- redirect preservation, client ID and response type;
+- PKCE S256 with the verifier never sent;
+- error categories, with an `invalid_scope` callback classed as a denial.
+
+### Still needs a real test
+- Linking with your Discord account on the phone, after the Social SDK is enabled.
+- Rich Presence appearing on your Discord profile while music plays, and clearing on pause or stop.
+- Disconnecting, restarting the app with the link kept, and cancelling.
+
+## 6. Rich Presence through the Discord app (Social SDK 1.10+, no sign-in)
+
+### What Discord's documentation says
+From the pages on docs.discord.com: setting-rich-presence, mobile, using-c++, account-linking-on-mobile.
+- **Android works without authentication:** "Rich Presence via RPC … is supported on desktop, and on Android (from
+  Social SDK 1.10+)". "Rich Presence can be set without authentication." It goes "directly … through RPC" to the
+  Discord app: no OAuth, no account linking.
+- **The Discord app is required:** "on Android — the Discord app must be installed and signed in". There's no
+  presence on phones without it.
+- **Three calls:** `Client::SetApplicationId`, build an `Activity`, `Client::UpdateRichPresence` (no `Connect()`).
+- **Fields:**
+  - type (Listening is allowed; Discord recommends Playing for games);
+  - name, details, state, details URL;
+  - large and small image as **external https URLs** (1024×1024 recommended);
+  - start and end timestamps **in seconds**;
+  - up to 2 buttons.
+- **Getting the SDK:** "Fill out the form … Click Submit and the Social SDK will be enabled for your application.
+  Once enabled, you'll find binaries for the Social SDK under Downloads." **So the Getting Started form is still
+  required.** It only unlocks the binaries; no approval wait is described.
+- **What it is:** a native library (`discord_partner_sdk.aar`, used from C++ through Prefab), with one Java setup call
+  (`DiscordSocialSdkInit.setEngineActivity`). No plain Kotlin API is documented.
+
+### What's implemented (switched on when the SDK file is present)
+- **`discord/SocialSdkPresence.kt`:**
+  - loads the bridge;
+  - checks the Discord app is installed (manifest `<queries>` for `com.discord`);
+  - makes the setup call from `MainActivity`;
+  - runs all native work on one dedicated thread;
+  - pumps the SDK's callbacks only while a presence is up (every second) or a call is waiting (every quarter
+    second), and for two seconds after a clear. **Nothing runs when nothing is playing.**
+- **`app/src/main/cpp/discord/replay_discord.cpp`** (JNI, C++20): `SetApplicationId`, then an `Activity` with type,
+  name, details, details URL, state, large and small image URLs and texts, start and end seconds, then
+  `UpdateRichPresence` with a result callback, `ClearRichPresence` and `RunCallbacks`.
+- **`DiscordPresence`** routes each update:
+  - through the Discord app when it can (SDK in the build, app installed);
+  - through the signed-in route if Discord refused that one and the person is signed in.
+  - Everything the existing pipeline does carries over:
+    - song and artist (with the privacy switches);
+    - cover, or REPLAY's logo, as an https URL;
+    - timestamps;
+    - updates on track change, seek, pause and resume;
+    - a paused song kept briefly, then cleared;
+    - clearing on stop or when switched off;
+    - Discord's update rate limit.
+- **Discord settings page:** the switch works without signing in when the app route is available.
+- **Build wiring:** `app/build.gradle.kts` and `CMakeLists.txt` switch everything on only when
+  `third_party/discord_social_sdk/discord_partner_sdk.aar` exists, which also sets `BuildConfig.DISCORD_SOCIAL_SDK`.
+  The `.aar` is git-ignored.
+- **The existing sign-in (OAuth) stays** as the other route.
+
+### Not verified (and why)
+- **The bridge hasn't been compiled yet.** It's written against the calls in Discord's documentation, but the SDK's
+  header (`discordpp.h`) only comes with the download. Any difference in names is fixed when the SDK arrives.
+- **Builds without the SDK** compile and behave as before: the route reports unavailable.
+- **Needs a phone:** presence appearing (Discord app installed and signed in, music playing, pause, resume, stop).
+- **Licence:** REPLAY is GPL-3.0 and the SDK is closed. Read Discord's SDK terms at download; bundling may need the
+  copyright holders' permission.
+- **Art Assets and the Rich Presence Visualizer** (Developer Portal) were noted as references. The Visualizer is only
+  a preview. REPLAY sends the cover as an external URL, so no uploaded assets are needed.
+
 ## Supabase changes (applied to the live project)
 - **Migration `20261217000000_etc_username_status.sql`:** `etc_username_status(name)` returns `invalid`, `reserved`,
   `taken` or `available`. It's executable by anon, authenticated and service_role, with `search_path` fixed.

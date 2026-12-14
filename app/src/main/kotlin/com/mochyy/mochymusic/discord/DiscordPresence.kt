@@ -80,8 +80,14 @@ class DiscordPresence @Inject constructor(
     // the sign-in as the status loop last saw it, so the service can skip presence work while discord is off
     @Volatile private var signedInNow = false
 
+    /**
+     * ETC Labs: whether the status can go through the Discord app on this phone instead (Discord's Social SDK, no
+     * sign-in needed): the SDK is in this build, the app is installed and REPLAY's Discord application is set
+     */
+    fun viaDiscordApp(): Boolean = auth.isConfigured && SocialSdkPresence.usable(context)
+
     val isActive: Boolean
-        get() = auth.isConfigured && signedInNow && settings.value.enabled
+        get() = auth.isConfigured && (signedInNow || viaDiscordApp()) && settings.value.enabled
 
     /** goes up when something outside the flows wants the status looked at again */
     private val nudges = MutableStateFlow(0)
@@ -141,7 +147,7 @@ class DiscordPresence @Inject constructor(
             Triple(signedIn, settings, track)
         }.collectLatest { (signedIn, settings, track) ->
             when {
-                !auth.isConfigured || !signedIn || !settings.enabled -> {
+                !auth.isConfigured || !(signedIn || viaDiscordApp()) || !settings.enabled -> {
                     hide()
                     _connection.value = PresenceConnection.Off
                 }
@@ -183,6 +189,11 @@ class DiscordPresence @Inject constructor(
         if (!worthSending(activity, lastSent)) return
 
         waitForTurn(refreshSeconds)
+        // ETC Labs: through the Discord app when it can (no sign-in); the signed-in route if Discord refused that one
+        if (viaDiscordApp() && (SocialSdkPresence.lastResult != false || !signedInNow)) {
+            sendViaDiscordApp(activity)
+            return
+        }
         val live = connect() ?: return
         val token = auth.accessToken() ?: return
         val (large, small) = assetsFor(activity, token)
@@ -299,7 +310,44 @@ class DiscordPresence @Inject constructor(
         }
     }
 
+    /**
+     * ETC Labs: the status through the Discord app (Social SDK): song and artist, the cover as its https address (or
+     * REPLAY's logo), and the song's times in seconds. Discord answers asynchronously; the status line follows it.
+     */
+    private suspend fun sendViaDiscordApp(activity: PresenceActivity) {
+        val appId = DiscordAuth.ClientId.toLongOrNull() ?: return
+        val large = candidatesFor(activity.largeImage).firstOrNull { it.startsWith("https://") } ?: PresenceImages.LogoUrl
+        val small = candidatesFor(activity.smallImage).firstOrNull { it.startsWith("https://") }
+        _connection.value = PresenceConnection.Connecting
+        SocialSdkPresence.show(
+            applicationId = appId,
+            type = activity.kind.discordType,
+            name = activity.name,
+            details = activity.details,
+            detailsUrl = activity.detailsUrl,
+            state = activity.state,
+            largeImage = large,
+            largeText = activity.largeText,
+            smallImage = small,
+            smallText = activity.smallText,
+            startSeconds = (activity.startMs ?: 0L) / 1000L,
+            endSeconds = (activity.endMs ?: 0L) / 1000L,
+        )
+        lastSent = Sent(activity, large, small)
+        recentSends.addLast(System.currentTimeMillis())
+        // Discord's answer comes through the SDK's callbacks within a moment
+        scope.launch {
+            delay(2_000L)
+            _connection.value = when (SocialSdkPresence.lastResult) {
+                true -> PresenceConnection.Live
+                false -> PresenceConnection.Retrying.also { lastSent = null }
+                null -> PresenceConnection.Connecting
+            }
+        }
+    }
+
     private suspend fun hide() {
+        SocialSdkPresence.clear()
         lastSent = null
         val current = gatewayLock.withLock { gateway.also { gateway = null } } ?: return
         // clear first: closing alone can leave the old song up for a minute

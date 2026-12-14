@@ -41,19 +41,25 @@ class UsernameRulesTest {
     fun reservedNamesMatchRegisteredOnes() {
         // the phone's list (checked offline, as typed) must be REPLAY Cloud's list (etc_reserved_usernames), or setup
         // would call a name reserved that the server would accept, or the other way round
-        val sql = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "supabase/migrations/20261214000000_etc_account.sql") }
-            .first { it.exists() }
-            .readText()
+        val migrations = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "supabase/migrations") }
+            .first { it.isDirectory }
+        val sql = migrations.resolve("20261214000000_etc_account.sql").readText()
         val insert = sql.substringAfter("insert into public.etc_reserved_usernames (username_key) values").substringBefore(";")
-        val server = Regex("""\('([^']+)'\)""").findAll(insert).map { it.groupValues[1] }.toSet()
+        // names later migrations took off the list
+        val removed = migrations.listFiles().orEmpty().filter { it.name.endsWith(".sql") }.flatMap { file ->
+            Regex("""delete from public\.etc_reserved_usernames where username_key = '([^']+)'""").findAll(file.readText()).map { it.groupValues[1] }.toList()
+        }.toSet()
+        val server = Regex("""\('([^']+)'\)""").findAll(insert).map { it.groupValues[1] }.toSet() - removed
         assertTrue("found the server's list", server.size > 10)
         for (name in server) {
             // "me" and "you" are refused for their length before the list is looked at
             if (name.length >= UsernameRules.MinLength) assertEquals(name, UsernameProblem.Reserved, UsernameRules.check(name))
             else assertTrue(name, UsernameRules.check(name) != null)
         }
-        assertEquals(UsernameProblem.Reserved, UsernameRules.check("etcofficials"))
+        // ETC Labs' own handle is registrable again, on the server and in the app
+        assertTrue("etcofficials no longer reserved on the server", "etcofficials" !in server)
+        assertNull(UsernameRules.check("etcofficials"))
     }
 
     @Test
