@@ -408,6 +408,8 @@ val DiscordProfileKey = stringPreferencesKey("discordProfile")
 /** a login started in the browser, kept on disk in case Android closes Mochy meanwhile */
 val DiscordLoginStateKey = stringPreferencesKey("discordLoginState")
 val DiscordLoginVerifierKey = stringPreferencesKey("discordLoginVerifier")
+// ETC Labs: hashes of the last few finished sign-in states, so a repeated callback is known as a duplicate
+val DiscordLoginDoneKey = stringPreferencesKey("discordLoginDone")
 
 val EnableDiscordRPCKey = booleanPreferencesKey("discordRPCEnable")
 val DiscordActivityTypeKey = stringPreferencesKey("discordActivityType")

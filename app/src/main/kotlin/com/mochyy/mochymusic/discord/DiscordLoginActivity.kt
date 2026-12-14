@@ -13,7 +13,8 @@ import dagger.hilt.android.EntryPointAccessors
 class DiscordLoginActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handle(intent)
+        // recreated (a configuration change) with the same intent: it was handled the first time
+        if (savedInstanceState == null) handle(intent) else finish()
     }
 
     override fun onNewIntent(intent: Intent) {

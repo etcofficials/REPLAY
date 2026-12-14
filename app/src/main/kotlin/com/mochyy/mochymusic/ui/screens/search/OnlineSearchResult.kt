@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -172,6 +174,13 @@ fun OnlineSearchResult(
         mutableStateOf(TextFieldValue(viewModel.query, TextRange(viewModel.query.length)))
     }
     var searchActive by rememberSaveable { mutableStateOf(false) }
+    // REPLAY: the Lyrics tab, answered by LRCLIB's lyrics search instead of the catalogue
+    var lyricsTab by rememberSaveable { mutableStateOf(false) }
+    val lyricsResults by androidx.compose.runtime.produceState<LyricsResults>(LyricsResults.Loading, lyricsTab, viewModel.query) {
+        if (!lyricsTab) return@produceState
+        value = LyricsResults.Loading
+        value = LyricsSearch.search(viewModel.query)?.let { LyricsResults.Ready(it) } ?: LyricsResults.Failed
+    }
     val suggestionViewModel: com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel = hiltViewModel()
     val suggestionState by suggestionViewModel.viewState.collectAsState()
     val activeListState = rememberLazyListState()
@@ -297,6 +306,10 @@ fun OnlineSearchResult(
                     bottom = bottomInset + 24.dp,
                 ),
             ) {
+                if (lyricsTab) {
+                    lyricsResultItems(lyricsResults) { match -> submit("${match.track} ${match.artist}") }
+                    return@LazyColumn
+                }
                 if (activeServiceName != null) {
                     val result = serviceResult
                     if (viewModel.serviceSearching && result == null) {
@@ -636,7 +649,7 @@ fun OnlineSearchResult(
                     )
                     .padding(top = statusTop + SearchTopClearance - 4.dp, bottom = 14.dp),
             ) {
-                SearchHeaderRows(viewModel, activeCategories, selectedIndex)
+                SearchHeaderRows(viewModel, activeCategories, selectedIndex, lyricsTab = lyricsTab, showLyrics = activeServiceName == null) { lyricsTab = it }
             }
         } else {
             if (searchActive) {
@@ -680,7 +693,7 @@ fun OnlineSearchResult(
                     )
                 },
                 below = if (searchActive) null else {
-                    { SearchHeaderRows(viewModel, activeCategories, selectedIndex) }
+                    { SearchHeaderRows(viewModel, activeCategories, selectedIndex, lyricsTab = lyricsTab, showLyrics = activeServiceName == null) { lyricsTab = it } }
                 },
             ) {
                 SearchField(
@@ -827,98 +840,79 @@ private fun TopResultCard(
             .joinToString("  •  ")
     }
 
+    // a wide emerald card: the artwork, the title and its details, a green play button, a curve of green light along
+    // the bottom and a ginkgo sprig in the corner (ETC Labs' results design)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = SearchHorizontalPadding)
-            .clip(RoundedCornerShape(16.dp))
-            .background(SearchColors.Tile)
-            .searchCardBorder(16.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF123227), SearchColors.Tile, Color(0xFF0A1913))))
+            .border(1.dp, SearchColors.Edge, RoundedCornerShape(22.dp))
+            .drawBehind {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width * 0.45f, size.height)
+                    cubicTo(size.width * 0.62f, size.height * 0.62f, size.width * 0.8f, size.height * 0.95f, size.width, size.height * 0.55f)
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(p, Brush.verticalGradient(listOf(SearchColors.Accent.copy(alpha = 0.22f), SearchColors.Accent.copy(alpha = 0.04f))))
+            }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-
-        if (item.thumbnail != null) {
-            AsyncImage(
-                model = item.thumbnail?.resize(256, 256),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        alpha = 0.55f
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            renderEffect = com.mochyy.mochymusic.ui.component.BlurEffectCache.get(
-                                70f,
-                                android.graphics.Shader.TileMode.CLAMP
-                            )
-                        }
-                    },
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.35f),
-                            0.55f to Color.Black.copy(alpha = 0.62f),
-                            1f to Color.Black.copy(alpha = 0.88f),
-                        )
-                    )
-            )
-        }
-
-        Column(modifier = Modifier.padding(16.dp)) {
-        SearchArtwork(
-            url = item.thumbnail,
-            size = 108.dp,
-            circle = item is ArtistItem,
-            corner = 8.dp,
-            sharedElementKey = com.mochyy.mochymusic.ui.component.coverTransitionKey(item),
+        com.mochyy.mochymusic.etc.art.LeafCluster(
+            listOf(
+                com.mochyy.mochymusic.etc.art.Leaf(0.86f, 0.62f, 40.dp, -50f, com.mochyy.mochymusic.etc.art.LeafKind.Ginkgo, Color(0xFF9BE7B0), Color(0xFF1E6B45), 0.1f),
+                com.mochyy.mochymusic.etc.art.Leaf(0.95f, 0.50f, 34.dp, 15f, com.mochyy.mochymusic.etc.art.LeafKind.Ginkgo, Color(0xFF7FD69A), Color(0xFF175A3A), 0.6f),
+            ),
+            Modifier.matchParentSize(),
+            alpha = { 0.85f },
         )
-        Spacer(modifier = Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            SearchArtwork(
+                url = item.thumbnail,
+                size = 104.dp,
+                circle = item is ArtistItem,
+                corner = 14.dp,
+                sharedElementKey = com.mochyy.mochymusic.ui.component.coverTransitionKey(item),
+            )
+            Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                     color = SearchColors.Primary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     color = SearchColors.Secondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-
             if (item !is ArtistItem) {
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(50.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(SearchColors.TileHigh)
+                        .border(1.5.dp, SearchColors.Accent.copy(alpha = if (isActive) 1f else 0.6f), CircleShape)
                         .clickable(onClick = onClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(
-                            if (isActive && isPlaying) R.drawable.ic_untitled_pause else R.drawable.play
-                        ),
+                        painter = painterResource(if (isActive && isPlaying) R.drawable.ic_untitled_pause else R.drawable.play),
                         contentDescription = null,
-                        tint = Color.Black,
+                        tint = SearchColors.Primary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
             }
-        }
         }
     }
 }
@@ -1009,8 +1003,9 @@ private fun ResultRow(
         ) {
             SearchArtwork(
                 url = item.thumbnail,
-                size = 46.dp,
+                size = 54.dp,
                 circle = item is ArtistItem,
+                corner = 10.dp,
                 sharedElementKey = com.mochyy.mochymusic.ui.component.coverTransitionKey(item),
             )
             Spacer(modifier = Modifier.width(14.dp))
@@ -1022,7 +1017,7 @@ private fun ResultRow(
                         fontWeight = FontWeight.SemiBold,
                     ),
 
-                    color = if (isActive) Color(0xFF7FD1FF) else SearchColors.Primary,
+                    color = if (isActive) SearchColors.Accent else SearchColors.Primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1035,6 +1030,26 @@ private fun ResultRow(
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
+            if (item is SongItem) {
+                // play (or pause, on the song that's playing), as in ETC Labs' results design
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(SearchColors.TileHigh)
+                        .border(1.dp, if (isActive) SearchColors.Accent else SearchColors.Edge, CircleShape)
+                        .clickable(onClick = onClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(if (isActive) R.drawable.ic_untitled_pause else R.drawable.play),
+                        contentDescription = null,
+                        tint = SearchColors.Primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             SearchOverflowDots(onClick = onMenu)
         }
     }
@@ -1343,6 +1358,9 @@ private fun SearchHeaderRows(
     viewModel: OnlineSearchViewModel,
     categories: List<Pair<Int, com.mochyy.mochymusic.module.catalog.SearchFilter?>>,
     selectedIndex: Int,
+    lyricsTab: Boolean = false,
+    showLyrics: Boolean = false,
+    onLyrics: (Boolean) -> Unit = {},
 ) {
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         val sources = viewModel.sources
@@ -1353,10 +1371,19 @@ private fun SearchHeaderRows(
                 onSelect = { index -> viewModel.selectSource(sources[index].first) },
             )
         }
+        // REPLAY: Lyrics sits after the catalogue's kinds of result
+        val labels = categories.map { stringResource(it.first) } + if (showLyrics) listOf(stringResource(R.string.search_category_lyrics)) else emptyList()
         SearchCategoryRow(
-            categories = categories.map { stringResource(it.first) },
-            selectedIndex = selectedIndex,
-            onSelect = { index -> viewModel.filter.value = categories[index].second },
+            categories = labels,
+            selectedIndex = if (lyricsTab) categories.size else selectedIndex,
+            onSelect = { index ->
+                if (index >= categories.size) {
+                    onLyrics(true)
+                } else {
+                    onLyrics(false)
+                    viewModel.filter.value = categories[index].second
+                }
+            },
         )
     }
 }

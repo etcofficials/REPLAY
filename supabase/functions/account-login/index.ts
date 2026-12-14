@@ -1,6 +1,6 @@
 // account-login: signs in to an ETC Account with a username and password (ETC Labs, for REPLAY, GPL-3.0).
 //
-// POST { username, password } -> 200 { access_token, refresh_token, expires_in, user, username, replay_id }
+// POST { username, password } -> 200 { access_token, refresh_token, expires_in, user, username, replay_id, joined_on }
 //                              -> 401 { error: "wrong_credentials" }   (the same answer for an unknown name or a wrong password)
 //                              -> 429 { error: "rate_limited" }        (10 failures for a username in 15 minutes)
 // The username is turned into the account's sign-in email here, on the server, so no client can find out an
@@ -25,6 +25,7 @@ Deno.serve(async (req) => {
   await recordAttempt(db, key, "login", session != null);
   if (!session || !account) return json(401, { error: "wrong_credentials" });
 
-  const { data: profile } = await db.from("etc_profiles").select("username, replay_id").eq("user_id", account.userId).maybeSingle();
-  return json(200, { ...session, username: profile?.username ?? username, replay_id: profile?.replay_id ?? null });
+  // the account's identity as REPLAY Cloud keeps it, so a phone signing in shows the same name, REPLAY ID and join date
+  const { data: profile } = await db.from("etc_profiles").select("username, replay_id, joined_on").eq("user_id", account.userId).maybeSingle();
+  return json(200, { ...session, username: profile?.username ?? username, replay_id: profile?.replay_id ?? null, joined_on: profile?.joined_on ?? null });
 });

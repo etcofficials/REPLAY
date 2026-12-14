@@ -33,6 +33,8 @@ export function passwordProblem(raw: unknown): string | null {
   if (typeof raw !== "string") return "missing";
   if (raw.length < 8) return "too_short";
   if (raw.length > 128) return "too_long";
+  // a space typed by accident at either end would make the password impossible to type back; inside it is fine
+  if (raw !== raw.trim()) return "edge_spaces";
   return null;
 }
 

@@ -303,3 +303,7 @@ internal fun searchSettings(context: Context, query: String): List<SettingsEntry
             it.page.contains(q, ignoreCase = true)
     }
 }
+
+/** the settings search for REPLAY's Settings page: each hit's title (also its highlight key), its page and its route */
+internal fun searchSettingsPublic(context: Context, query: String): List<Triple<String, String, String>> =
+    searchSettings(context, query).map { Triple(it.highlightKey, it.page, it.route) }

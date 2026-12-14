@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mochyy.mochymusic.BuildConfig
 import com.mochyy.mochymusic.constants.DiscordAccessTokenKey
+import com.mochyy.mochymusic.constants.DiscordLoginDoneKey
 import com.mochyy.mochymusic.constants.DiscordLoginStateKey
 import com.mochyy.mochymusic.constants.DiscordLoginVerifierKey
 import com.mochyy.mochymusic.constants.DiscordProfileKey
@@ -32,13 +33,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.contentOrNull
 import timber.log.Timber
-import java.security.MessageDigest
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -59,7 +55,6 @@ class DiscordAuth @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshing = Mutex()
-    private val json = Json { ignoreUnknownKeys = true }
 
     private val _login = MutableStateFlow<DiscordLogin>(DiscordLogin.Idle)
     val login: StateFlow<DiscordLogin> = _login.asStateFlow()
@@ -75,13 +70,18 @@ class DiscordAuth @Inject constructor(
         .distinctUntilChanged()
         .map { DiscordProfile.fromJson(it) }
 
-    // the page to send the user to, the check value and the pkce verifier are saved first since android may close mochy while the browser is in front
+    // callbacks being handled right now, so the same one arriving twice is only handled once
+    private val handling = Mutex()
+
+    // the page to send the user to; the state and the pkce verifier are saved (sealed) first, since android may close
+    // REPLAY while the browser is in front. Each sign-in is its own transaction (DiscordOAuthTransactions)
     suspend fun loginUri(): Uri {
         val state = Pkce.randomCode(24)
         val verifier = Pkce.randomCode(64)
+        val started = DiscordTransaction(state, verifier, System.currentTimeMillis())
         context.dataStore.edit {
-            it[DiscordLoginStateKey] = "${System.currentTimeMillis()}|$state"
-            it[DiscordLoginVerifierKey] = verifier
+            it[DiscordLoginStateKey] = DiscordOAuthTransactions.encode(DiscordOAuthTransactions.begin(pending(it), started))
+            it.remove(DiscordLoginVerifierKey)
         }
         _login.value = DiscordLogin.InBrowser
         return Uri.parse("https://discord.com/oauth2/authorize").buildUpon()
@@ -100,43 +100,57 @@ class DiscordAuth @Inject constructor(
         scope.launch { finish(redirect) }
     }
 
-    /** The user came back from the browser, ready or not. */
-    suspend fun finish(redirect: Uri) {
+    /**
+     * Discord's callback. It's matched to the transaction it belongs to; only the category of a refusal is logged,
+     * never the code, state, verifier or tokens. The transaction stays until the token exchange is done, so the
+     * verifier is there for it, and is then ended either way (a code works only once). The same callback twice (an
+     * activity recreated, a link opened again) is recognised and ignored.
+     */
+    suspend fun finish(redirect: Uri): Unit = handling.withLock {
         val prefs = context.dataStore.data.first()
-        val storedState = prefs[DiscordLoginStateKey]
-        val verifier = prefs[DiscordLoginVerifierKey]
-        val (createdAt, expectedState) = parsePendingState(storedState)
-        val expired = createdAt > 0L && System.currentTimeMillis() - createdAt > OAuthStateTtlMs
-        val givenState = redirect.getQueryParameter("state")
-        // a link that doesn't belong to the login we started is ignored without aborting an active login
-        if (expectedState == null || verifier == null || expired || givenState == null ||
-            !MessageDigest.isEqual(expectedState.toByteArray(Charsets.UTF_8), givenState.toByteArray(Charsets.UTF_8))
-        ) {
-            if (expired) {
-                context.dataStore.edit {
-                    it.remove(DiscordLoginStateKey)
-                    it.remove(DiscordLoginVerifierKey)
-                }
+        val now = System.currentTimeMillis()
+        val outcome = DiscordOAuthTransactions.check(
+            pending = pending(prefs),
+            completed = DiscordOAuthTransactions.decodeCompleted(prefs[DiscordLoginDoneKey]),
+            now = now,
+            state = redirect.getQueryParameter("state"),
+            code = redirect.getQueryParameter("code"),
+            error = redirect.getQueryParameter("error"),
+        )
+        Timber.tag(LogTag).i("Discord callback: ${outcome.javaClass.simpleName}")
+        when (outcome) {
+            is DiscordCallbackCheck.Accepted -> exchange(outcome)
+            is DiscordCallbackCheck.Denied -> {
+                endTransactionFor(redirect)
+                _login.value = DiscordLogin.Failed(
+                    if (outcome.error == "access_denied") "You said no on Discord's page, so REPLAY isn't connected."
+                    else "Discord didn't let the sign-in through (${outcome.error.take(40)}). Try again.",
+                )
             }
-            _login.value = DiscordLogin.Failed("That sign-in link had expired. Try logging in again.")
-            return
-        }
-        context.dataStore.edit {
-            it.remove(DiscordLoginStateKey)
-            it.remove(DiscordLoginVerifierKey)
-        }
-        val code = redirect.getQueryParameter("code")
-        if (code == null) {
-            _login.value = DiscordLogin.Failed(
-                if (redirect.getQueryParameter("error") == "access_denied") {
-                    "You said no on Discord's page, so REPLAY isn't connected."
-                } else {
-                    "Discord didn't let the sign-in through. Try again."
-                },
+            DiscordCallbackCheck.Duplicate -> Unit
+            DiscordCallbackCheck.TransactionMissing -> _login.value = DiscordLogin.Failed(
+                "REPLAY wasn't expecting that Discord sign-in. Tap Link Discord Account to start again.",
             )
-            return
+            DiscordCallbackCheck.Expired -> {
+                context.dataStore.edit { it[DiscordLoginStateKey] = DiscordOAuthTransactions.encode(DiscordOAuthTransactions.live(pending(it), now)) }
+                _login.value = DiscordLogin.Failed("That sign-in took longer than 15 minutes and expired. Tap Link Discord Account to try again.")
+            }
+            DiscordCallbackCheck.StateMismatch -> _login.value = DiscordLogin.Failed(
+                "That Discord sign-in didn't match the one REPLAY started. Tap Link Discord Account to try again.",
+            )
+            DiscordCallbackCheck.VerifierMissing -> {
+                endTransactionFor(redirect)
+                _login.value = DiscordLogin.Failed("REPLAY lost track of that sign-in. Tap Link Discord Account to try again.")
+            }
+            DiscordCallbackCheck.Malformed -> _login.value = DiscordLogin.Failed(
+                "Discord's answer was incomplete. Tap Link Discord Account to try again.",
+            )
         }
+        Unit
+    }
 
+    // the code for tokens, with the verifier of the transaction it belongs to
+    private suspend fun exchange(accepted: DiscordCallbackCheck.Accepted) {
         _login.value = DiscordLogin.Finishing
         try {
             val reply = DiscordHttp.postForm(
@@ -144,35 +158,68 @@ class DiscordAuth @Inject constructor(
                 mapOf(
                     "client_id" to ClientId,
                     "grant_type" to "authorization_code",
-                    "code" to code,
+                    "code" to accepted.code,
                     "redirect_uri" to RedirectUri,
-                    "code_verifier" to verifier,
+                    "code_verifier" to accepted.transaction.verifier,
                 ),
             )
-            check(reply.ok) { "token exchange failed: HTTP ${reply.code} ${reply.body.take(200)}" }
+            if (!reply.ok) {
+                // Discord's error code only (invalid_grant and the like); the reply never holds a token when it fails
+                Timber.tag(LogTag).w("Discord token exchange refused: HTTP ${reply.code} ${DiscordTokenReply.errorCode(reply.body)}")
+                _login.value = DiscordLogin.Failed("Discord didn't accept that sign-in. Tap Link Discord Account to try again.")
+                return
+            }
             val token = saveTokens(reply.body)
             val profile = DiscordProfile.fetch(token)
             context.dataStore.edit { it[DiscordProfileKey] = profile.toJson() }
             _login.value = DiscordLogin.Idle
         } catch (e: CancellationException) {
             throw e
+        } catch (e: IOException) {
+            Timber.tag(LogTag).w("Discord sign-in: network error (${e.javaClass.simpleName})")
+            _login.value = DiscordLogin.Failed("Couldn't reach Discord to finish signing in. Check your connection and try again.")
         } catch (e: Exception) {
-            Timber.tag(LogTag).w(e, "Discord sign-in didn't finish")
-            _login.value = DiscordLogin.Failed("Couldn't finish signing in to Discord. Check your connection and try again.")
+            Timber.tag(LogTag).w("Discord sign-in didn't finish (${e.javaClass.simpleName})")
+            _login.value = DiscordLogin.Failed("Couldn't finish signing in to Discord. Try again.")
+        } finally {
+            // a code works once, so the transaction ends either way; its state is remembered to spot a repeat
+            context.dataStore.edit {
+                it[DiscordLoginStateKey] = DiscordOAuthTransactions.encode(DiscordOAuthTransactions.end(pending(it), accepted.transaction))
+                it[DiscordLoginDoneKey] = DiscordOAuthTransactions.encodeCompleted(
+                    DiscordOAuthTransactions.remember(DiscordOAuthTransactions.decodeCompleted(it[DiscordLoginDoneKey]), accepted.transaction),
+                )
+            }
         }
     }
 
-    /** The user closed the browser without finishing; the page goes back to its button. */
-    fun cancelWaiting() {
-        if (_login.value == DiscordLogin.InBrowser) {
-            _login.value = DiscordLogin.Idle
-            scope.launch {
-                context.dataStore.edit {
-                    it.remove(DiscordLoginStateKey)
-                    it.remove(DiscordLoginVerifierKey)
-                }
+    private suspend fun endTransactionFor(redirect: Uri) {
+        val state = redirect.getQueryParameter("state") ?: return
+        context.dataStore.edit { prefs ->
+            val list = pending(prefs)
+            list.firstOrNull { it.state == state }?.let { t ->
+                prefs[DiscordLoginStateKey] = DiscordOAuthTransactions.encode(DiscordOAuthTransactions.end(list, t))
+                prefs[DiscordLoginDoneKey] = DiscordOAuthTransactions.encodeCompleted(
+                    DiscordOAuthTransactions.remember(DiscordOAuthTransactions.decodeCompleted(prefs[DiscordLoginDoneKey]), t),
+                )
             }
         }
+    }
+
+    // the waiting transactions; one saved by an older build gets its verifier from the key it used then
+    private fun pending(prefs: Preferences): List<DiscordTransaction> {
+        val list = DiscordOAuthTransactions.decode(prefs[DiscordLoginStateKey])
+        val oldVerifier = prefs[DiscordLoginVerifierKey]
+        return if (oldVerifier != null) list.map { if (it.verifier.isEmpty()) it.copy(verifier = oldVerifier) else it } else list
+    }
+
+    /**
+     * Back in REPLAY without an answer yet: the page shows its button again. The transaction is NOT ended here.
+     * Discord's callback can land after REPLAY is in front again (the Discord app or the browser hands it over a moment
+     * later), and ending it here is what made those sign-ins fail as "expired". It ends when its callback is handled
+     * or after 15 minutes.
+     */
+    fun cancelWaiting() {
+        if (_login.value == DiscordLogin.InBrowser) _login.value = DiscordLogin.Idle
     }
 
     fun dismissProblem() {
@@ -266,16 +313,13 @@ class DiscordAuth @Inject constructor(
 
     /** Stores what Discord's token endpoint sent and returns the new access token. */
     private suspend fun saveTokens(body: String): String {
-        val reply = json.parseToJsonElement(body).jsonObject
-        val access = reply["access_token"]?.jsonPrimitive?.contentOrNull ?: error("no access token in Discord's reply")
-        val refresh = reply["refresh_token"]?.jsonPrimitive?.contentOrNull
-        val expiresIn = reply["expires_in"]?.jsonPrimitive?.longOrNull ?: 0L
+        val tokens = DiscordTokenReply.parse(body, System.currentTimeMillis())
         context.dataStore.edit {
-            it[DiscordAccessTokenKey] = access
-            if (refresh != null) it[DiscordRefreshTokenKey] = refresh
-            it[DiscordTokenExpiresAtKey] = if (expiresIn > 0) System.currentTimeMillis() + expiresIn * 1000 else 0L
+            it[DiscordAccessTokenKey] = tokens.access
+            tokens.refresh?.let { refresh -> it[DiscordRefreshTokenKey] = refresh }
+            it[DiscordTokenExpiresAtKey] = tokens.expiresAt
         }
-        return access
+        return tokens.access
     }
 
     companion object {
@@ -289,16 +333,6 @@ class DiscordAuth @Inject constructor(
 
         /** renew a little before Discord's deadline, so a long song never meets an expired token */
         private const val RenewEarlyMs = 10 * 60_000L
-        private const val OAuthStateTtlMs = 15 * 60_000L
-
-        private fun parsePendingState(raw: String?): Pair<Long, String?> {
-            if (raw.isNullOrBlank()) return 0L to null
-            val sep = raw.indexOf('|')
-            if (sep <= 0) return 0L to raw
-            val ts = raw.substring(0, sep).toLongOrNull() ?: return 0L to raw
-            val state = raw.substring(sep + 1).takeIf { it.isNotEmpty() } ?: return 0L to null
-            return ts to state
-        }
 
         private val LegacyKeys: List<Preferences.Key<*>> = listOf(
             "discordToken", "discordUsername", "discordName", "discordAvatar", "discordStatus",

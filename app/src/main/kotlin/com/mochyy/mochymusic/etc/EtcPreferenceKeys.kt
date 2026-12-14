@@ -23,6 +23,8 @@ val EtcLegalAcceptedAtKey = androidx.datastore.preferences.core.longPreferencesK
 val EtcProfileBirthDateKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_profile_birth_date")
 val EtcProfileLocationKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_profile_location")
 val EtcProfileAboutKey = androidx.datastore.preferences.core.stringPreferencesKey("etc_profile_about")
+// whether the birth date, age and location show on the profile page at all (off until the person turns it on)
+val EtcProfileShowDetailsKey = androidx.datastore.preferences.core.booleanPreferencesKey("etc_profile_show_details")
 
 // REPLAY Intelligence: personalised recommendations on/off, time of day as a signal, and autoplay continuity
 val EtcIntelEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("etc_intel_enabled")

@@ -23,6 +23,7 @@ import com.mochyy.mochymusic.constants.DataSyncIdKey
 import com.mochyy.mochymusic.constants.PageIdKey
 import com.mochyy.mochymusic.constants.DeeplApiKey
 import com.mochyy.mochymusic.constants.DiscordAccessTokenKey
+import com.mochyy.mochymusic.constants.DiscordLoginDoneKey
 import com.mochyy.mochymusic.constants.DiscordLoginStateKey
 import com.mochyy.mochymusic.constants.DiscordLoginVerifierKey
 import com.mochyy.mochymusic.constants.DiscordProfileKey
@@ -92,7 +93,7 @@ internal object TransferArchive {
     val LoginKeys: Set<String> = setOf(
         InnerTubeCookieKey, VisitorDataKey, DataSyncIdKey, AuthUserKey, PageIdKey, AccountNameKey, AccountEmailKey, AccountChannelHandleKey,
         DiscordAccessTokenKey, DiscordRefreshTokenKey, DiscordTokenExpiresAtKey, DiscordLoginStateKey,
-        DiscordLoginVerifierKey, DiscordProfileKey, EnableDiscordRPCKey,
+        DiscordLoginVerifierKey, DiscordLoginDoneKey, DiscordProfileKey, EnableDiscordRPCKey,
         LastFMSessionKey, LastFMUsernameKey, EnableLastFMScrobblingKey,
         LibreFmSessionKey, LibreFmUsernameKey, EnableLibreFmScrobblingKey,
         ListenBrainzTokenKey, ListenBrainzUsernameKey, EnableListenBrainzScrobblingKey,

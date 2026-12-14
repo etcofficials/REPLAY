@@ -30,8 +30,11 @@ sealed interface EtcSignIn {
     data class Failed(val message: String) : EtcSignIn
 }
 
-/** whether a username can be had in REPLAY Cloud, as the sign-up page shows it */
-enum class UsernameAvailability { NotChecked, Checking, Available, Taken, Offline }
+/**
+ * whether a username can be had in REPLAY Cloud, as the sign-up page shows it: Taken means an account has it (so it may
+ * be the person's own, and signing in is offered), Reserved that it's kept for REPLAY and ETC Labs
+ */
+enum class UsernameAvailability { NotChecked, Checking, Available, Taken, Reserved, Offline }
 
 /** a new account's recovery codes, to show once; REPLAY Cloud keeps only their hashes */
 data class NewAccount(val session: EtcSession, val recoveryCodes: List<String>)
@@ -50,11 +53,13 @@ data class EtcSession(
     val createdAt: String?,
     /** the account's REPLAY ID (11 digits) */
     val replayId: String? = null,
+    /** the day the account joined REPLAY, yyyy-mm-dd */
+    val joinedOn: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("access_token", accessToken).put("refresh_token", refreshToken).put("expires_at_ms", expiresAt)
         .put("user_id", userId).put("email", email).put("name", name).put("avatar_url", avatarUrl).put("created_at", createdAt)
-        .put("replay_id", replayId)
+        .put("replay_id", replayId).put("joined_on", joinedOn)
 
     companion object {
         fun fromJson(json: JSONObject) = EtcSession(
@@ -67,6 +72,7 @@ data class EtcSession(
             avatarUrl = json.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
             createdAt = json.optString("created_at").takeIf { it.isNotBlank() && it != "null" },
             replayId = json.optString("replay_id").takeIf { it.isNotBlank() && it != "null" },
+            joinedOn = json.optString("joined_on").takeIf { it.isNotBlank() && it != "null" },
         )
 
         /** a Supabase Auth token reply (or an account function's, which adds username and replay_id) */
@@ -88,6 +94,8 @@ data class EtcSession(
                 createdAt = user.optString("created_at").ifBlank { null },
                 replayId = reply.optString("replay_id").takeIf { it.isNotBlank() && it != "null" }
                     ?: trusted.optString("replay_id").takeIf { it.isNotBlank() } ?: previous?.replayId,
+                joinedOn = reply.optString("joined_on").takeIf { it.isNotBlank() && it != "null" }
+                    ?: trusted.optString("joined_on").takeIf { it.isNotBlank() && it != "null" } ?: previous?.joinedOn,
             )
         }
 
@@ -125,14 +133,32 @@ class EtcAccount @Inject constructor(
         if (_signIn.value is EtcSignIn.Failed) _signIn.value = EtcSignIn.Idle
     }
 
-    /** whether [username] is free in REPLAY Cloud; NotChecked in a build without it */
+    /**
+     * whether [username] is free in REPLAY Cloud, and if not, why: an account has it or it's reserved. REPLAY Cloud
+     * decides (etc_username_status); NotChecked in a build without it
+     */
     suspend fun usernameAvailability(username: String): UsernameAvailability {
         if (!isConfigured) return UsernameAvailability.NotChecked
+        if (UsernameRules.check(username) == UsernameProblem.Reserved) return UsernameAvailability.Reserved
         if (UsernameRules.check(username) != null) return UsernameAvailability.NotChecked
+        val body = JSONObject().put("p_username", username.trim()).toString()
         return try {
-            val reply = Supabase.call("POST", "/rest/v1/rpc/etc_username_available", body = JSONObject().put("p_username", username.trim()).toString())
-            if (!reply.ok) UsernameAvailability.Offline
-            else if (reply.body.trim() == "true") UsernameAvailability.Available else UsernameAvailability.Taken
+            val reply = Supabase.call("POST", "/rest/v1/rpc/etc_username_status", body = body)
+            when {
+                reply.ok -> when (reply.body.trim().trim('"')) {
+                    "available" -> UsernameAvailability.Available
+                    "reserved" -> UsernameAvailability.Reserved
+                    "taken" -> UsernameAvailability.Taken
+                    else -> UsernameAvailability.NotChecked
+                }
+                // a REPLAY Cloud from before etc_username_status only says yes or no
+                reply.code == 404 -> {
+                    val old = Supabase.call("POST", "/rest/v1/rpc/etc_username_available", body = body)
+                    if (!old.ok) UsernameAvailability.Offline
+                    else if (old.body.trim() == "true") UsernameAvailability.Available else UsernameAvailability.Taken
+                }
+                else -> UsernameAvailability.Offline
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -205,10 +231,12 @@ class EtcAccount @Inject constructor(
 
     // what the account functions' error codes mean, in plain words
     private fun problemText(code: String, status: Int): String = when {
-        code == "username_taken" -> "That username is taken. Try another."
+        code == "username_taken" -> "That username already has a REPLAY account. If it's yours, sign in instead."
+        code == "username_reserved" -> "That name is reserved for REPLAY and ETC Labs. Choose another."
         code.startsWith("username_") -> "That username doesn't follow the rules: 3 to 20 letters, numbers, _ or ."
         code == "password_too_short" -> "A password needs at least 8 characters."
         code == "password_too_long" -> "That password is too long."
+        code == "password_edge_spaces" -> "A password can't start or end with a space."
         code == "wrong_credentials" -> "Wrong username or password."
         code == "wrong_code" -> "That recovery code isn't right, or it was already used."
         code == "rate_limited" || status == 429 -> "Too many tries. Wait a while and try again."
@@ -242,7 +270,7 @@ class EtcAccount @Inject constructor(
     suspend fun refreshProfile() {
         val token = validToken() ?: return
         val current = _session.value ?: return
-        val reply = Supabase.call("GET", "/rest/v1/etc_profiles?select=username,replay_id,avatar_url&user_id=eq.${current.userId}", token)
+        val reply = Supabase.call("GET", "/rest/v1/etc_profiles?select=username,replay_id,avatar_url,joined_on&user_id=eq.${current.userId}", token)
         if (!reply.ok) return
         val row = org.json.JSONArray(reply.body).optJSONObject(0) ?: return
         save(
@@ -250,6 +278,7 @@ class EtcAccount @Inject constructor(
                 name = row.optString("username").takeIf { it.isNotBlank() && it != "null" } ?: current.name,
                 replayId = row.optString("replay_id").takeIf { it.isNotBlank() && it != "null" } ?: current.replayId,
                 avatarUrl = row.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" } ?: current.avatarUrl,
+                joinedOn = row.optString("joined_on").takeIf { it.isNotBlank() && it != "null" } ?: current.joinedOn,
             ),
         )
     }

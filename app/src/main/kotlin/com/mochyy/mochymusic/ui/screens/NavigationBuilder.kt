@@ -455,7 +455,8 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable(Screens.Settings.route) {
-        ProfileScreen(navController = navController)
+        // REPLAY: Settings is its own page; the profile is the avatar's (etc/profile)
+        com.mochyy.mochymusic.etc.settings.ReplaySettingsScreen(navController = navController)
     }
 
     composable("stats") {

@@ -101,17 +101,25 @@ val SearchTitleBlockHeight = 62.dp
 
 val SearchTopClearance = 18.dp
 
+/**
+ * REPLAY's search pages wear their own deep emerald (ETC Labs' search design): dark green surfaces, soft green edges and
+ * REPLAY's green accent, the same whatever app theme is chosen, so the botanical art always sits on the colours it was
+ * drawn for.
+ */
 object SearchColors {
-    val Field: Color get() = LookTheme.cardFill(Color(0xFF141416))
-    val FieldFocused: Color get() = LookTheme.cardFill(Color(0xFF1E1E21))
-    val Tile: Color get() = LookTheme.cardFill(Color(0xFF121214))
-    val TileHigh: Color get() = LookTheme.cardFill(Color(0xFF1C1C1F))
-    val Divider: Color get() = LookTheme.line ?: Color(0xFF232326)
-    val Primary: Color get() = LookTheme.ink ?: Color.White
-    val Secondary: Color get() = LookTheme.muted ?: Color(0xFF9A9AA0)
-    val Placeholder: Color get() = LookTheme.muted ?: Color(0xFF77777D)
+    val Field: Color get() = Color(0xFF0E211A)
+    val FieldFocused: Color get() = Color(0xFF132C23)
+    val Tile: Color get() = Color(0xFF0C1C16)
+    val TileHigh: Color get() = Color(0xFF12281F)
+    val Divider: Color get() = Color(0xFF1A3529)
+    val Primary: Color get() = Color(0xFFEFF7F2)
+    val Secondary: Color get() = Color(0xFF9DB6AA)
+    val Placeholder: Color get() = Color(0xFF7E998C)
+    /** REPLAY's green, for the active chip, play buttons and section marks */
+    val Accent: Color get() = Color(0xFF5EE3A1)
+    val Edge: Color get() = Color(0xFF5EE3A1).copy(alpha = 0.28f)
 
-    fun page(pureBlack: Boolean): Color = LookTheme.background ?: Color.Black
+    fun page(pureBlack: Boolean): Color = if (pureBlack) Color(0xFF020906) else Color(0xFF05110C)
 }
 
 val SearchCollapseEasing = CubicBezierEasing(0.57f, 0.53f, 0f, 1f)
@@ -735,11 +743,15 @@ fun SearchCategoryRow(
     ) {
         itemsIndexed(categories) { index, label ->
             val selected = index == selectedIndex
+            // the chosen chip fills with green and the others settle back, in 220 ms
+            val fill by androidx.compose.animation.animateColorAsState(if (selected) SearchColors.Accent else SearchColors.Tile, androidx.compose.animation.core.tween(220), label = "chipFill")
+            val ink by androidx.compose.animation.animateColorAsState(if (selected) Color(0xFF04140C) else SearchColors.Primary, androidx.compose.animation.core.tween(220), label = "chipInk")
             Box(
                 modifier = Modifier
-                    .height(34.dp)
+                    .height(36.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) Color.White else SearchColors.Tile)
+                    .background(fill)
+                    .border(1.dp, if (selected) Color.Transparent else SearchColors.Edge, RoundedCornerShape(50))
                     .clickable { onSelect(index) }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
@@ -748,9 +760,9 @@ fun SearchCategoryRow(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                    color = if (selected) Color.Black else SearchColors.Primary,
+                    color = ink,
                     maxLines = 1,
                 )
             }

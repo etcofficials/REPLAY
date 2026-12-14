@@ -153,6 +153,8 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     var active by rememberSaveable { mutableStateOf(false) }
+    // REPLAY: the landing page's opening sequence plays once per visit, not again on coming back from a result
+    var entered by rememberSaveable { mutableStateOf(false) }
 
     val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
     val suggestionState by suggestionViewModel.viewState.collectAsState()
@@ -210,6 +212,31 @@ fun SearchScreen(
             }
         }
     }
+
+    // REPLAY: the mic on the search field asks Android's speech recogniser, then searches for what was said
+    val voiceContext = androidx.compose.ui.platform.LocalContext.current
+    val voiceUnavailable = stringResource(R.string.search_voice_unavailable)
+    val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val said = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (!said.isNullOrEmpty()) {
+            query = TextFieldValue(said, TextRange(said.length))
+            commit(said)
+        }
+    }
+    val startVoice: () -> Unit = {
+        try {
+            voiceLauncher.launch(
+                android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM),
+            )
+        } catch (e: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(voiceContext, voiceUnavailable, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    // REPLAY: the emerald landing page when the catalogue answers search; the plain list for a service or offline
+    val landing = catalogAvailable && activeServiceName == null && !localOnlySearch
 
     BackHandler(enabled = active) {
         active = false
@@ -271,13 +298,27 @@ fun SearchScreen(
                         .fillMaxSize()
                         .graphicsLayer { alpha = 1f - activeProgress.value }
                 ) {
-                    SearchBrowseContent(
-                        listState = browseListState,
-                        navController = navController,
-                        activeServiceName = activeServiceName,
-                        // REPLAY: three tiles a row, as in ETC Labs' search design
-                        columns = 3,
-                    )
+                    if (landing) {
+                        SearchLanding(
+                            listState = browseListState,
+                            navController = navController,
+                            profilePicture = profilePicStr.ifBlank { null },
+                            placeholder = stringResource(R.string.search_tracks_placeholder),
+                            onOpenField = { active = true },
+                            onVoice = startVoice,
+                            onProfile = { navController.navigate(com.mochyy.mochymusic.etc.profile.ReplayProfileRoute) },
+                            entered = entered,
+                            onEntered = { entered = true },
+                        )
+                    } else {
+                        SearchBrowseContent(
+                            listState = browseListState,
+                            navController = navController,
+                            activeServiceName = activeServiceName,
+                            // REPLAY: three tiles a row, as in ETC Labs' search design
+                            columns = 3,
+                        )
+                    }
                 }
             }
             if (showActive) {
@@ -305,6 +346,8 @@ fun SearchScreen(
             }
         }
 
+        // on the landing page the large field is its own; the compact bar comes in as typing starts
+        if (!landing || showActive) Box(Modifier.graphicsLayer { alpha = if (landing) activeProgress.value else 1f }) {
         SearchGlassTopBar(
             glassState = glassState,
             progressProvider = progressProvider,
@@ -383,6 +426,7 @@ fun SearchScreen(
                     null
                 },
             )
+        }
         }
     }
 }

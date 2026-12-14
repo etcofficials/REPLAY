@@ -69,6 +69,35 @@ fun rememberUsernameAvailability(username: String): UsernameAvailability {
     return state
 }
 
+/**
+ * What to say under a username being chosen for a new account. The cases stay apart: a name kept for REPLAY and ETC
+ * Labs (reserved), a name an account already has (taken, which may be the person's own, so signing in is offered next
+ * to it), a name that breaks the rules, and one that's free.
+ */
+@Composable
+fun usernameStatusText(name: String, problem: UsernameProblem?, availability: UsernameAvailability): String {
+    if (name.isEmpty()) return stringResource(R.string.etc_username_rules)
+    return when (problem) {
+        UsernameProblem.TooShort -> stringResource(R.string.etc_username_short)
+        UsernameProblem.TooLong -> stringResource(R.string.etc_username_long)
+        UsernameProblem.BadCharacters -> stringResource(R.string.etc_username_chars)
+        UsernameProblem.BadEdges -> stringResource(R.string.etc_username_edges)
+        UsernameProblem.Reserved -> stringResource(R.string.etc_username_reserved)
+        null -> when (availability) {
+            UsernameAvailability.Checking -> stringResource(R.string.etc_username_checking)
+            UsernameAvailability.Available -> stringResource(R.string.etc_username_available)
+            UsernameAvailability.Taken -> stringResource(R.string.etc_username_taken)
+            UsernameAvailability.Reserved -> stringResource(R.string.etc_username_reserved)
+            UsernameAvailability.Offline -> stringResource(R.string.etc_username_offline)
+            UsernameAvailability.NotChecked -> stringResource(R.string.etc_username_local)
+        }
+    }
+}
+
+/** true when a name can't be registered: it breaks the rules, an account has it, or it's reserved */
+fun usernameUnusable(problem: UsernameProblem?, availability: UsernameAvailability): Boolean =
+    problem != null || availability == UsernameAvailability.Taken || availability == UsernameAvailability.Reserved
+
 private enum class Form { Create, SignIn, Recover }
 
 /**
@@ -109,18 +138,18 @@ internal fun SignedOutAccount(viewModel: EtcAccountViewModel) {
             onValueChange = { username = it.take(UsernameRules.MaxLength + 4) },
             label = { Text(stringResource(R.string.etc_acc_username)) },
             singleLine = true,
-            isError = form == Form.Create && username.isNotEmpty() && (problem != null || availability == UsernameAvailability.Taken),
+            isError = form == Form.Create && username.isNotEmpty() && usernameUnusable(problem, availability),
             supportingText = if (form == Form.Create) ({
-                Text(
-                    when {
-                        username.isEmpty() -> stringResource(R.string.etc_username_rules)
-                        problem != null -> stringResource(R.string.etc_username_rules)
-                        availability == UsernameAvailability.Checking -> stringResource(R.string.etc_username_checking)
-                        availability == UsernameAvailability.Available -> stringResource(R.string.etc_username_available)
-                        availability == UsernameAvailability.Taken -> stringResource(R.string.etc_username_taken)
-                        else -> stringResource(R.string.etc_username_rules)
-                    },
-                )
+                Column {
+                    Text(
+                        if (availability == UsernameAvailability.NotChecked && problem == null && username.isNotEmpty()) stringResource(R.string.etc_username_rules)
+                        else usernameStatusText(username, problem, availability),
+                    )
+                    // the name has an account: it may be this person's, so signing in is one tap away
+                    if (problem == null && availability == UsernameAvailability.Taken) {
+                        TextButton(onClick = { form = Form.SignIn; confirm = "" }) { Text(stringResource(R.string.etc_acc_sign_in_instead)) }
+                    }
+                }
             }) else null,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
             modifier = Modifier.fillMaxWidth(),
@@ -171,7 +200,7 @@ internal fun SignedOutAccount(viewModel: EtcAccountViewModel) {
         }
 
         val ready = when (form) {
-            Form.Create -> problem == null && availability != UsernameAvailability.Taken && password.length >= 8 && confirm == password
+            Form.Create -> !usernameUnusable(problem, availability) && password.length >= 8 && confirm == password
             Form.SignIn -> username.isNotBlank() && password.isNotEmpty()
             Form.Recover -> username.isNotBlank() && code.length >= 12 && password.length >= 8 && confirm == password
         }

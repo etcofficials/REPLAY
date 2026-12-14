@@ -13,6 +13,7 @@ import com.mochyy.mochymusic.etc.EtcIntelTimeOfDayKey
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
@@ -30,7 +31,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** the mixes REPLAY Intelligence makes */
-enum class MixKind { Daylist, SuperMix, Familiar, Discoveries, Romance, Calm, Mood }
+enum class MixKind { Daylist, SuperMix, Familiar, Discoveries, Romance, Calm, Mood, Query }
 
 /** one made mix: what it is, why, and its songs (real catalogue or library songs, never invented) */
 data class ReplayMix(
@@ -42,6 +43,9 @@ data class ReplayMix(
     /** for a mood mix, the catalogue category it came from */
     val moodTitle: String? = null,
 )
+
+/** one suggested song and the real reason it's suggested (the song it's like, or the catalogue shelf it's from) */
+data class Suggestion(val item: MediaItem, val reason: String)
 
 /** a part of the day, for the Daylist */
 enum class DayPart(val from: Int, val to: Int) {
@@ -90,6 +94,7 @@ class ReplayMixes @Inject constructor(
                 MixKind.Romance -> moodMix(listOf("romance", "romantic", "love"), MixKind.Romance)
                 MixKind.Calm -> moodMix(listOf("chill", "relax", "calm", "sleep"), MixKind.Calm)
                 MixKind.Mood -> mood?.let { moodMix(listOf(it.lowercase()), MixKind.Mood) }
+                MixKind.Query -> mood?.let { queryMix(it) }
             }
         }.onFailure { Timber.tag(Tag).w(it, "couldn't make %s", kind) }.getOrNull()
         cache[key] = System.currentTimeMillis() to made
@@ -169,6 +174,18 @@ class ReplayMixes @Inject constructor(
             .distinctBy { it.id }
             .map(SongItem::toMediaItem)
         if (songs.isEmpty()) return@withContext null
+        val picked = rankForTaste(songs)
+        if (picked.size < 6) return@withContext null
+        val title = when (kind) {
+            MixKind.Romance -> text(MixKind.Romance)
+            MixKind.Calm -> text(MixKind.Calm)
+            else -> category.title
+        }
+        ReplayMix(kind, title, textMoodSubtitle(category.title), picked, artworkOf(picked), moodTitle = category.title)
+    }
+
+    /** catalogue songs ranked toward this phone's taste, artists spread, never what the person asked not to hear */
+    private suspend fun rankForTaste(songs: List<MediaItem>, take: Int = 30): List<MediaItem> {
         val taste = intel.taste()
         val ranked = if (intel.enabled) {
             Intelligence.rerank(songs.map { intel.signalOf(it) }, SessionState(anchors = emptyList()), taste, Continuity.Discover, 0.8f)
@@ -178,15 +195,93 @@ class ReplayMixes @Inject constructor(
             songs.map { intel.signalOf(it) }.filter { it.id !in taste.dislikedSongs }
         }
         val byId = songs.associateBy { it.mediaId }
-        val picked = Intelligence.capArtists(ranked, 2).mapNotNull { byId[it.id] }.take(30)
-        if (picked.size < 6) return@withContext null
-        val title = when (kind) {
-            MixKind.Romance -> text(MixKind.Romance)
-            MixKind.Calm -> text(MixKind.Calm)
-            else -> category.title
-        }
-        ReplayMix(kind, title, textMoodSubtitle(category.title), picked, artworkOf(picked), moodTitle = category.title)
+        return Intelligence.capArtists(ranked, 2).mapNotNull { byId[it.id] }.take(take)
     }
+
+    /**
+     * An AI playlist: REPLAY Intelligence's mix for a theme ("Phonk", "Punjabi", "Lo-fi", or words someone types). The
+     * songs come from the catalogue's mood or genre category of that name when there is one, otherwise from the
+     * catalogue playlists that match the words; REPLAY Intelligence then ranks them toward this phone's taste and spreads
+     * the artists. No match in the catalogue, no mix: nothing is made up.
+     */
+    private suspend fun queryMix(query: String): ReplayMix? = withContext(Dispatchers.IO) {
+        val words = query.trim().take(60)
+        if (words.isEmpty()) return@withContext null
+        moodMix(listOf(words.lowercase()), MixKind.Query)?.let { mix ->
+            return@withContext mix.copy(title = words, subtitle = textQuerySubtitle(words), moodTitle = words)
+        }
+        suspend fun playlists(filter: SearchFilter) =
+            CatalogBackend.search(words, filter).getOrNull()?.items.orEmpty().filterIsInstance<PlaylistItem>()
+        val found = playlists(SearchFilter.FILTER_FEATURED_PLAYLIST).ifEmpty { playlists(SearchFilter.FILTER_COMMUNITY_PLAYLIST) }.take(3)
+        val songs = found.flatMap { p -> CatalogBackend.playlist(p.id).getOrNull()?.songs.orEmpty().take(40) }
+            .distinctBy { it.id }
+            .map(SongItem::toMediaItem)
+            .filterDisliked()
+        val picked = rankForTaste(songs)
+        if (picked.size < 6) return@withContext null
+        ReplayMix(MixKind.Query, words, textQuerySubtitle(words), picked, artworkOf(picked), moodTitle = words)
+    }
+
+    // ---- suggestions --------------------------------------------------------------------------------
+
+    @Volatile private var suggestionCache: Pair<Long, List<Suggestion>>? = null
+
+    /**
+     * Songs to suggest on the home, each with the reason it's there, from the first session on:
+     * - someone who listens here: the catalogue's radios of the songs they play most lately, songs not played here yet,
+     *   ranked by REPLAY Intelligence ("Because you play …");
+     * - someone with likes but little history (or an imported library): the same from their liked songs ("Because you
+     *   liked …"), then from the songs in their playlists;
+     * - someone brand new: the catalogue's own song picks, each labelled with the shelf it came from.
+     * Cached for 2 hours; [refresh] makes them again.
+     */
+    suspend fun suggestions(refresh: Boolean = false): List<Suggestion> = withContext(Dispatchers.IO) {
+        if (!refresh) suggestionCache?.let { (at, list) -> if (System.currentTimeMillis() - at < 2 * HourMs && list.isNotEmpty()) return@withContext list }
+        val made = runCatching { personalSuggestions() }.onFailure { Timber.tag(Tag).w(it, "couldn't make suggestions") }.getOrNull().orEmpty()
+            .ifEmpty { runCatching { catalogueSuggestions() }.getOrNull().orEmpty() }
+        if (made.isNotEmpty()) suggestionCache = System.currentTimeMillis() to made
+        made
+    }
+
+    private suspend fun personalSuggestions(): List<Suggestion> {
+        val played = topSongIds(days = 30, limit = 4)
+        val liked = likedSongIds(limit = 4)
+        val (seedIds, because) = when {
+            played.isNotEmpty() -> played to com.mochyy.mochymusic.R.string.etc_suggest_because_play
+            liked.isNotEmpty() -> liked to com.mochyy.mochymusic.R.string.etc_suggest_because_liked
+            else -> playlistSongIds(limit = 4) to com.mochyy.mochymusic.R.string.etc_suggest_from_playlists
+        }
+        val seeds = loadSongs(seedIds).filter { !it.mediaId.startsWith("LOCAL_") }.take(3)
+        if (seeds.isEmpty()) return emptyList()
+        val heard = playedIds()
+        val reasons = HashMap<String, String>()
+        val pool = seeds.flatMap { seed ->
+            val name = if (because == com.mochyy.mochymusic.R.string.etc_suggest_because_liked) seed.mediaMetadata.title?.toString().orEmpty()
+            else seed.mediaMetadata.artist?.toString().orEmpty()
+            val reason = context.getString(because, name)
+            radios(listOf(seed.mediaId)).filter { it.mediaId !in heard && it.mediaId != seed.mediaId }.onEach { reasons.putIfAbsent(it.mediaId, reason) }
+        }.distinctBy { it.mediaId }.filterDisliked()
+        val anchors = seeds.map { intel.signalOf(it) }
+        val ranked = Intelligence.rerank(pool.map { intel.signalOf(it) }, SessionState(anchors = anchors), intel.taste(), Continuity.Discover, 0.7f)
+        val byId = pool.associateBy { it.mediaId }
+        return Intelligence.capArtists(ranked.map { it.track }, 2).mapNotNull { t -> byId[t.id]?.let { Suggestion(it, reasons[t.id].orEmpty()) } }.take(20)
+    }
+
+    private suspend fun catalogueSuggestions(): List<Suggestion> {
+        val home = com.mochyy.mochymusic.etc.home.CatalogCache.home() ?: return emptyList()
+        val shelf = home.sections.firstOrNull { section -> section.items.count { it is SongItem } >= 4 } ?: return emptyList()
+        return shelf.items.filterIsInstance<SongItem>().map { Suggestion(it.toMediaItem(), shelf.title) }.filterSuggestionsDisliked().take(20)
+    }
+
+    private suspend fun List<Suggestion>.filterSuggestionsDisliked(): List<Suggestion> {
+        val keep = map { it.item }.filterDisliked().map { it.mediaId }.toSet()
+        return filter { it.item.mediaId in keep }
+    }
+
+    private fun playlistSongIds(limit: Int): List<String> = db().query(
+        "SELECT m.songId FROM playlist_song_map m JOIN playlist p ON p.id = m.playlistId ORDER BY p.lastUpdateTime DESC, m.position LIMIT ?",
+        arrayOf<Any>(limit),
+    ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
 
     /** the catalogue's moods and genres, for the mood picker */
     suspend fun moods(): List<Pair<String, List<String>>> = withContext(Dispatchers.IO) {
@@ -290,7 +385,7 @@ class ReplayMixes @Inject constructor(
             MixKind.SuperMix -> com.mochyy.mochymusic.R.string.etc_mix_super
             MixKind.Romance -> com.mochyy.mochymusic.R.string.etc_mix_romance
             MixKind.Calm -> com.mochyy.mochymusic.R.string.etc_mix_calm
-            MixKind.Daylist, MixKind.Mood -> com.mochyy.mochymusic.R.string.etc_mix_daylist
+            MixKind.Daylist, MixKind.Mood, MixKind.Query -> com.mochyy.mochymusic.R.string.etc_mix_daylist
         },
     )
 
@@ -303,6 +398,7 @@ class ReplayMixes @Inject constructor(
     private fun textSuperSubtitle() = context.getString(com.mochyy.mochymusic.R.string.etc_mix_super_sub)
     private fun textDaylistSubtitle() = context.getString(com.mochyy.mochymusic.R.string.etc_mix_daylist_sub)
     private fun textMoodSubtitle(category: String) = context.getString(com.mochyy.mochymusic.R.string.etc_mix_mood_sub, category)
+    private fun textQuerySubtitle(words: String) = context.getString(com.mochyy.mochymusic.R.string.etc_mix_query_sub, words)
 
     /**
      * The Daylist's name is the part of the day its songs are played in here ("Your Morning", "Late Night"…). It claims

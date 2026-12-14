@@ -499,6 +499,10 @@ internal fun SyncOptionsPage(
  * REPLAY's profile step (ETC Labs' design): the wordmark and progress, "Create your profile", the username with its rules
  * checked as it's typed (and, once REPLAY Cloud is set up, whether it's free), the photo (optional, tap the circle), and a
  * live preview of the REPLAY ID card with the real join date and the ID this phone keeps for good.
+ *
+ * With [usernameLocked] the account was just made, so its username and REPLAY ID are settled: the name is shown, not
+ * edited, and only the photo is left to choose. Without an account (REPLAY on this phone only), a name an account
+ * already has offers [onSignInInstead], since it may be the person's own.
  */
 @Composable
 internal fun ProfilePage(
@@ -509,11 +513,13 @@ internal fun ProfilePage(
     cardNumber: String,
     joinedText: String,
     onNext: () -> Unit,
+    usernameLocked: Boolean = false,
+    onSignInInstead: ((String) -> Unit)? = null,
 ) {
     val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
-    val problem = com.mochyy.mochymusic.etc.account.UsernameRules.check(username)
-    val availability = com.mochyy.mochymusic.etc.account.rememberUsernameAvailability(if (problem == null) username else "")
-    val taken = availability == com.mochyy.mochymusic.etc.account.UsernameAvailability.Taken
+    val problem = if (usernameLocked) null else com.mochyy.mochymusic.etc.account.UsernameRules.check(username)
+    val availability = com.mochyy.mochymusic.etc.account.rememberUsernameAvailability(if (problem == null && !usernameLocked) username else "")
+    val taken = com.mochyy.mochymusic.etc.account.usernameUnusable(null, availability)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF050807))) {
         val side = rememberSidePadding(maxWidth)
         Column(
@@ -546,23 +552,38 @@ internal fun ProfilePage(
                     Icon(painterResource(R.drawable.person), contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
                 }
                 Spacer(Modifier.height(18.dp))
-                Text(stringResource(R.string.etc_profile_create_title), color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(stringResource(if (usernameLocked) R.string.etc_profile_account_title else R.string.etc_profile_create_title), color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.etc_profile_create_subtitle), color = Onb.Subtitle, fontSize = 16.sp, textAlign = TextAlign.Center)
+                Text(stringResource(if (usernameLocked) R.string.etc_profile_account_subtitle else R.string.etc_profile_create_subtitle), color = Onb.Subtitle, fontSize = 16.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(26.dp))
                 UsernameField(
                     value = username,
-                    onValueChange = { onUsernameChange(it.take(com.mochyy.mochymusic.etc.account.UsernameRules.MaxLength + 4)) },
-                    error = username.isNotEmpty() && (problem != null || taken),
+                    onValueChange = { if (!usernameLocked) onUsernameChange(it.take(com.mochyy.mochymusic.etc.account.UsernameRules.MaxLength + 4)) },
+                    error = !usernameLocked && username.isNotEmpty() && (problem != null || taken),
+                    readOnly = usernameLocked,
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = usernameNote(username, problem, availability),
-                    color = if (username.isNotEmpty() && (problem != null || taken)) Color(0xFFFF8A80) else Onb.Subtitle,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                )
+                if (!usernameLocked) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = com.mochyy.mochymusic.etc.account.usernameStatusText(username, problem, availability),
+                        color = if (username.isNotEmpty() && (problem != null || taken)) Color(0xFFFF8A80) else Onb.Subtitle,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                    )
+                    if (problem == null && availability == com.mochyy.mochymusic.etc.account.UsernameAvailability.Taken && onSignInInstead != null) {
+                        Text(
+                            stringResource(R.string.etc_acc_sign_in_instead),
+                            color = green,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSignInInstead(username.trim()) }
+                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(26.dp))
                 Text(
                     stringResource(R.string.etc_profile_preview),
@@ -592,28 +613,9 @@ internal fun ProfilePage(
     }
 }
 
-@Composable
-private fun usernameNote(name: String, problem: com.mochyy.mochymusic.etc.account.UsernameProblem?, availability: com.mochyy.mochymusic.etc.account.UsernameAvailability): String {
-    if (name.isEmpty()) return stringResource(R.string.etc_username_rules)
-    return when (problem) {
-        com.mochyy.mochymusic.etc.account.UsernameProblem.TooShort -> stringResource(R.string.etc_username_short)
-        com.mochyy.mochymusic.etc.account.UsernameProblem.TooLong -> stringResource(R.string.etc_username_long)
-        com.mochyy.mochymusic.etc.account.UsernameProblem.BadCharacters -> stringResource(R.string.etc_username_chars)
-        com.mochyy.mochymusic.etc.account.UsernameProblem.BadEdges -> stringResource(R.string.etc_username_edges)
-        com.mochyy.mochymusic.etc.account.UsernameProblem.Reserved -> stringResource(R.string.etc_username_reserved)
-        null -> when (availability) {
-            com.mochyy.mochymusic.etc.account.UsernameAvailability.Checking -> stringResource(R.string.etc_username_checking)
-            com.mochyy.mochymusic.etc.account.UsernameAvailability.Available -> stringResource(R.string.etc_username_available)
-            com.mochyy.mochymusic.etc.account.UsernameAvailability.Taken -> stringResource(R.string.etc_username_taken)
-            com.mochyy.mochymusic.etc.account.UsernameAvailability.Offline -> stringResource(R.string.etc_username_offline)
-            com.mochyy.mochymusic.etc.account.UsernameAvailability.NotChecked -> stringResource(R.string.etc_username_local)
-        }
-    }
-}
-
 // the green pill the username is typed into, its edge brighter while focused and red when the name won't do
 @Composable
-private fun UsernameField(value: String, onValueChange: (String) -> Unit, error: Boolean) {
+private fun UsernameField(value: String, onValueChange: (String) -> Unit, error: Boolean, readOnly: Boolean = false) {
     val green = com.mochyy.mochymusic.ui.screens.setup.ReplayGreen
     var focused by remember { mutableStateOf(false) }
     val edge by androidx.compose.animation.animateColorAsState(
@@ -641,6 +643,7 @@ private fun UsernameField(value: String, onValueChange: (String) -> Unit, error:
         androidx.compose.foundation.text.BasicTextField(
             value = value,
             onValueChange = onValueChange,
+            readOnly = readOnly,
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 18.sp),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(green),

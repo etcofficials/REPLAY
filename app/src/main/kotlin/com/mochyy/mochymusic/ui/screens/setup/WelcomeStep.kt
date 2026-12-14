@@ -1,5 +1,6 @@
 // the first onboarding page, REPLAY's welcome (ETC Labs replaced Mochy's illustrated welcome with REPLAY's own design):
-// the REPLAY wordmark, a glass play mark inside a ring of light, the tagline, what REPLAY offers, and one button on
+// the REPLAY wordmark, a glass play mark inside a ring of light, the tagline, what REPLAY offers, and the way in: create
+// an account, sign in to the one you have, or use REPLAY without one
 
 package com.mochyy.mochymusic.ui.screens.setup
 
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -71,8 +73,15 @@ internal val ReplayGreen = Color(0xFF5EE3A1)
 internal val ReplayGreenDeep = Color(0xFF1FBF7A)
 private val Page = Color(0xFF050807)
 
+/** how someone comes into REPLAY from the welcome page */
+enum class WelcomeChoice { CreateAccount, SignIn, Local }
+
+/**
+ * [accountsAvailable] is false in a build without REPLAY Cloud: then there's nothing to create or sign in to, and the one
+ * button starts REPLAY on this phone only.
+ */
 @Composable
-fun WelcomeStep(isHiding: Boolean, onNext: () -> Unit) {
+fun WelcomeStep(isHiding: Boolean, accountsAvailable: Boolean, onChoice: (WelcomeChoice) -> Unit) {
     // one entrance and then stillness: nothing on this page animates once it has settled
     val enter = remember { Animatable(if (AppMotion.enabled) 0f else 1f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(1_100, easing = FastOutSlowInEasing)) }
@@ -166,13 +175,32 @@ fun WelcomeStep(isHiding: Boolean, onNext: () -> Unit) {
             }
             Spacer(Modifier.height((28f * u).dp))
             StepDots(current = 0, count = 4)
-            Spacer(Modifier.height((28f * u).dp))
-            GreenButton(
-                text = stringResource(R.string.etc_welcome_start),
-                onClick = onNext,
-                modifier = Modifier.graphicsLayer { alpha = part(0.6f, 1f) },
-            )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height((24f * u).dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = part(0.6f, 1f) },
+            ) {
+                if (accountsAvailable) {
+                    GreenButton(text = stringResource(R.string.etc_welcome_create), onClick = { onChoice(WelcomeChoice.CreateAccount) })
+                    Spacer(Modifier.height(12.dp))
+                    OutlineButton(text = stringResource(R.string.etc_welcome_sign_in), onClick = { onChoice(WelcomeChoice.SignIn) })
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.etc_welcome_local),
+                        color = Color(0xFFB8C2BD),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onChoice(WelcomeChoice.Local) }
+                            .semantics { role = Role.Button }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                    )
+                } else {
+                    GreenButton(text = stringResource(R.string.etc_welcome_start), onClick = { onChoice(WelcomeChoice.Local) })
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -240,6 +268,34 @@ internal fun StepDots(current: Int, count: Int, modifier: Modifier = Modifier) {
                     .background(if (on) ReplayGreen else Color.White.copy(alpha = 0.22f)),
             )
         }
+    }
+}
+
+/** the onboarding's second button: the green edge without the fill, for the choice beside the main one */
+@Composable
+internal fun OutlineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "outlinePress")
+    val shape = RoundedCornerShape(50)
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .height(56.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(ReplayGreen.copy(alpha = 0.06f))
+            .border(1.5.dp, ReplayGreen.copy(alpha = 0.7f), shape)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .semantics { role = Role.Button },
+    ) {
+        Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

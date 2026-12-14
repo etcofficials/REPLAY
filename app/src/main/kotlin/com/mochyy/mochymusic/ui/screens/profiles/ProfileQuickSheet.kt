@@ -696,14 +696,9 @@ fun rememberProfilePopupAnchor(
     val modifier = Modifier
         .onGloballyPositioned { coords -> bounds = coords.boundsInRoot() }
         .graphicsLayer { alpha = if (hidden) 0f else 1f }
+    // REPLAY: the avatar opens the person's REPLAY profile page (Settings is its own place, from its tab)
     val onClick = {
-        quickPopup.open(
-            anchorRect = bounds,
-            anchorId = anchorId,
-            navController = navController,
-            popupSheets = popupSheets,
-            showEditHome = showEditHome,
-        )
+        navController.navigate(com.mochyy.mochymusic.etc.profile.ReplayProfileRoute) { launchSingleTop = true }
     }
     return modifier to onClick
 }

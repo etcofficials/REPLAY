@@ -3,7 +3,7 @@
 // POST { username, password, email?, replay_id?, joined_on? }
 //   -> 200 { access_token, refresh_token, expires_in, user, username, replay_id, recovery_codes: [8 codes] }
 //   -> 400 { error: "username_<problem>" | "password_<problem>" | "bad_request" }
-//   -> 409 { error: "username_taken" }
+//   -> 409 { error: "username_taken" | "username_reserved" }
 // The phone's REPLAY ID is kept when it's free, so a profile made before signing up keeps its ID; otherwise a new one
 // is given and returned. Recovery codes are shown to the person once and stored only as bcrypt hashes.
 //
@@ -25,8 +25,11 @@ Deno.serve(async (req) => {
   const email = typeof body.email === "string" && body.email.includes("@") ? body.email.trim() : null;
 
   const db = admin();
-  const { data: available } = await db.rpc("etc_username_available", { p_username: username });
-  if (available !== true || await accountFor(db, username)) return json(409, { error: "username_taken" });
+  // a name kept for REPLAY is refused as reserved, one an account has as taken, so the app can say which
+  const { data: status, error: statusError } = await db.rpc("etc_username_status", { p_username: username });
+  if (statusError) return json(500, { error: "create_failed" });
+  if (status === "reserved") return json(409, { error: "username_reserved" });
+  if (status !== "available" || await accountFor(db, username)) return json(409, { error: "username_taken" });
 
   let replayId = typeof body.replay_id === "string" ? body.replay_id : "";
   const { data: idFree } = replayId ? await db.rpc("etc_replay_id_free", { p_replay_id: replayId }) : { data: false };

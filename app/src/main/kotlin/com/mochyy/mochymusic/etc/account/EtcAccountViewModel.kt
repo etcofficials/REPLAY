@@ -78,7 +78,8 @@ class EtcAccountViewModel @Inject constructor(
 
     suspend fun usernameAvailability(name: String) = account.usernameAvailability(name)
 
-    fun register(username: String, password: String, email: String?) = work {
+    /** [onDone] runs once the account exists and is this phone's identity (setup moves on from there) */
+    fun register(username: String, password: String, email: String?, onDone: () -> Unit = {}) = work {
         val prefs = com.mochyy.mochymusic.utils.PreferencesCache.current(context.dataStore)
         val replayId = prefs[com.mochyy.mochymusic.constants.ProfileCardNumberKey]
         val joined = prefs[com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey]?.takeIf { it >= 0 }
@@ -86,15 +87,22 @@ class EtcAccountViewModel @Inject constructor(
         val created = account.register(username, password, email, replayId, joined).getOrThrow()
         adoptIdentity(created.session)
         _newCodes.value = created.recoveryCodes
+        onDone()
     }
 
-    fun signIn(username: String, password: String) = work {
+    /** signs in to an existing account; it never creates one, and a failure leaves this phone as it was */
+    fun signIn(username: String, password: String, onDone: () -> Unit = {}) = work {
         adoptIdentity(account.signIn(username, password).getOrThrow())
+        onDone()
     }
 
-    fun recover(username: String, code: String, newPassword: String, done: String) = work {
+    fun recover(username: String, code: String, newPassword: String, done: String, onDone: () -> Unit = {}) = work {
         adoptIdentity(account.recover(username, code, newPassword).getOrThrow())
+        // the recover reply has no profile row; the join date comes from REPLAY Cloud's copy
+        runCatching { account.refreshProfile() }
+        account.session.value?.let { adoptIdentity(it) }
         _message.value = done
+        onDone()
     }
 
     fun changePassword(newPassword: String, done: String) = work {
@@ -108,9 +116,45 @@ class EtcAccountViewModel @Inject constructor(
      * library on the phone is never touched here; joining it with the cloud is REPLAY Cloud's careful merge.
      */
     private suspend fun adoptIdentity(session: EtcSession) {
+        val joined = session.joinedOn?.let { runCatching { java.time.LocalDate.parse(it).toEpochDay() }.getOrNull() }
         context.dataStore.edit { prefs ->
             session.replayId?.let { prefs[com.mochyy.mochymusic.constants.ProfileCardNumberKey] = it }
             session.name?.let { prefs[com.mochyy.mochymusic.constants.UsernameKey] = it }
+            // the account's own join date, never today's
+            joined?.let { prefs[com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey] = it }
+        }
+    }
+
+    /**
+     * After signing in during setup: when REPLAY Cloud already holds this account's library or settings (sync was on
+     * for it before), sync goes on and brings them here, with the careful merge that never deletes. An account with
+     * nothing in the cloud is left as it is; sync stays the user's choice in Settings. The phone's own profile (name,
+     * picture, REPLAY ID, join date) and whether setup is finished are kept through the settings restore, so another
+     * phone's saved values can't replace them.
+     */
+    fun restoreFromCloud() = work {
+        if (account.session.value == null || sync.isEnabled) return@work
+        val summary = sync.cloudSummary()
+        if (summary.isEmpty) return@work
+        sync.enable()
+        _syncOn.value = true
+        sync.sync()
+        if (summary.hasPreferences) {
+            val keep = listOf(
+                com.mochyy.mochymusic.constants.UsernameKey, com.mochyy.mochymusic.constants.ProfilePicUriKey,
+                com.mochyy.mochymusic.constants.ProfileCardNumberKey,
+            )
+            val before = com.mochyy.mochymusic.utils.PreferencesCache.current(context.dataStore)
+            val kept = keep.associateWith { before[it] }
+            val joined = before[com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey]
+            val setupDone = before[com.mochyy.mochymusic.constants.SetupCompletedKey]
+            sync.restoreSettings()
+            context.dataStore.edit { prefs ->
+                kept.forEach { (key, value) -> if (value != null) prefs[key] = value else prefs.remove(key) }
+                if (joined != null) prefs[com.mochyy.mochymusic.constants.ProfileJoinedEpochDayKey] = joined
+                if (setupDone != null) prefs[com.mochyy.mochymusic.constants.SetupCompletedKey] = setupDone
+            }
+            account.session.value?.let { adoptIdentity(it) }
         }
     }
     fun dismissPrompt() { _prompt.value = null }

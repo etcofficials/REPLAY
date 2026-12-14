@@ -58,6 +58,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.animation.core.spring
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.FlagshipTransportLayout
@@ -84,6 +89,12 @@ private val InkSoft = Color(0xFFF4F1F8).copy(alpha = 0.55f)
  * few seconds, or use the side control to step or come back to the line being sung. Under it the live spectrum, the
  * seek line, the controls, and Lyrics / Queue / Equalizer / Details. Mochy's full lyrics page (translations, word timing,
  * sources) is one tap away in the ••• menu.
+ *
+ * ETC Labs' cinematic pass: the page sits on its own backdrop made from the playing song (CinematicBackdrop), so a blue
+ * cover gives a midnight page, an orange one a warm amber one, a dark one a darker one, crossfading as songs change.
+ * Lines with word timing from the lyrics source are sung word by word (LyricLine): words already sung settle into the
+ * song's colour, the word being sung lifts a little and glows, the words to come stay quiet. Lines with only line
+ * timing light as a whole, and a small chip says which kind of timing the lyrics have, so nothing pretends.
  */
 @Composable
 internal fun BoxScope.ReplayLyricsPage(
@@ -131,7 +142,13 @@ internal fun BoxScope.ReplayLyricsPage(
             listState.animateScrollToItem((index - 1).coerceAtLeast(0))
         }
     }
-    val accent by animateColorAsState(palette().primary, tween(500), label = "lyricsAccent")
+    val accent by animateColorAsState(palette().primary, tween(900), label = "lyricsAccent")
+    val glow by animateColorAsState(palette().accent, tween(900), label = "lyricsGlow")
+    val wordSynced = remember(lines) { lines.count { (it.words?.size ?: 0) > 1 } >= lines.size / 3 && lines.isNotEmpty() }
+    val motion = com.mochyy.mochymusic.etc.perf.rememberMotionLevel()
+
+    // the song's own cinematic backdrop under everything on this page
+    CinematicBackdrop(track.artwork, palette, Modifier.matchParentSize())
 
     Column(Modifier.fillMaxSize().padding(top = topInset + 6.dp, bottom = bottomInset + 8.dp)) {
         // top: back to Playing, the wordmark, output, more
@@ -167,6 +184,20 @@ internal fun BoxScope.ReplayLyricsPage(
             }
             CircleButton(if (liked) R.drawable.favorite else R.drawable.favorite_border, stringResource(if (liked) R.string.etc_unlike else R.string.etc_like)) { connection?.toggleLike() }
         }
+        // what kind of timing these lyrics really have
+        if (lines.isNotEmpty()) {
+            Text(
+                stringResource(if (wordSynced) R.string.etc_lyrics_word_synced else R.string.etc_lyrics_line_synced),
+                color = InkSoft,
+                fontSize = 11.sp,
+                letterSpacing = 1.sp,
+                modifier = Modifier
+                    .padding(start = 28.dp, top = 10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (lines.isEmpty()) {
@@ -193,6 +224,8 @@ internal fun BoxScope.ReplayLyricsPage(
                         val on = index == current
                         val alpha by animateFloatAsState(if (on) 1f else (0.55f - 0.1f * distance).coerceIn(0.18f, 0.55f), tween(380), label = "lineAlpha")
                         val size by animateFloatAsState(if (on) 1f else 0.86f, tween(380), label = "lineSize")
+                        // lines further from the one being sung go softly out of focus (Android 12+, full motion only)
+                        val soft = if (!on && distance >= 2 && motion == com.mochyy.mochymusic.etc.perf.MotionLevel.Full && android.os.Build.VERSION.SDK_INT >= 31) 1.6.dp else 0.dp
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -207,18 +240,21 @@ internal fun BoxScope.ReplayLyricsPage(
                                     .background(accent),
                             )
                             Spacer(Modifier.width(14.dp))
-                            Text(
-                                text = line.text,
-                                color = if (on) androidx.compose.ui.graphics.lerp(Ink, accent, 0.45f) else Ink,
-                                fontSize = 30.sp,
-                                lineHeight = 36.sp,
-                                fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
-                                modifier = Modifier.graphicsLayer {
-                                    this.alpha = alpha
-                                    scaleX = size
-                                    scaleY = size
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                                },
+                            LyricLine(
+                                line = line,
+                                active = on,
+                                past = index < current,
+                                position = lyricsPosition,
+                                accent = accent,
+                                glow = glow,
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        this.alpha = alpha
+                                        scaleX = size
+                                        scaleY = size
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                                    }
+                                    .then(if (soft > 0.dp) Modifier.blur(soft) else Modifier),
                             )
                         }
                     }
@@ -268,9 +304,13 @@ internal fun BoxScope.ReplayLyricsPage(
                     val p = palette()
                     for (i in 0 until n) {
                         val center = 1f - kotlin.math.abs(i - n / 2f) / (n / 2f)
-                        val h = size.height * (0.08f + 0.92f * (bands[i] * live).coerceIn(0f, 1f)) * (0.4f + 0.6f * center)
+                        val h = size.height * 0.8f * (0.08f + 0.92f * (bands[i] * live).coerceIn(0f, 1f)) * (0.4f + 0.6f * center)
                         val x = i * size.width / n + w / 2
-                        drawLine(p.primary.copy(alpha = 0.35f + 0.65f * center), Offset(x, size.height), Offset(x, size.height - h), strokeWidth = w, cap = StrokeCap.Round)
+                        val base = size.height * 0.8f
+                        val tone = androidx.compose.ui.graphics.lerp(p.primary, p.accent, center)
+                        drawLine(tone.copy(alpha = 0.35f + 0.65f * center), Offset(x, base), Offset(x, base - h), strokeWidth = w, cap = StrokeCap.Round)
+                        // its faint reflection
+                        drawLine(tone.copy(alpha = 0.12f * center), Offset(x, base + 2.dp.toPx()), Offset(x, base + 2.dp.toPx() + h * 0.25f), strokeWidth = w, cap = StrokeCap.Round)
                     }
                 },
         )
@@ -347,5 +387,155 @@ private fun BottomTab(icon: Int, label: String, on: Boolean, accent: Color, modi
         Image(painterResource(icon), null, colorFilter = ColorFilter.tint(Ink), modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
         Text(label, color = Ink, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+// ---- the cinematic backdrop -------------------------------------------------------------------------------
+
+/**
+ * The page's backdrop, made from the playing song: its cover decoded tiny (40 px) and stretched to fill the page, which
+ * blurs it for free (no blur effect runs, not even once), under a dark veil so the words stay readable; the song's
+ * palette lights it from the top and the side; a ridge line along the bottom in the song's deep tone gives the page a
+ * horizon. The cover crossfades and the colours ease over most of a second when the song changes, and a picture's
+ * palette is the player's own, worked out once per picture. With no cover, REPLAY's dark base shows through.
+ */
+@Composable
+private fun CinematicBackdrop(artwork: String?, palette: () -> ReplayPalette, modifier: Modifier) {
+    val p = palette()
+    val primary by animateColorAsState(p.primary, tween(900), label = "bdPrimary")
+    val secondary by animateColorAsState(p.secondary, tween(900), label = "bdSecondary")
+    val deep by animateColorAsState(p.deep, tween(900), label = "bdDeep")
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val request = remember(artwork) {
+        coil3.request.ImageRequest.Builder(context)
+            .data(artwork?.resize(120, 120))
+            .size(40, 40)
+            .crossfade(700)
+            .build()
+    }
+    Box(modifier.background(Color(0xFF0B0B10))) {
+        if (artwork != null) {
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f },
+            )
+        }
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val veil = Brush.verticalGradient(
+                        0f to deep.copy(alpha = 0.55f).compositeOver(Color(0xFF07070B)).copy(alpha = 0.72f),
+                        0.5f to Color(0xFF06060A).copy(alpha = 0.62f),
+                        1f to Color(0xFF040406).copy(alpha = 0.90f),
+                    )
+                    val topLight = Brush.radialGradient(listOf(primary.copy(alpha = 0.30f), Color.Transparent), center = Offset(w * 0.85f, h * 0.05f), radius = w * 0.95f)
+                    val sideLight = Brush.radialGradient(listOf(secondary.copy(alpha = 0.22f), Color.Transparent), center = Offset(w * 0.05f, h * 0.62f), radius = w * 0.8f)
+                    val horizonGlow = Brush.verticalGradient(listOf(Color.Transparent, primary.copy(alpha = 0.18f), Color.Transparent), startY = h * 0.58f, endY = h * 0.8f)
+                    val ridge = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, h * 0.70f)
+                        cubicTo(w * 0.18f, h * 0.64f, w * 0.30f, h * 0.69f, w * 0.45f, h * 0.66f)
+                        cubicTo(w * 0.62f, h * 0.62f, w * 0.78f, h * 0.68f, w, h * 0.64f)
+                        lineTo(w, h)
+                        lineTo(0f, h)
+                        close()
+                    }
+                    val ridgeFill = Brush.verticalGradient(listOf(deep.copy(alpha = 0.85f).compositeOver(Color(0xFF0A0A10)), Color(0xFF050507)), startY = h * 0.62f, endY = h)
+                    onDrawBehind {
+                        drawRect(veil)
+                        drawRect(topLight)
+                        drawRect(sideLight)
+                        drawRect(horizonGlow)
+                        drawPath(ridge, ridgeFill, alpha = 0.75f)
+                    }
+                },
+        )
+    }
+}
+
+// ---- a lyric line ------------------------------------------------------------------------------------------
+
+/**
+ * One line. With word timing (from the lyrics source, never made up) the line being sung goes word by word: sung words
+ * in the song's colour, the word being sung brighter, a touch larger and softly glowing, the coming words quiet. The
+ * page recomposes this line only when the sung word changes, not every frame. A line without word timing lights as a
+ * whole when it's reached.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LyricLine(
+    line: com.mochyy.mochymusic.lyrics.LyricsEntry,
+    active: Boolean,
+    past: Boolean,
+    position: LivePosition,
+    accent: Color,
+    glow: Color,
+    modifier: Modifier,
+) {
+    val words = line.words?.filter { it.text.isNotBlank() }?.takeIf { it.size > 1 }
+    if (words == null || !active) {
+        Text(
+            text = line.text,
+            color = when {
+                active -> androidx.compose.ui.graphics.lerp(Ink, accent, 0.45f)
+                past && words != null -> androidx.compose.ui.graphics.lerp(Ink, accent, 0.25f)
+                else -> Ink
+            },
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+            modifier = modifier,
+        )
+        return
+    }
+    // the word being sung, from the live position (word times are in seconds); changes only at word boundaries
+    val sung by remember(words, position) {
+        derivedStateOf {
+            val now = position.positionMs() / 1000.0
+            var index = -1
+            for (i in words.indices) if (words[i].startTime <= now) index = i else break
+            index
+        }
+    }
+    // spaced scripts get a space between words; scripts written without spaces keep their pieces together
+    val spaced = line.text.contains(' ')
+    androidx.compose.foundation.layout.FlowRow(modifier = modifier) {
+        words.forEachIndexed { i, word ->
+            val state = when {
+                i < sung -> 2
+                i == sung -> 1
+                else -> 0
+            }
+            val color by animateColorAsState(
+                when (state) {
+                    1 -> androidx.compose.ui.graphics.lerp(Color.White, glow, 0.35f)
+                    2 -> androidx.compose.ui.graphics.lerp(Ink, accent, 0.55f)
+                    else -> Ink.copy(alpha = 0.42f)
+                },
+                tween(180),
+                label = "wordColor",
+            )
+            val lift by animateFloatAsState(if (state == 1) 1.06f else 1f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "wordLift")
+            Text(
+                text = if (spaced && i < words.lastIndex) word.text.trim() + " " else word.text.trim(),
+                color = color,
+                fontSize = 30.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold,
+                style = androidx.compose.ui.text.TextStyle(
+                    shadow = if (state == 1) androidx.compose.ui.graphics.Shadow(glow.copy(alpha = 0.55f), Offset.Zero, 18f) else null,
+                ),
+                modifier = Modifier.graphicsLayer {
+                    scaleX = lift
+                    scaleY = lift
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.6f)
+                },
+            )
+        }
     }
 }

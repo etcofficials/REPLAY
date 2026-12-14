@@ -70,7 +70,11 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.ImportAskPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ModulePackPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnboardingBrowserSheet
+import com.mochyy.mochymusic.ui.screens.setup.onboarding.CreateAccountPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfilePage
+import com.mochyy.mochymusic.ui.screens.setup.onboarding.RecoverPage
+import com.mochyy.mochymusic.ui.screens.setup.onboarding.RecoveryCodesPage
+import com.mochyy.mochymusic.ui.screens.setup.onboarding.SignInPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderListPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSetupPage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.RestoringPage
@@ -84,6 +88,7 @@ import com.mochyy.mochymusic.ui.screens.setup.onboarding.rememberOnboardingCloud
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.AppMotion
 import com.mochyy.mochymusic.ui.utils.HighRefreshWhile
+import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.EssentialsViewModel
 import com.mochyy.mochymusic.viewmodels.OnboardingViewModel
@@ -97,8 +102,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Step {
-    // ReplayAccount and MochyMigration are REPLAY's: after the terms, a REPLAY Account or guest, then bringing a Mochy library over
-    Welcome, Terms, ReplayAccount, MochyMigration, BeforeThat,
+    // REPLAY's: after the terms, a new account (then its recovery codes), signing in to an existing one (or getting back
+    // in with a recovery code), or REPLAY on this phone only; MochyMigration brings a Mochy library over
+    Welcome, Terms, ReplayAccount, CreateAccount, RecoveryCodes, SignIn, Recover, MochyMigration, BeforeThat,
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
@@ -108,6 +114,9 @@ private enum class Step {
 
 /** pages that play once and move on by themselves, back never returns to them */
 private val AutoSteps = setOf(Step.Hello, Step.Done, Step.Restoring)
+
+/** the account pages, where a previous try's error is cleared on the way in */
+private val AccountSteps = setOf(Step.CreateAccount, Step.SignIn, Step.Recover)
 
 private val TutorialSteps = listOf(Step.TutorialEditor, Step.TutorialGestures, Step.TutorialMenu)
 
@@ -128,6 +137,12 @@ fun SetupWizardScreen(
 ) {
     val vm: OnboardingViewModel = hiltViewModel()
     val essentials: EssentialsViewModel = hiltViewModel()
+    // REPLAY: the ETC Account calls (create, sign in, recover) and the session they leave
+    val account: com.mochyy.mochymusic.etc.account.EtcAccountViewModel = hiltViewModel()
+    val accountSession by account.session.collectAsState()
+    val accountBusy by account.busy.collectAsState()
+    val accountError by account.message.collectAsState()
+    val newCodes by account.newCodes.collectAsState()
     val scope = rememberCoroutineScope()
     // locked for this sheet presentation so closing the sheet never flips the mode mid-slide
     val packOnly = remember { modulePackOnly }
@@ -141,9 +156,20 @@ fun SetupWizardScreen(
 
     fun go(next: Step, replaceCurrent: Boolean = false) {
         forward = true
+        if (next in AccountSteps) account.consumeMessage()
         if (replaceCurrent && history.size > 1) history.removeAt(history.lastIndex)
         history.add(next)
     }
+
+    // ---- REPLAY: new, returning, or this phone only ----
+    // chosen on the welcome page; kept across rotation and process death so setup carries on the same way
+    var entry by rememberSaveable { mutableStateOf(WelcomeChoice.CreateAccount) }
+    // a username carried from one account page to another (create -> sign in, sign in -> forgot password)
+    var accountName by rememberSaveable { mutableStateOf("") }
+    // signed in to an existing account during this setup: its identity is restored, not made, and its cloud follows
+    var signedInHere by rememberSaveable { mutableStateOf(false) }
+    // the profile page with an account just made: the name is the account's and can't be changed here
+    val accountProfile = accountSession != null && entry == WelcomeChoice.CreateAccount && !signedInHere
 
     // ---- profile ----
     var username by rememberSaveable { mutableStateOf("") }
@@ -288,6 +314,8 @@ fun SetupWizardScreen(
 
     fun back() {
         if (history.size <= 1 || step == null || step in AutoSteps) return
+        // once the account exists, its codes and profile don't lead back to making another one
+        if (step == Step.RecoveryCodes || (step == Step.Profile && accountProfile)) return
         forward = false
         val leaving = history.removeAt(history.lastIndex)
         // leaving the sign-in or its playlists returns to choosing a provider, signed out of this one
@@ -303,9 +331,10 @@ fun SetupWizardScreen(
     // the curtain only draws, and android 15+ drops a draw-only sweep to 60hz unless something asks
     HighRefreshWhile { wiping }
 
-    fun leaveWelcome() {
+    fun leaveWelcome(choice: WelcomeChoice) {
         // a second tap while she's on her way out would skip a page
         if (isLeavingWelcome) return
+        entry = choice
         isLeavingWelcome = true
         if (!AppMotion.enabled) {
             go(Step.Terms)
@@ -371,10 +400,55 @@ fun SetupWizardScreen(
         }
     }
 
+    // REPLAY: signed in (or back in with a recovery code) to an existing account. Its username, REPLAY ID and join date
+    // are already this phone's (EtcAccountViewModel.adoptIdentity); the card shows them as they are, and setup skips
+    // making a profile. Nothing new is created for the account.
+    fun afterSignIn() {
+        val session = account.session.value ?: return
+        signedInHere = true
+        username = session.name.orEmpty()
+        val existingPhoto = com.mochyy.mochymusic.utils.PreferencesCache.current(context.dataStore)[com.mochyy.mochymusic.constants.ProfilePicUriKey]
+            ?.takeIf { it.isNotBlank() }
+        restoredCard = CardInfo(
+            username = session.name.orEmpty(),
+            photo = existingPhoto ?: session.avatarUrl,
+            cardNumber = session.replayId ?: vm.cardNumber,
+            joinedText = context.getString(
+                R.string.profile_joined_at,
+                vm.joinedText(session.joinedOn?.let { runCatching { java.time.LocalDate.parse(it).toEpochDay() }.getOrNull() }),
+            ),
+        )
+        scope.launch {
+            essentials.ensureReady()
+            go(Step.Done, replaceCurrent = true)
+        }
+    }
+
+    // after the terms: the way in chosen on the welcome page. Someone already signed in (setup run again, or the app
+    // closed after the account was made) carries on with that account; no second account or REPLAY ID is ever made
+    fun afterTerms() {
+        val session = account.session.value
+        when {
+            session != null && entry == WelcomeChoice.SignIn -> afterSignIn()
+            session != null && entry == WelcomeChoice.CreateAccount -> {
+                username = session.name.orEmpty()
+                go(Step.Profile)
+            }
+            entry == WelcomeChoice.CreateAccount -> go(Step.CreateAccount)
+            entry == WelcomeChoice.SignIn -> go(Step.SignIn)
+            else -> go(Step.Profile)
+        }
+    }
+
+
     // ---- settings the last pages flip ----
     val (disableBlur, onDisableBlurChange) = rememberPreference(DisableBlurKey, defaultValue = false)
 
-    val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = vm.cardNumber, joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText))
+    // with an account, the card shows its REPLAY ID and join date; without one, the ID this phone keeps
+    val accountJoined = accountSession?.joinedOn?.let { runCatching { java.time.LocalDate.parse(it).toEpochDay() }.getOrNull() }
+    val cardNumber = accountSession?.replayId ?: vm.cardNumber
+    val cardJoinedText = stringResource(R.string.profile_joined_at, if (accountJoined != null) vm.joinedText(accountJoined) else vm.joinedDateText)
+    val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = cardNumber, joinedText = cardJoinedText)
 
     // REPLAY: REPLAY Essentials is set up automatically (waited for here, installed once per app install or update),
     // so nobody is asked to pick the only pack there is; then straight to the finish and the home screen. If the
@@ -445,19 +519,78 @@ fun SetupWizardScreen(
                     ) { current ->
                         when (current) {
                             // the welcome page runs to the top of the sheet under the handle, a tap anywhere on it moves on
-                            Step.Welcome -> WelcomeStep(isHiding = isLeavingWelcome, onNext = ::leaveWelcome)
+                            Step.Welcome -> WelcomeStep(
+                                isHiding = isLeavingWelcome,
+                                accountsAvailable = account.isConfigured,
+                                onChoice = ::leaveWelcome,
+                            )
 
                             Step.Terms -> TermsPage(
                                 entrance = { if (wiping) (wipe.value - CurtainSpan).coerceIn(0f, 1f) else 1f },
                                 onAgree = {
                                     vm.acceptTerms(AppTermsVersion)
-                                    // REPLAY: straight to the profile; accounts and bringing a Mochy library over live in Settings
-                                    go(Step.Profile)
+                                    // REPLAY: on to the way in chosen on the welcome page
+                                    afterTerms()
                                 },
                             )
 
-                            // REPLAY: no longer part of setup (kept so a saved setup position still has somewhere to land)
-                            Step.ReplayAccount -> LaunchedEffect(Unit) { go(Step.Profile, replaceCurrent = true) }
+                            // REPLAY: the old single account step (kept so a saved setup position still has somewhere to land)
+                            Step.ReplayAccount -> LaunchedEffect(Unit) {
+                                if (history.size > 1) history.removeAt(history.lastIndex)
+                                afterTerms()
+                            }
+
+                            Step.CreateAccount -> CreateAccountPage(
+                                busy = accountBusy,
+                                error = accountError,
+                                onCreate = { name, password ->
+                                    account.register(name, password, email = null) {
+                                        username = account.session.value?.name ?: name
+                                        go(Step.RecoveryCodes, replaceCurrent = true)
+                                    }
+                                },
+                                onSignInInstead = { name ->
+                                    accountName = name
+                                    entry = WelcomeChoice.SignIn
+                                    go(Step.SignIn, replaceCurrent = true)
+                                },
+                                onBack = ::back,
+                            )
+
+                            Step.RecoveryCodes -> RecoveryCodesPage(
+                                codes = newCodes.orEmpty(),
+                                onSaved = {
+                                    account.codesSaved()
+                                    go(Step.Profile, replaceCurrent = true)
+                                },
+                            )
+
+                            Step.SignIn -> SignInPage(
+                                initialUsername = accountName,
+                                busy = accountBusy,
+                                error = accountError,
+                                onSignIn = { name, password -> account.signIn(name, password) { afterSignIn() } },
+                                onForgot = { name ->
+                                    accountName = name
+                                    go(Step.Recover)
+                                },
+                                onCreate = {
+                                    entry = WelcomeChoice.CreateAccount
+                                    go(Step.CreateAccount, replaceCurrent = true)
+                                },
+                                onBack = ::back,
+                            )
+
+                            Step.Recover -> {
+                                val recovered = stringResource(R.string.etc_acc_recovered)
+                                RecoverPage(
+                                    initialUsername = accountName,
+                                    busy = accountBusy,
+                                    error = accountError,
+                                    onRecover = { name, code, password -> account.recover(name, code, password, recovered) { afterSignIn() } },
+                                    onBack = ::back,
+                                )
+                            }
 
                             // REPLAY: a Mochy export goes through the same backup import as "I've used Mochy or REPLAY"
                             Step.MochyMigration -> com.mochyy.mochymusic.etc.migration.MochyMigrationPage(
@@ -573,9 +706,15 @@ fun SetupWizardScreen(
                                     val existing = lastPickedUri
                                     if (existing != null) selectedUncroppedUri = existing else openPhotoPicker()
                                 },
-                                cardNumber = vm.cardNumber,
-                                joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText),
+                                cardNumber = cardNumber,
+                                joinedText = cardJoinedText,
                                 onNext = { if (username.isNotBlank()) go(Step.Hello) },
+                                usernameLocked = accountProfile,
+                                onSignInInstead = if (account.isConfigured && accountSession == null) { name ->
+                                    accountName = name
+                                    entry = WelcomeChoice.SignIn
+                                    go(Step.SignIn)
+                                } else null,
                             )
 
                             Step.Hello -> HelloCardStep(
@@ -633,6 +772,9 @@ fun SetupWizardScreen(
                                         vm.saveCard()
                                         vm.closeProvider()
                                         onComplete(username.trim(), profilePicUri)
+                                        // REPLAY: an existing account's library and settings come back from REPLAY Cloud
+                                        if (signedInHere) account.restoreFromCloud()
+                                        account.consumeMessage()
                                     }
                                 },
                             )
