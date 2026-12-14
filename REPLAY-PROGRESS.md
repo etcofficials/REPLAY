@@ -202,3 +202,32 @@ Reported from a real phone. Root causes were found in the source; no phone or Lo
   - The 2 failures are the known inherited `CrossmixTest` and `AgslTranspilerTest`, unchanged.
   - The app code compiled cleanly.
   - No APK was built, and there was no phone or Logcat test.
+
+## Release: REPLAY for Android 1.2.0 beta (14 Dec 2026)
+- **APK:** `build-output/REPLAY-1.2.0-beta.apk`.
+  - SHA-256 `bf855e0096b4eb65bdc62256ec2ee4478dbbdbe0ed11f4daaedf85aea599d7b2`.
+  - Package `com.etclabs.replay`, version 1.2.0-beta (code 82), Android 7.0+ (minSdk 24), arm64, not debuggable.
+  - Debug-signed (certificate SHA-256 `5f191730…078f`).
+  - `REPLAY-final.apk` and the backups are untouched.
+- **Build:**
+  - Attempts 2 and 3 were stopped by Claude Code for low memory (in the Kotlin compile, then in R8).
+  - Attempt 4 (5 GB heap, 1 worker) succeeded in 9 min 9 s, log `build-output/replay-1.2.0-build-4.log`.
+- **Checks:**
+  - Unit tests 475/477 (2 inherited failures).
+  - **Lint did not finish:** it was stopped after 50 min on its last step, for low memory.
+  - Secrets scan of the dex and resources: none found.
+  - The bug-fix code and strings are present in the APK.
+- **Published:**
+  - **GitHub:** commit `3d9ce3ab`, pushed to `etcofficials/REPLAY` main. Pre-release `android-v1.2.0-beta`
+    (https://github.com/etcofficials/REPLAY/releases/tag/android-v1.2.0-beta) with the APK and `.sha256`. The
+    public download was re-checked: HTTP 200, same SHA-256. The earlier releases are kept.
+  - **ETC LAB:** commit `b5cb1ef`, deploy run 49263430378 succeeded.
+    https://etcofficials.github.io/etc-lab/software/replay/ shows 1.2.0 beta, its notes and Android 7.0+. The
+    Android Download button is `REPLAY-1.2.0-beta.apk` (HTTP 206 on a range request).
+- **Known issues:**
+  - Android Discord status is unavailable until the Social SDK is turned on for the REPLAY Discord application
+    (see `reports/MOCHY-DISCORD-RPC-RESEARCH.md`).
+  - Debug-signed.
+  - Not tested on a phone (the three fixes need checking on a device).
+  - The real cause of New Releases failing on the reporter's phone is still to be confirmed from its new message.
+  - Lint not run to completion.
