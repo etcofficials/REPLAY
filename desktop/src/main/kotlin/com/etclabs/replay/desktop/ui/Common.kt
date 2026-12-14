@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,7 +141,12 @@ fun IconButtonText(glyph: String, tip: String, active: Boolean = false, size: Dp
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(size).clip(CircleShape).background(if (hovered) t.control else Color.Transparent)
                 .hoverable(hover).pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick),
-        ) { Text(glyph, color = if (active) t.accent else t.ink, fontSize = (size.value * 0.45f).sp) }
+        ) {
+            val tint = if (active) t.accent else t.ink
+            val icon = ReplayIcons.forGlyph(glyph)
+            if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
+            else Text(glyph, color = tint, fontSize = (size.value * 0.45f).sp)
+        }
     }
 }
 

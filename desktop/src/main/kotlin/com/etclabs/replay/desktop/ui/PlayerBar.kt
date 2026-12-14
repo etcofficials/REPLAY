@@ -8,6 +8,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,7 +98,10 @@ fun PlayerBar(state: AppState) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(t.accent).pointerHoverIcon(PointerIcon.Hand).clickable { Player.toggle() },
-                ) { Text(if (buffering) "…" else if (playing) "❚❚" else "▶", color = t.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                ) {
+                    if (buffering) Text("…", color = t.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    else Icon(if (playing) ReplayIcons.pause else ReplayIcons.play, contentDescription = if (playing) "Pause" else "Play", tint = t.onAccent, modifier = Modifier.size(26.dp))
+                }
                 IconButtonText("⏭", "Next (Ctrl+→)") { Player.next() }
                 IconButtonText(if (repeat == RepeatMode.ONE) "🔂" else "🔁", "Repeat (Ctrl+R): ${repeat.name.lowercase()}", active = repeat != RepeatMode.OFF) { Player.cycleRepeat() }
             }
@@ -107,7 +112,7 @@ fun PlayerBar(state: AppState) {
             IconButtonText("☰", "Queue (Ctrl+Q)", active = state.panel == Panel.Queue) { state.togglePanel(Panel.Queue) }
             IconButtonText("❝", "Lyrics (Ctrl+L)", active = state.panel == Panel.Lyrics) { state.togglePanel(Panel.Lyrics) }
             Spacer(Modifier.width(8.dp))
-            Text(if (volume < 0.01f) "🔇" else "🔊", color = t.inkSoft, fontSize = 14.sp)
+            Icon(if (volume < 0.01f) ReplayIcons.muted else ReplayIcons.volume, contentDescription = "Volume", tint = t.inkSoft, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Slider(volume, Modifier.width(120.dp)) { Player.setVolume(it) }
         }
@@ -136,7 +141,7 @@ private fun Slider(value: Float, modifier: Modifier, onChange: (Float) -> Unit) 
         modifier.height(18.dp).pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(Unit) { detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)) } }
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                detectHorizontalDragGestures(
                     onDragEnd = { dragging?.let(onChange); dragging = null },
                     onHorizontalDrag = { change, _ -> dragging = (change.position.x / size.width).coerceIn(0f, 1f) },
                 )

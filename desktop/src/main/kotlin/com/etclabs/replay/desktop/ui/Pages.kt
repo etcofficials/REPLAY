@@ -62,6 +62,7 @@ import com.etclabs.replay.desktop.BuildConfig
 import com.etclabs.replay.desktop.data.Account
 import com.etclabs.replay.desktop.data.Cloud
 import com.etclabs.replay.desktop.data.Library
+import com.etclabs.replay.desktop.data.Settings
 import com.etclabs.replay.desktop.data.Song
 import com.etclabs.replay.desktop.media.DiscordPresence
 import com.etclabs.replay.desktop.media.Player
@@ -455,13 +456,15 @@ fun SettingsPage(state: AppState) {
     val t = LocalTokens.current
     val session by Account.session.collectAsState()
     val discord by DiscordPresence.state.collectAsState()
+    // held here, not in the forms: registering signs in at once, which swaps the forms for the signed-in view
+    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
     PageColumn {
         PageTitle("Settings")
         SectionTitle("Theme")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ThemeName.entries.forEach { n ->
                 val sample = Themes.of(n, true)
-                val on = t.name == n || (n == ThemeName.SYSTEM && false)
+                val on = Settings.get("theme", ThemeName.MIDNIGHT_DARK.name) == n.name
                 Column(
                     Modifier.width(132.dp).clip(RoundedCornerShape(14.dp)).background(sample.background)
                         .border(if (on) 2.dp else 1.dp, if (on) sample.accent else sample.border, RoundedCornerShape(14.dp))
@@ -477,7 +480,7 @@ fun SettingsPage(state: AppState) {
         }
         SectionTitle("ETC Account")
         if (!Cloud.configured) EmptyNote("Accounts aren't available in this build.")
-        else if (session == null) AccountForms(state)
+        else if (session == null) AccountForms(state) { codes = it }
         else {
             val scope = rememberCoroutineScope()
             Text("Signed in as ${session!!.username ?: "—"}" + (session!!.replayId?.let { "  ·  USR#$it" } ?: ""), color = t.ink, fontSize = 15.sp)
@@ -488,6 +491,7 @@ fun SettingsPage(state: AppState) {
                 Pill("Sign out", primary = false) { scope.launch { Account.signOut() } }
             }
         }
+        if (codes.isNotEmpty()) RecoveryCodes(codes) { codes = emptyList() }
         SectionTitle("Discord")
         var on by remember { mutableStateOf(DiscordPresence.enabled) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -512,7 +516,7 @@ fun SettingsPage(state: AppState) {
 }
 
 @Composable
-private fun AccountForms(state: AppState) {
+private fun AccountForms(state: AppState, onCodes: (List<String>) -> Unit) {
     val t = LocalTokens.current
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(0) } // 0 sign in, 1 create, 2 recover
@@ -521,7 +525,6 @@ private fun AccountForms(state: AppState) {
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
     Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("Sign in", primary = mode == 0) { mode = 0; message = null }
@@ -538,7 +541,7 @@ private fun AccountForms(state: AppState) {
                 runCatching {
                     when (mode) {
                         0 -> Account.signIn(username, password)
-                        1 -> codes = Account.register(username, password)
+                        1 -> onCodes(Account.register(username, password))
                         else -> Account.recover(username, code, password)
                     }
                     Library.sync()
@@ -548,16 +551,19 @@ private fun AccountForms(state: AppState) {
         }
         Text("Passwords need at least 8 characters. Usernames: 3 to 20 letters, numbers, . and _.", color = t.inkSoft, fontSize = 12.sp)
     }
-    if (codes.isNotEmpty()) {
-        Spacer(Modifier.height(12.dp))
-        Column(Modifier.width(420.dp).clip(RoundedCornerShape(14.dp)).background(t.card).border(1.dp, t.accent, RoundedCornerShape(14.dp)).padding(16.dp)) {
-            Text("Save your recovery codes", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("Each one resets your password once. REPLAY never shows them again.", color = t.inkSoft, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(codes.joinToString("\n"), color = t.accent, fontSize = 15.sp) }
-            Spacer(Modifier.height(8.dp))
-            Pill("I've saved them", primary = false) { codes = emptyList() }
-        }
+}
+
+@Composable
+private fun RecoveryCodes(codes: List<String>, onSaved: () -> Unit) {
+    val t = LocalTokens.current
+    Spacer(Modifier.height(12.dp))
+    Column(Modifier.width(420.dp).clip(RoundedCornerShape(14.dp)).background(t.card).border(1.dp, t.accent, RoundedCornerShape(14.dp)).padding(16.dp)) {
+        Text("Save your recovery codes", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Each one resets your password once. REPLAY never shows them again.", color = t.inkSoft, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.foundation.text.selection.SelectionContainer { Text(codes.joinToString("\n"), color = t.accent, fontSize = 15.sp) }
+        Spacer(Modifier.height(8.dp))
+        Pill("I've saved them", primary = false, onClick = onSaved)
     }
 }
 

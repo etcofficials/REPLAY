@@ -27,10 +27,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -163,7 +165,10 @@ private fun NavItem(p: Page, state: AppState) {
                 .background(if (on) t.elevated else if (hovered) t.control else Color.Transparent)
                 .hoverable(hover).pointerHoverIcon(PointerIcon.Hand).clickable { state.go(p) }.padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
-            Text(p.glyph, color = if (on) t.accent else t.inkSoft, fontSize = 16.sp, modifier = Modifier.width(26.dp))
+            val tint = if (on) t.accent else t.inkSoft
+            val icon = ReplayIcons.forGlyph(p.glyph)
+            if (icon != null) Box(Modifier.width(26.dp)) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp)) }
+            else Text(p.glyph, color = tint, fontSize = 16.sp, modifier = Modifier.width(26.dp))
             if (!state.sidebarCollapsed) Text(p.label, color = if (on) t.ink else t.inkSoft, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
         }
     }
