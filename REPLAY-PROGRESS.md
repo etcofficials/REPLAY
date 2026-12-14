@@ -144,3 +144,23 @@ Order: finish Android → Blend (Android + Windows) → themes/UI → APK → An
 3. Windows search and playback test, once running yt-dlp on this PC is allowed.
 4. Discord portal: add the redirect `discord-1581739037344014497:/authorize/callback`; confirm Public Client and the
    Social SDK. Supabase: turn off "Allow new users to sign up" for email.
+
+## Final build (14 Dec 2026)
+- **Since the Windows release:**
+  - setup sign-in and registration with a password;
+  - reserved vs taken usernames (`etc_username_status`);
+  - the Discord OAuth transaction fix;
+  - the home, Search, Settings, Profile and lyrics redesigns.
+  - Reports: `reports/AUTH-DISCORD-FIX-REPORT.md`, `HOME-REDESIGN-REPORT.md`, `UI-REDESIGN-REPORT.md`.
+- **QA:** unit tests 460/462 (2 inherited failures); live tests 72/72, 42/42, 51/51. Reports:
+  `reports/FINAL-QA-REPORT.md`, `FINAL-SECURITY-REPORT.md`, `FINAL-PERFORMANCE-REPORT.md` (code-level only, no device
+  measurements), `FINAL-RELEASE-REPORT.md`.
+- **Final APK:** `build-output/REPLAY-final.apk`.
+  - Release build type (R8), 41,592,045 bytes, SHA-256 `2f5bdd15…5fad`.
+  - **Debug-signed**: no release key is configured.
+  - **Not yet run on a device.**
+- **Next:**
+  1. Test `REPLAY-final.apk` on an authorised test phone (not the A36), including Discord linking.
+  2. Configure a release keystore for store releases.
+  3. Take the device measurements in the performance report.
+
