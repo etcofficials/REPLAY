@@ -1,65 +1,32 @@
-# REPLAY final release report
+# REPLAY for Android 1.3.0 beta: release report
 
-14 Dec 2026.
+14 Dec 2026. The 1.1.0 version of this report is in git history.
 
-## The APK
-| Item | Value |
+| | |
 |---|---|
-| File | `G:\ETC-Music\build-output\REPLAY-final.apk` |
-| Build | `:app:assembleArm64FossRelease`: the **release** build type, R8 minify and resource shrinking, PNG crunching (`build-output/replay-final-build-2.log`: BUILD SUCCESSFUL in 31 min 24 s; the first attempt, `replay-final-build-1.log`, was stopped for low memory) |
-| Size | 41,592,045 bytes (39.7 MiB); the unminified FAST build was 71,985,846 bytes |
-| SHA-256 | `2f5bdd15c8340fc8a2b5f5b29edf0015710448c98fb5c06c07256756a18c5fad` |
-| Package | `com.etclabs.replay` |
-| Label | REPLAY |
-| Version | 10.2.1 build#1321 (versionCode 81): Mochy's version, kept so the upstream is clear |
-| Min / target SDK | 24 (Android 7.0) / 37 |
-| Native code | arm64-v8a |
-| Debuggable | **no** |
-| Backup | `allowBackup=false` |
-| Signature | APK Signature Scheme v2, verified. **Signed with the debug key** (`CN=Android Debug`, SHA-256 `5f191730…7c54078f`) |
-| Zip alignment | verified (`zipalign -c -P 16 4`) |
-| Previous APKs | untouched: `REPLAY-fast.apk`, `REPLAY-fast-phase2…6-backup.apk`, `REPLAY-debug.apk` |
+| APK | `build-output/REPLAY-final.apk` (41,690,877 bytes) |
+| SHA-256 | `1f71a0e68d8f60369f7e3467781b8eb808bf2127e989c46c3e54efcb4666a78e` |
+| Package / version | `com.etclabs.replay`, 1.3.0-beta (code 83), minSdk 24 (Android 7.0), arm64-v8a, not debuggable |
+| Signing | debug key, certificate SHA-256 `5f191730da61a9911ac43008dddf8715f4756540965e72f18516529d7c54078f` |
+| Checks | zipalign OK; secrets scan of the dex and resources: none; no Discord SDK files |
+| Installed and tested | OPPO CPH2179 (Android 10): cold start 1.57 s (1.2.0: 1.59–1.87 s), memory 323 MB (1.2.0: 336 MB). Suggestions and New Releases load on a cold launch; History and Recently Played record plays; Profile → Settings → Home; Listen Together host start and end; privacy switch off by default |
+| Source | commit `eb85b2bc` on `etcofficials/REPLAY` main |
+| GitHub | https://github.com/etcofficials/REPLAY/releases/tag/android-v1.3.0-beta (pre-release; APK + `.sha256`). The public download returned HTTP 200 and the **same SHA-256**. The earlier releases (Android 1.0.0, 1.1.0, 1.2.0; Windows 1.0.0) are kept |
+| ETC LAB | https://etcofficials.github.io/etc-lab/software/replay/: the Android Download is `android-v1.3.0-beta/REPLAY-final.apk` (HTTP 206 on a range request); the page mentions 1.3.0 and Listen Together. Invitation page `/etc-lab/listen/` HTTP 200. Commit `1f9005b`, deploy run 49328392271 (success) |
+| Backups kept | `REPLAY-final-1.1.0-beta-backup.apk` (the old REPLAY-final.apk), `REPLAY-1.2.0-beta.apk`, and an unpublished interim build, `REPLAY-1.3.0-beta-prefix-unpublished.apk` |
 
-### Signing status
-**This is not production-signed.** No release keystore is configured (`app/keystore/release.keystore` and its secrets
-don't exist), so the release build used the debug key, as the build script does for any build without the key.
-That's fine for testing and side-loading. For a store release, ETC Labs needs to:
-1. create a release keystore and keep it safe (never in Git);
-2. place it at `app/keystore/release.keystore` with its secrets in the local configuration;
-3. rebuild.
+**See also:**
+- `FINAL-QA-REPORT.md`
+- `FINAL-PERFORMANCE-REPORT.md` (also covers battery)
+- `FINAL-SECURITY-REPORT.md`
+- `FINAL-DISCORD-REPORT.md`
+- `FINAL-RECOMMENDATION-REPORT.md`
 
-Phones with the debug-signed REPLAY installed would need to uninstall it before installing a production-signed one.
-
-## Integrity checks on the final APK
-| Check | Result |
-|---|---|
-| `apksigner verify` | verification successful (v2) |
-| `aapt2 dump badging` | package, label, version and ABI as above |
-| Secrets in dex | no `sb_secret_`, no `service_role`. The only `client_secret` is inside the crash reporter's redaction pattern, which hides such values |
-| Keystores or local configuration inside the APK | none |
-| Public configuration present | Supabase project URL and publishable key; Discord authorize URL |
-| New features present | `etc_username_status`, `account-register`, LRCLIB lyrics search |
-| Contact email | `etcofficials28@gmail.com` in the Terms and Privacy texts; the old address absent |
-
-## Not verified
-- **The release (R8) build has never been run on a device.** R8 removes and renames code, and a missing keep rule
-  only shows when the app runs. Every earlier device-ready build (FAST) was unminified. The project's ProGuard rules
-  are inherited from Mochy, which ships R8 release builds, but **please test this APK on a test phone before sharing
-  it**: start-up, playback, sign-in, search, Discord.
-- No device performance measurements (see the performance report).
-
-## Release checklist
-| Step | Status |
-|---|---|
-| All requested features implemented | yes (see the QA and redesign reports) |
-| Unit tests | 460/462 (2 inherited failures) |
-| Live backend tests | 72/72, 42/42, 51/51 |
-| Security audit | no defects (see the security report) |
-| Database migrations applied | yes (`20261217000000_etc_username_status.sql` is the latest) |
-| Manifest and permissions reviewed | yes; three inherited permissions flagged for review |
-| Package name and version | correct |
-| Non-debuggable release build | yes |
-| Production signing | **no**: debug key (above) |
-| No mock features presented as working | AI playlists are labelled as catalogue-made; sync level is shown honestly; no paid tier advertised |
-| Old Mochy branding | only GPL attribution, Mochy's own module store, and About links |
-| Device testing | **not done** (no authorised test phone) |
+**Open items:**
+- The `etcofficials.github.io` root repo for Android App Links: creating it was blocked by the permission check.
+- The Listen with me button seen from a second Discord account.
+- Windows Listen Together.
+- The desktop view of the Discord small logo.
+- Release signing.
+- Lint.
+- A real battery test (unplugged).
