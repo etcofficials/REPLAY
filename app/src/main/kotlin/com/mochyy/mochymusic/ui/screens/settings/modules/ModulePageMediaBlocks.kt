@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.ui.component.navigateToTab
 import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.animateContentSize
@@ -1147,7 +1148,7 @@ internal fun PageSearchBarBlock(block: PageBlock.SearchBar, page: PageContext, g
         if (clean.isNotEmpty()) {
             page.navController.navigate(searchRoute(clean))
         } else {
-            page.navController.navigate("search_input")
+            page.navController.navigateToTab("search_input")
         }
     }
     SettingsBlockSurface(

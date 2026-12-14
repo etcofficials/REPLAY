@@ -700,4 +700,77 @@
     <string name="etc_home_releases_offline">Couldn\'t reach the music catalogue for new releases. Check your connection.</string>
     <string name="etc_home_releases_source">The music source couldn\'t load new releases just now.</string>
     <string name="etc_home_releases_empty">The music source has no new releases to show right now.</string>
+
+    <!-- recommendations: real reasons, trending in place of empty new releases -->
+    <string name="etc_suggest_from_category">From %1$s</string>
+    <string name="etc_home_suggest_offline">Couldn\'t reach the music catalogue for suggestions. Check your connection.</string>
+    <string name="etc_home_suggest_source">The music source couldn\'t make suggestions just now.</string>
+    <string name="etc_home_suggest_empty">The music source had no songs to suggest just now.</string>
+    <string name="etc_home_releases_instead">No new releases from the music source right now. Trending songs instead:</string>
+
+    <!-- Listen Together -->
+    <string name="etc_listen_title">Listen Together</string>
+    <string name="etc_listen_intro">Listen to the same song at the same moment with friends. Each phone plays it from its own music source: nothing you hear is sent to anyone.</string>
+    <string name="etc_listen_not_available">Listen Together isn\'t set up in this build.</string>
+    <string name="etc_listen_sign_in">Sign in to your ETC Account to listen together.</string>
+    <string name="etc_listen_allow">Allow Listen with me</string>
+    <string name="etc_listen_allow_sub">Off by default. When on, you can start a session and invite people; your Discord status can show a Listen with me button while you play. Turning it off closes every invitation.</string>
+    <string name="etc_listen_approval">Ask me before someone joins</string>
+    <string name="etc_listen_guest_control">Let listeners pause, seek and skip</string>
+    <string name="etc_listen_start">Start a listening session</string>
+    <string name="etc_listen_hosting">You\'re hosting</string>
+    <string name="etc_listen_code_label">Invitation code (works for 1 hour, renewed while you host)</string>
+    <string name="etc_listen_share">Share invitation</string>
+    <string name="etc_listen_share_text">Listen with me on REPLAY: %1$s (code %2$s)</string>
+    <string name="etc_listen_new_code">New code</string>
+    <string name="etc_listen_discord_on">Your Discord status shows a Listen with me button. Only other people see it.</string>
+    <string name="etc_listen_discord_off">The Listen with me button appears on your Discord status while music is playing and Discord status is on.</string>
+    <string name="etc_listen_not_shareable">This song is from your phone\'s own files, so others can\'t play it. Play a song from the catalogue to share it.</string>
+    <string name="etc_listen_invites_closed">Invitations are closed. People already listening stay in.</string>
+    <string name="etc_listen_invites_open">Invitations open</string>
+    <string name="etc_listen_listeners">Listening with you (%1$d)</string>
+    <string name="etc_listen_no_listeners">No one yet. Share your invitation.</string>
+    <string name="etc_listen_let_in">Let in</string>
+    <string name="etc_listen_decline">Decline</string>
+    <string name="etc_listen_remove">Remove</string>
+    <string name="etc_listen_asking">Asking to join</string>
+    <string name="etc_listen_end">End session</string>
+    <string name="etc_listen_waiting">Waiting for the host to let you in.</string>
+    <string name="etc_listen_leave">Leave session</string>
+    <string name="etc_listen_following">Listening with %1$s</string>
+    <string name="etc_listen_host_idle">Nothing playing right now.</string>
+    <string name="etc_listen_in_sync">In sync with the host.</string>
+    <string name="etc_listen_out_of_sync">You\'re listening on your own. Sync again to follow the host.</string>
+    <string name="etc_listen_sync_again">Sync again</string>
+    <string name="etc_listen_you_can_control">The host lets listeners pause, seek and skip.</string>
+    <string name="etc_listen_host_controls">The host controls the music.</string>
+    <string name="etc_listen_ended">The listening session has ended.</string>
+    <string name="etc_listen_ended_removed">You\'re no longer in that listening session.</string>
+    <string name="etc_listen_ended_rejected">The host didn\'t let you in this time.</string>
+    <string name="etc_listen_join_title">Join with a code</string>
+    <string name="etc_listen_have_code">Invitation code</string>
+    <string name="etc_listen_open_code">Open</string>
+    <string name="etc_listen_invite_title">Listen with me</string>
+    <string name="etc_listen_invites_you">invites you to listen together</string>
+    <string name="etc_listen_listener_count">%1$d listening now</string>
+    <string name="etc_listen_needs_approval">The host lets people in one by one.</string>
+    <string name="etc_listen_join">Join session</string>
+    <string name="etc_listen_rejoin">Rejoin session</string>
+    <string name="etc_listen_not_now">Not now</string>
+    <string name="etc_listen_join_note">Joining plays the host\'s songs on this phone, in time with them. You can leave whenever you like.</string>
+    <string name="etc_listen_queue_title">Listen Together</string>
+    <string name="etc_listen_discord_button">Listen with me</string>
+    <string name="etc_listen_err_settings">Turn on Allow Listen with me first.</string>
+    <string name="etc_listen_err_rate">Too many tries just now. Wait a little and try again.</string>
+    <string name="etc_listen_err_invalid">That invitation isn\'t valid. Check the code.</string>
+    <string name="etc_listen_err_expired">That invitation has expired. Ask for a new one.</string>
+    <string name="etc_listen_err_revoked">That invitation was closed by the host.</string>
+    <string name="etc_listen_err_ended">That listening session has ended.</string>
+    <string name="etc_listen_err_own">This is your own session.</string>
+    <string name="etc_listen_err_full">That session is full.</string>
+    <string name="etc_listen_err_not_allowed">You can\'t do that in this session.</string>
+    <string name="etc_listen_err_network">Couldn\'t reach REPLAY Cloud. Check your connection and try again.</string>
+
+    <!-- Listen Together settings row -->
+    <string name="etc_listen_settings_sub">Listen with friends in sync; your Listen with me invitations</string>
 </resources>

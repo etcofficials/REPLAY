@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
+import com.mochyy.mochymusic.ui.component.navigateToTab
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -153,7 +154,7 @@ fun AppManagerScreen(
                 actions = GraphActions(
                     moveNode = { id, spot -> viewModel.moveNode(id, spot, wide) },
                     removeNode = deleteSlot,
-                    openProfile = { if (!navController.popBackStack("settings", inclusive = false)) navController.navigate("settings") },
+                    openProfile = { if (!navController.popBackStack("settings", inclusive = false)) navController.navigateToTab("settings") },
                     setOffline = viewModel::setOffline,
                     addModules = {
                         overlay.showFindModulesSheet(

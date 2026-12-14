@@ -1,72 +1,47 @@
-# REPLAY final QA report
+# REPLAY final QA report (1.3.0-beta)
 
-14 Dec 2026. Covers everything requested up to the final build. Every result here comes from a test, a log or a
-command in this repository. **No phone or emulator was used**, so nothing has been seen running on a device.
+14 Dec 2026. Every result comes from a test, a log or a screenshot. The 1.1.0 version is in git history.
 
 ## Automated tests
-| Suite | Result | Log |
-|---|---|---|
-| Android unit tests (debug variant, all modules' app tests) | **460 / 462 passed** | `build-output/replay10-unit-tests.log` |
-| New: Discord OAuth transactions (13), username rules incl. app/server reserved-list parity (5) | all passed | same |
-| Live: ETC Account + REPLAY Cloud (RLS, sync, account functions) | **72 / 72** | `build-output/replay10-test_supabase_live.log` |
-| Live: sign-up / sign-in / recovery / reserved / duplicate / session / sign-out | **42 / 42** | `build-output/replay10-test_auth_flow_live.log` |
-| Live: REPLAY Blend | **51 / 51** | `build-output/replay10-test_blend_live.log` |
-| Kotlin compile of every changed screen | no errors | `replay9-compile-1.log`, `replay9-home-compile-2.log`, `replay9-ui-compile-1.log` |
 
-### The two failing unit tests
-| Test | Classification | Detail |
-|---|---|---|
-| `CrossmixTest`: everyday picks only, and blends stay short | **existing unrelated failure** | inherited Mochy test and code disagree on blend length; it failed in every run before these changes |
-| `AgslTranspilerTest`: boxBlurPixels … | **existing unrelated failure** | inherited test input issue in Mochy's shader transpiler; unchanged code |
+**Full JVM unit test run** (`:app:testArm64FossDebugUnitTest`, `build-output/replay17-unit-tests.log`): 503 tests.
+- The 2 inherited failures, unchanged since the fork: `CrossmixTest` and `AgslTranspilerTest`.
+- 2 failures caused by this round's changes, both fixed and re-run:
+  - `ListenTogetherTest` needed the real `org.json` in JVM tests;
+  - `ListenBrainzClientTest`: `CatalogBackend` read Android's `SystemClock` on load, now `System.nanoTime`.
 
-No new regression was found by the automated tests.
+**Re-run after the fixes** (`build-output/replay19-recheck.log`): all `etc.*`, `discord.*` and
+`ListenBrainzClientTest` classes, **73 tests, 0 failures**:
+- `RecommendationTest` 6, `HomeBugfixTest` 11 (includes the tab-navigation scan), `LyricsSyncTest` 3;
+- `ListenTogetherTest` 16, `UsernameRulesTest` 5, `DiscordOAuthTransactionsTest` 18, among others.
 
-### Not run
-- **Instrumented (on-device) UI, database and playback tests:** these need a device or emulator. None was
-  available.
-- **Lint:** not re-run in this pass. It needs about 6 GB of heap; the last full run was in phase 7.
+**Live backend** (real Supabase, throwaway accounts deleted afterwards):
+- `test_listen_live.py`: 44/44;
+- `test_listen_realtime_live.py`: 11/11.
 
-## Feature verification
-| Area | Status | How it was verified |
-|---|---|---|
-| Registration with username and password together, confirm, rules, reserved and taken names | **verified on the backend; app compiled** | live tests and code; setup screens not seen on a device |
-| Sign-in for existing users, wrong password, unknown user, recovery codes, session refresh, sign-out | **verified on the backend** | live tests |
-| REPLAY ID stability (same ID on every sign-in, kept through recovery) | **verified** | live tests |
-| Existing accounts without passwords | none exist (0 users) | database query |
-| Discord: redirect URI | matches the portal value you registered | code and your confirmation |
-| Discord: PKCE, state, expiry, duplicates, process recreation | **unit-tested** | 13 tests |
-| Discord: full linking, Rich Presence, reconnection | **NOT verified** | needs your phone and Discord login |
-| Cloud sync, RLS | **verified on the backend** | live tests |
-| Home: suggestions, new releases, mixes, AI playlists, moods | compiled; data paths reviewed | not seen running; AI mixes depend on what the catalogue holds |
-| Search: landing page, leaves, opening animation, mic, Lyrics filter, results | compiled | not seen running |
-| Settings and Profile as separate pages; avatar opens Profile | compiled; navigation wired | not seen running |
-| Profile stats (real history), editing, privacy switch | compiled | not seen running |
-| Now Playing: artwork backdrop, word-by-word lyrics, line fallback, sync chip | compiled | not seen running |
-| Library, migration, playback engine | unchanged in this pass; unit tests still pass | — |
+**Not run:**
+- Lint: the earlier attempt didn't finish for lack of memory.
+- Instrumented and UI tests: none exist in the project.
 
-## Branding check
-- **App name:** REPLAY; package `com.etclabs.replay`.
-- **Remaining "Mochy" text:**
-  - GPL attribution ("built on Mochy Music by realidkroo") in About and the Terms; it must stay;
-  - Mochy's module store, which is genuinely Mochy's Discord-based store;
-  - "Support Mochy's developer" links on the About screens.
-- **The donation pop-up:** compiled in, but nothing calls it.
+## On the OPPO CPH2179 (Android 10), test build of this code
 
-## Release gate
-| Gate | Result |
+| Area | Result |
 |---|---|
-| Critical authentication defect | none known (backend fully tested) |
-| Critical playback defect | none known; the playback engine is unchanged; not tested on a device |
-| Security defect | none found (see the security report) |
-| Data integrity defect | none known; migration and sync tests pass |
-| Navigation defect | none known; not tested on a device |
-| **Decision** | **proceed with the final build, with the limits above stated plainly** |
+| Suggested for You, new account (0 history, likes or playlists) | 24 real songs (home feed and mood/genre playlists); playable |
+| New Releases | Real albums once the pack loads; a start-up wait added for the cold-start race (confirm on the final build) |
+| New Releases See All | Grid opens; 4 screens scrolled; no crash |
+| Chill Mix | Opens in 9 s with real songs; Play plays |
+| Home search bar → Home tab | Fixed: returns to Home (it stayed on Search before) |
+| Profile → Settings → Home | Settings opens; Home now returns to Home (Profile closes first; confirm on the final build) |
+| Lyrics | Line-synced lyrics follow the song (lit line at 1:33 and 1:45); a seek to 4:00 moved them within 2 s |
+| Discord presence | Seen in Discord earlier (Listening to REPLAY, song, artist, cover, elapsed time) |
+| Listen Together, guest | Join, play, pause (0.44 s), resume and seek (0.35 s), track change, Wi-Fi drop and recovery (14 s), host ends, wrong code. All pass. "Ended" screen delay fixed after the test |
+| Home idle CPU and frames | ~100% → ~15% of one core; 67 → 8 frames/s |
 
-## Still needed before calling this release verified
-1. Install `REPLAY-final.apk` on an authorised test phone (not the A36) and go through:
-   - setup (Create account, Sign in, Local);
-   - Home, Search, Settings and Profile;
-   - Now Playing and lyrics;
-   - Discord linking and status.
-2. Take the device measurements listed in the performance report.
-3. Configure a release signing key for a store release.
+**Not tested on a device:**
+- Registration, sign-in and cloud sync this round (unchanged code; covered by the earlier 42/42 live auth test).
+- An existing account with a long history.
+- Listen Together as host on the phone, and the Discord "Listen with me" button seen from another account.
+- Android App Links.
+- Battery drain: the phone was charging throughout.
+- Windows.

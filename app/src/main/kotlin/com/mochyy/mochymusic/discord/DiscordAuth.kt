@@ -121,21 +121,21 @@ class DiscordAuth @Inject constructor(
             }
             DiscordCallbackCheck.Duplicate -> Unit
             DiscordCallbackCheck.TransactionMissing -> _login.value = DiscordLogin.Failed(
-                "REPLAY wasn't expecting that Discord sign-in. Tap Link Discord Account to start again.",
+                "REPLAY wasn't expecting that Discord sign-in. Tap Log in with Discord to start again.",
             )
             DiscordCallbackCheck.Expired -> {
                 context.dataStore.edit { it[DiscordLoginStateKey] = DiscordOAuthTransactions.encode(DiscordOAuthTransactions.live(pending(it), now)) }
-                _login.value = DiscordLogin.Failed("That sign-in took longer than 15 minutes and expired. Tap Link Discord Account to try again.")
+                _login.value = DiscordLogin.Failed("That sign-in took longer than 15 minutes and expired. Tap Log in with Discord to try again.")
             }
             DiscordCallbackCheck.StateMismatch -> _login.value = DiscordLogin.Failed(
-                "That Discord sign-in didn't match the one REPLAY started. Tap Link Discord Account to try again.",
+                "That Discord sign-in didn't match the one REPLAY started. Tap Log in with Discord to try again.",
             )
             DiscordCallbackCheck.VerifierMissing -> {
                 endTransactionFor(redirect)
-                _login.value = DiscordLogin.Failed("REPLAY lost track of that sign-in. Tap Link Discord Account to try again.")
+                _login.value = DiscordLogin.Failed("REPLAY lost track of that sign-in. Tap Log in with Discord to try again.")
             }
             DiscordCallbackCheck.Malformed -> _login.value = DiscordLogin.Failed(
-                "Discord's answer was incomplete. Tap Link Discord Account to try again.",
+                "Discord's answer was incomplete. Tap Log in with Discord to try again.",
             )
         }
         Unit
@@ -194,8 +194,8 @@ class DiscordAuth @Inject constructor(
             "Discord refused REPLAY's Rich Presence permission (invalid_scope). The REPLAY app needs the Discord Social SDK turned on in Discord's Developer Portal."
         DiscordOAuthError.InvalidRedirect -> "Discord doesn't know REPLAY's sign-in address yet (invalid_redirect_uri). It has to be added in Discord's Developer Portal."
         DiscordOAuthError.UnauthorizedClient -> "Discord won't let REPLAY sign in this way (${code.take(30)}). Public Client must be on in Discord's Developer Portal."
-        DiscordOAuthError.InvalidGrant -> "Discord didn't accept that sign-in (invalid_grant). Tap Link Discord Account to try again."
-        DiscordOAuthError.InvalidRequest -> "Discord refused the sign-in request (invalid_request). Tap Link Discord Account to try again."
+        DiscordOAuthError.InvalidGrant -> "Discord didn't accept that sign-in (invalid_grant). Tap Log in with Discord to try again."
+        DiscordOAuthError.InvalidRequest -> "Discord refused the sign-in request (invalid_request). Tap Log in with Discord to try again."
         DiscordOAuthError.ServerError -> "Discord had a problem just now. Try again in a moment."
         DiscordOAuthError.Unknown -> "Discord didn't let the sign-in through (${code.take(40)}). Try again."
     }

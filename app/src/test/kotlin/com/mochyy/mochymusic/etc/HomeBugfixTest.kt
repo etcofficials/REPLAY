@@ -101,6 +101,18 @@ class HomeBugfixTest {
     }
 
     @Test
+    fun tabsAreNeverOpenedWithAPlainNavigate() {
+        // a plain navigate to a bottom-bar tab pushes it onto the tab you're on, so it slides in and is pulled back
+        // (Home's search bar, Albums and Artists, Profile's Settings); they must use navigateToTab
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "app/src/main/kotlin").isDirectory }
+        val plain = Regex("""\.navigate\((Screens\.(Search|Library|Settings|Home)\.route|"(search_input|library|settings|home)")\)""")
+        val offenders = File(root, "app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }
+            .flatMap { f -> f.readLines().mapIndexedNotNull { i, line -> if (plain.containsMatchIn(line)) "${f.name}:${i + 1}" else null } }
+            .toList()
+        assertTrue("plain navigations to tabs: $offenders", offenders.isEmpty())
+    }
+
+    @Test
     fun everyPageHomeOpensIsRegistered() {
         // "See All" on New Releases went to a route with no page, which crashes navigation
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "app/src/main/kotlin").isDirectory }

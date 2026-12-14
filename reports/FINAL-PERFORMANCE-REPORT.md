@@ -1,75 +1,53 @@
-# REPLAY final performance and battery audit
+# REPLAY performance and battery: final report (1.3.0-beta)
 
-14 Dec 2026.
+14 Dec 2026. The earlier 1.1.0 version of this report is in git history.
 
-## Measurements
-**No runtime measurements were taken.** CPU, RAM, GPU and frame times, cold and warm startup, network volume and
-battery all need the app running on a device, and none was available:
+**Device:**
+- OPPO CPH2179, Android 10 (API 29), MediaTek MT6765, 3.9 GB RAM, 720×1600.
+- Brightness 587/1023 (auto on), Wi-Fi, battery 93–100% and **charging over USB throughout**.
 
-- **No phone:** no test phone is authorised. The primary Galaxy A36 is excluded on purpose.
-- **No useful emulator:** this PC has no emulator system image. The APK is also arm64-only, so an x86 emulator would
-  run it through translation, and its numbers wouldn't represent a phone.
+These are this one older phone's numbers, not a general benchmark. "Before" is REPLAY 1.2.0-beta (release build).
+"After" is the 1.3.0 code as a test build (not R8-optimised) unless marked otherwise.
 
-Everything below is a **code-level audit**: what the code does, not what was measured.
+## Measured
 
-### Still needed (on an authorised test phone)
-| Test | How |
-|---|---|
-| Cold and warm start, time to first playable content | `adb shell am start -W`; the Macrobenchmark startup test |
-| Frame time and jank (Home, Search, Profile, Settings, lyrics scrolling) | `adb shell dumpsys gfxinfo com.etclabs.replay framestats`, Perfetto (the FAST build is profileable) |
-| Memory: start, idle, playback, after long use | `adb shell dumpsys meminfo com.etclabs.replay`, the Android Studio profiler |
-| CPU: idle, playback, scrolling | Perfetto CPU tracks |
-| Battery: idle, screen-on and screen-off playback, long listening | `dumpsys batterystats` over a timed run: record device, Android version, duration and start/end levels |
-| Network: requests and data | the Android Studio network inspector |
+| Measurement | Before | After | Method |
+|---|---|---|---|
+| Home idle, nothing playing: frames in 10 s | 670 (~67/s) | **82 (~8/s)** | `dumpsys gfxinfo` reset, wait 10 s |
+| Home idle: janky frames | 20.9% | **0%** | same |
+| Home idle: app CPU (`top`, 3 samples) | 95.0 / 100 / 100% | **15.5 / 20.4 / 11.7%** | `top -b -n 1` |
+| Home scroll, 12 swipes: janky frames | 58.3% | **9.1%** | gfxinfo |
+| Home scroll: median / 90th / 99th percentile frame | 17 / 20 / 48 ms | **8 / 16** / 73 ms | gfxinfo |
+| Cold start (`am start -W`) | 1.59–1.87 s | 2.9 s (unoptimised test build; release below) | 3 runs |
+| Memory, total PSS | 336 MB (idle Home) | 578 MB (test build, right after playback) | `dumpsys meminfo`; not comparable |
+| Discord connections on a mix start | 5 closes in 5 s | to confirm on the final build | logcat |
 
-## Code-level audit
+## Causes and fixes
 
-### Animation and rendering
-| Area | What the code does |
-|---|---|
-| Leaf sway (Search, Settings, Profile) | One slow clock, **only while the page is resumed**; halved on Battery Saver or heat, off under minimal motion. Each cluster draws in its own layer, so only that canvas redraws. Vector paths, no bitmaps |
-| Opening sequences | One `Animatable` per page, read in `graphicsLayer` (draw phase, no recomposition), played once per visit |
-| Section reveals (Home, Settings) | Once per section, remembered across scrolling and rotation |
-| Backdrops (organic bands, night workspace, dusk scenes) | Drawn once per size (`drawWithCache`); the moon's glow follows the leaf clock and stops with it |
-| Lyrics backdrop | The cover decoded at **40 px** and stretched: a blur with no blur effect running. Palette colours ease on song change only |
-| Word-by-word lyrics | Recomposes at word boundaries (a derived state), not every frame. Only the active line uses per-word layout |
-| Soft focus on far lyric lines | `Modifier.blur(1.6dp)` on Android 12+ under full motion only. **Measure on a mid-range phone**; drop it if it costs frames |
-| Live spectrum | Stops when paused or not on screen. When there's nothing to analyse, it redraws nothing and checks twice a second |
-| Waveform swell | Stops when paused or out of sight; sleeps between steps rather than waking every frame |
-| Placeholders | Static shapes, no shimmer loops |
+- **Home redrew about 60 times a second, forever.**
+  - Cause: the 24-second "atmosphere" drift and the leaf sway used endless display-rate animations, so the whole
+    page redrew continuously. On this phone that meant about 100% of one core with nothing happening.
+  - Fix: `rememberSwayClock` ticks at a fixed low rate (atmosphere 8/s; leaves and now-playing bars 20/s; half under
+    Reduced motion), still pausing when the page isn't in front and stopping under Minimal motion. The look is
+    unchanged.
+- **Discord reconnected on every song change.**
+  - Cause: the player is idle for a moment between songs, so the status was hidden and the connection closed and
+    reopened.
+  - Fix: a 3-second grace that a new song cancels.
+- **Mix pages could stall for ever** (the lock deadlock). They no longer hold work; a 45-second limit applies.
+- **Fewer wasted requests:**
+  - catalogue requests at launch wait for the pack instead of failing and being retried;
+  - Listen Together uses realtime pushes (a 25 s heartbeat) plus one state read every 30 s, with no polling loop.
+- **Home library rows reload only when the database changes** (debounced 1 s).
 
-### Images
-- **Coil:** decodes off the main thread at each slot's size; requests are remembered per URL; crossfades are short.
-- **Cached for the session:** mood and genre covers (existing cache), moment covers.
-- **Palettes:** the player's palette is worked out once per picture and cached (the existing ambient colour cache).
+## Battery
 
-### Network
-| What | Behaviour |
-|---|---|
-| Catalogue home feed | cached 30 min, shared by the home and REPLAY Intelligence |
-| New releases | cached 6 h |
-| Suggestions | cached 2 h |
-| Library mixes | cached 2 h; catalogue mixes 6 h |
-| AI and moment mixes | made only when opened, not on the home |
-| Lyrics search (LRCLIB) | only on the Lyrics tab, cached per query for the session |
-| Search filters | each fetched once per query (the existing per-filter cache) |
-| Cloud sync | periodic every few hours with an "online" constraint, plus on change; no polling |
+- **Not measured.** The phone was charging over USB the whole session, so no drain figure exists and none is
+  claimed.
+- **Estimate (not a measurement):** taking an idle Home from about 100% of one core to about 15% removes the largest
+  avoidable drain found, whenever REPLAY's Home is on screen.
+- A real battery test needs the phone unplugged, a fixed brightness and comparable runs of each scenario.
 
-### Background work and wake locks
-| Item | Finding |
-|---|---|
-| WorkManager | REPLAY Cloud sync (hours, online only); cloud backup (the user's own schedule, if turned on) |
-| Wake locks | ExoPlayer's local wake mode during playback (needed for screen-off playback); a partial lock only while streaming to a linked device (`StreamLocks`) |
-| Long-running loops | the Discord gateway heartbeat, only while Discord status is on (the protocol requires it); casting and update downloads only while active |
-| Sensors and location | none used for features |
-| Lifecycle | home state is collected with `collectAsStateWithLifecycle` (stops in the background); the leaf clock stops on pause |
+## Release build
 
-### Adaptive performance
-`ReplayMotion` follows Battery Saver, thermal status and Android's animation setting. Every new animation respects
-its three levels (full, reduced, minimal).
-
-## Risks to check on a device
-1. The lyric soft-focus blur on mid-range Android 12+ phones.
-2. Home scroll with every section loaded (several nested carousels).
-3. The Search landing page's first open: three catalogue calls plus covers.
-4. Memory after a long session with many covers (Coil's default memory cache bounds it).
+Cold start and memory get re-measured on the final release build (R8-optimised), in FINAL-RELEASE-REPORT.md.

@@ -362,6 +362,52 @@ class MusicService :
     @Inject
     lateinit var discordPresence: com.mochyy.mochymusic.discord.DiscordPresence
 
+    /** REPLAY Listen Together: hosting shares this player's song and place; following moves this player to the host's */
+    @Inject
+    lateinit var listenTogether: com.mochyy.mochymusic.etc.listen.ListenTogether
+
+    /** the player as Listen Together sees it (always used on the main thread) */
+    private val listenPlayer = object : com.mochyy.mochymusic.etc.listen.ListenPlayer, com.mochyy.mochymusic.etc.listen.ListenTrackSource {
+        override fun current() = com.mochyy.mochymusic.etc.listen.LocalPlayback(
+            trackId = player.currentMediaItem?.mediaId,
+            positionMs = player.currentPosition,
+            playing = player.playWhenReady,
+        )
+
+        override fun currentTrack(): com.mochyy.mochymusic.etc.listen.ListenTrack? {
+            val metadata = player.currentMetadata ?: return null
+            // a song from this phone's own files exists nowhere else, so it can't be listened to together
+            if (metadata.localUri != null || metadata.id.startsWith("LOCAL_")) return null
+            return com.mochyy.mochymusic.etc.listen.ListenTrack(
+                id = metadata.id,
+                title = metadata.title,
+                artist = metadata.artists.joinToString { it.name },
+                album = metadata.album?.title,
+                artwork = metadata.thumbnailUrl,
+                durationMs = player.duration.takeIf { it > 0 } ?: (metadata.duration * 1000L),
+            )
+        }
+
+        override fun apply(step: com.mochyy.mochymusic.etc.listen.SyncStep) {
+            when (step) {
+                is com.mochyy.mochymusic.etc.listen.SyncStep.PlayTrack -> {
+                    // the host's song from this phone's own music source, at the host's place
+                    val item = com.mochyy.mochymusic.models.MediaMetadata(
+                        id = step.track.id,
+                        title = step.track.title,
+                        artists = listOf(com.mochyy.mochymusic.models.MediaMetadata.Artist(id = null, name = step.track.artist)),
+                        duration = (step.track.durationMs / 1000L).toInt(),
+                        thumbnailUrl = step.track.artwork,
+                    ).toMediaItem()
+                    playQueue(ListQueue(title = getString(R.string.etc_listen_queue_title), items = listOf(item), position = step.positionMs), playWhenReady = step.playing)
+                }
+                is com.mochyy.mochymusic.etc.listen.SyncStep.Seek -> player.seekTo(step.positionMs)
+                com.mochyy.mochymusic.etc.listen.SyncStep.Play -> player.play()
+                com.mochyy.mochymusic.etc.listen.SyncStep.Pause -> player.pause()
+            }
+        }
+    }
+
     /** source modules (Apple Music): asked for a stream before YouTube */
     @Inject
     lateinit var sourceModules: com.mochyy.mochymusic.modules.SourceModules
@@ -1152,6 +1198,7 @@ class MusicService :
 
         playerInitialized.value = true
         Timber.tag(TAG).d("Player successfully initialized")
+        listenTogether.attachPlayer(listenPlayer)
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         setupAudioFocusRequest()
@@ -3716,6 +3763,8 @@ class MusicService :
             )
         ) {
             publishPresence()
+            // Listen Together: a host shares it, a following guest checks it was the host's change and not their own
+            listenTogether.onPlaybackChanged()
         }
 
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
@@ -5034,6 +5083,12 @@ class MusicService :
             !dataStore.get(PauseListenHistoryKey, false)
         ) {
             database.query {
+                // REPLAY: a play is linked to its song's row, so a song that was never saved (started from a
+                // suggestion, a mix or Listen Together) lost its play silently and Recently Played stayed empty; the
+                // song is saved first now, and a play that still can't be recorded is logged instead of dropped
+                if (getSongByIdBlocking(mediaItem.mediaId) == null) {
+                    mediaItem.metadata?.let { meta -> runCatching { insert(meta) }.onFailure { Timber.tag(TAG).w(it, "couldn't save the played song") } }
+                }
                 incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
                 try {
                     insert(
@@ -5043,7 +5098,8 @@ class MusicService :
                             playTime = playbackStats.totalPlayTimeMs,
                         ),
                     )
-                } catch (_: SQLException) {
+                } catch (e: SQLException) {
+                    Timber.tag(TAG).w(e, "couldn't record a play in the history")
                 }
             }
             val meta = mediaItem.metadata
@@ -5201,6 +5257,7 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+        listenTogether.attachPlayer(null)
         LinkPlayer.musicStopped()
         if (!isTelevision() && PhoneLinkHost.hasPairedDevices(this)) phoneLink.get().musicStopped()
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(appLifecycleObserver)

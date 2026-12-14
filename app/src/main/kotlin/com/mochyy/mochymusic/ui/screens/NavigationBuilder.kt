@@ -565,6 +565,17 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.etc.theme.ThemeScreen(navController = navController)
     }
 
+    // REPLAY Listen Together: hosting and following, and what an invitation leads to (joining only after Join)
+    composable(com.mochyy.mochymusic.etc.listen.ListenRoute) {
+        com.mochyy.mochymusic.etc.listen.ListenTogetherScreen(navController = navController)
+    }
+    composable(
+        com.mochyy.mochymusic.etc.listen.ListenJoinRoute,
+        arguments = listOf(androidx.navigation.navArgument("code") { type = androidx.navigation.NavType.StringType }),
+    ) { entry ->
+        com.mochyy.mochymusic.etc.listen.ListenJoinScreen(navController = navController, code = entry.arguments?.getString("code"))
+    }
+
     // REPLAY Blend: your Blends, create, one Blend, and an invitation
     composable(com.mochyy.mochymusic.etc.blend.BlendHomeRoute) {
         com.mochyy.mochymusic.etc.blend.BlendHomeScreen(navController = navController)

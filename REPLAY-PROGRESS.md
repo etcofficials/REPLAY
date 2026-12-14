@@ -231,3 +231,32 @@ Reported from a real phone. Root causes were found in the source; no phone or Lo
   - Not tested on a phone (the three fixes need checking on a device).
   - The real cause of New Releases failing on the reporter's phone is still to be confirmed from its new message.
   - Lint not run to completion.
+
+## REPLAY 1.3.0-beta (14 Dec 2026): Discord on Android, Listen Together, recommendations, stability and performance
+- **Discord Rich Presence on Android works.** Seen in Discord: Listening to REPLAY, title, artist, cover, elapsed
+  time. The `invalid_scope` blocker was application-side and was fixed by the owner's Developer Team and Public Client
+  set-up. The connection now stays open through song changes. See reports/FINAL-DISCORD-REPORT.md.
+- **Listen Together / Listen with me (new):**
+  - Supabase migrations `20261219000000` and `20261219000100`;
+  - Android: realtime sync, host and guest screens, privacy switch (off by default), Discord button, invitation links;
+  - an ETC LAB invitation page (`/etc-lab/listen/`).
+  - Live tests 44/44 and realtime 11/11. On the OPPO: guest join, pause (0.44 s), seek (0.35 s), track change,
+    Wi-Fi recovery, end, wrong code, host start and end.
+- **Recommendations:** cold-start race fixed (catalogue requests wait for the pack at launch). Two-pool engine
+  (personal + discovery, 3:2, at most 2 per artist). New Releases has 5 real sources and a labelled trending
+  fallback. Honest error messages. See reports/FINAL-RECOMMENDATION-REPORT.md.
+- **Bugs fixed:**
+  - tab navigation (Home search bar, Albums/Artists, Profile → Settings, module page);
+  - Recently Played not refreshing, and plays not saved to History when the song wasn't in the library;
+  - lyrics (stale lyrics after a song change, the line lookup, auto-follow never resuming);
+  - New Releases See All crash and mix deadlock (from 1.2.0).
+- **Performance (OPPO CPH2179):** idle Home 67 → 8 frames/s, CPU ~100% → ~15% of one core; scroll jank 58% → 9%.
+  Release build: cold start 1.57 s, memory 323 MB. Battery not measured (phone charging).
+- **Tests:** full run 503 tests. Every failure from this round was fixed and re-run (73/73 for REPLAY, Discord and
+  ListenBrainz); 2 inherited failures remain (Crossmix, AgslTranspiler). Lint not run (memory).
+- **Open:**
+  - the `etcofficials.github.io` App Links repo (creation blocked by the permission check);
+  - the Listen with me button seen from a second Discord account;
+  - Windows Listen Together;
+  - the desktop view of the small logo;
+  - debug signing.

@@ -3,12 +3,6 @@
 
 package com.mochyy.mochymusic.etc.art
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,23 +58,35 @@ data class Leaf(
     val sway: Float = 4f,
 )
 
-/** 0..1 over a slow cycle while the page is resumed and motion allows; null when the leaves should stay still */
+/**
+ * 0..1 over a slow cycle while the page is resumed and motion allows; null when things should stay still.
+ *
+ * It ticks [fps] times a second, not on every display frame. A slow sway or drift looks the same at 8-24 steps a
+ * second, and an endless animation at display rate kept the whole page redrawing about 60 times a second even with
+ * nothing happening (measured on an OPPO CPH2179: one core near 100% on an idle Home). Reduced motion halves both the
+ * speed and the tick rate.
+ */
 @Composable
-fun rememberSwayClock(periodMs: Int = 7_000): State<Float>? {
+fun rememberSwayClock(periodMs: Int = 7_000, fps: Int = 20): State<Float>? {
     val motion = rememberMotionLevel()
     var resumed by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
         resumed = true
         onPauseOrDispose { resumed = false }
     }
-    if (motion == MotionLevel.Minimal || !resumed) return null
-    val transition = rememberInfiniteTransition(label = "leafSway")
-    return transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(if (motion == MotionLevel.Reduced) periodMs * 2 else periodMs, easing = LinearEasing), RepeatMode.Restart),
-        label = "leafSwayT",
-    )
+    val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val running = motion != MotionLevel.Minimal && resumed
+    val period = (if (motion == MotionLevel.Reduced) periodMs * 2 else periodMs).coerceAtLeast(1)
+    val rate = (if (motion == MotionLevel.Reduced) fps / 2 else fps).coerceIn(1, 60)
+    androidx.compose.runtime.LaunchedEffect(running, period, rate) {
+        if (!running) return@LaunchedEffect
+        val start = android.os.SystemClock.uptimeMillis() - (clock.floatValue * period).toLong()
+        while (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive != false) {
+            clock.floatValue = ((android.os.SystemClock.uptimeMillis() - start) % period) / period.toFloat()
+            kotlinx.coroutines.delay(1_000L / rate)
+        }
+    }
+    return if (running) clock else null
 }
 
 /**

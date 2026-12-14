@@ -111,26 +111,30 @@ internal fun BoxScope.ReplayLyricsPage(
     val track = rememberStyleTrack()
     val liked = connection?.uiState?.trackInfo?.collectAsState()?.value?.liked == true
     val lyrics = rememberStyleLyrics(readings = true)
-    val lines = lyrics.lines
+    // only this song's lyrics: right after a song change the previous song's lyrics are still loaded for a moment, and
+    // following them against the new song's clock looked unsynced or lost; their lines in time order, so one line out
+    // of order in a lyrics source can't stop the following part-way
+    val playingId = connection?.mediaMetadata?.collectAsState()?.value?.id
+    val lines = remember(lyrics, playingId) {
+        if (lyrics.mediaId != null && playingId != null && lyrics.mediaId != playingId) emptyList()
+        else lyrics.lines.sortedBy { it.time }
+    }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // the line being sung, worked out once a frame from the live position (read in a derived state, so the page
     // recomposes only when the line changes, not every frame)
     // the song's own lyrics offset applies here as on Mochy's lyrics page
     val lyricsPosition = position.withLyricsOffset()
-    val current by remember(lines, lyricsPosition) {
-        derivedStateOf {
-            val ms = lyricsPosition.positionMs()
-            var index = -1
-            for (i in lines.indices) if (lines[i].time <= ms) index = i else break
-            index
-        }
+    val lineTimes = remember(lines) { lines.map { it.time } }
+    val current by remember(lineTimes, lyricsPosition) {
+        derivedStateOf { currentLineIndex(lineTimes, lyricsPosition.positionMs()) }
     }
     val manualUntil = remember { mutableLongStateOf(0L) }
     // a finger on the words stops the following for a while (the list's own drags, so its scrolling is untouched)
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect {
-            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) manualUntil.longValue = Long.MAX_VALUE
+            // a drag whose end never arrives can't stop the following for ever: it comes back after 8 s at most
+            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) manualUntil.longValue = System.currentTimeMillis() + 8_000L
             if (it is androidx.compose.foundation.interaction.DragInteraction.Stop || it is androidx.compose.foundation.interaction.DragInteraction.Cancel) {
                 manualUntil.longValue = System.currentTimeMillis() + 4_000L
             }
@@ -140,6 +144,17 @@ internal fun BoxScope.ReplayLyricsPage(
         snapshotFlow { current }.collectLatest { index ->
             if (index < 0 || System.currentTimeMillis() < manualUntil.longValue) return@collectLatest
             listState.animateScrollToItem((index - 1).coerceAtLeast(0))
+        }
+    }
+    // back to the line being sung once a finger lets go (after the pause), even if the line hasn't changed since,
+    // and after a seek; checked four times a second, scrolling only when the page is somewhere else
+    LaunchedEffect(lines) {
+        while (true) {
+            kotlinx.coroutines.delay(250)
+            val index = current
+            if (index < 0 || System.currentTimeMillis() < manualUntil.longValue || listState.isScrollInProgress) continue
+            val target = (index - 1).coerceAtLeast(0)
+            if (listState.firstVisibleItemIndex != target) listState.animateScrollToItem(target)
         }
     }
     val accent by animateColorAsState(palette().primary, tween(900), label = "lyricsAccent")
@@ -538,4 +553,24 @@ private fun LyricLine(
             )
         }
     }
+}
+
+/**
+ * The line being sung at [positionMs]: the last line starting at or before it, or -1 before the first. [times] are in
+ * order (the page sorts them), so this is a binary search; one line out of order can't stall it.
+ */
+internal fun currentLineIndex(times: List<Long>, positionMs: Long): Int {
+    var low = 0
+    var high = times.lastIndex
+    var found = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (times[mid] <= positionMs) {
+            found = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    return found
 }

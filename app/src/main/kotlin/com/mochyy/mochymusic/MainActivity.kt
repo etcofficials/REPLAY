@@ -1675,6 +1675,14 @@ class MainActivity : ComponentActivity() {
         fun safeRouteId(raw: String?): String? =
             raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && !it.contains('/') && !it.contains("..") && !it.contains('?') && !it.contains('#') && !it.any(Char::isWhitespace) }
 
+        // ETC Labs: a Listen Together invitation (replay://listen/<CODE> or the HTTPS invitation page): a preview with
+        // Join, never joining by itself
+        com.mochyy.mochymusic.etc.listen.ListenSync.codeFromLink(uri.scheme, uri.host, uri.pathSegments, uri::getQueryParameter)?.let { code ->
+            navController.navigate(com.mochyy.mochymusic.etc.listen.listenJoinRoute(code))
+            return
+        }
+        if (uri.scheme == "replay" && uri.host == "listen") return
+
         // ETC Labs: a REPLAY Blend invite, replay://blend/<CODE>
         if (uri.scheme == "replay" && uri.host == "blend") {
             uri.pathSegments.firstOrNull()?.filter { it.isLetterOrDigit() }?.take(16)?.takeIf { it.isNotEmpty() }?.let { code ->

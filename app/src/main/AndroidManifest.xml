@@ -220,6 +220,29 @@
                 <data android:scheme="replay" android:host="blend" />
             </intent-filter>
 
+            <!-- REPLAY Listen Together: replay://listen/<CODE> from the invitation page -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="replay" android:host="listen" />
+            </intent-filter>
+
+            <!-- REPLAY Listen Together: the HTTPS invitation page opens REPLAY directly where Android has verified the
+                 link (https://etcofficials.github.io/.well-known/assetlinks.json); elsewhere the page itself offers REPLAY -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="etcofficials.github.io" />
+                <data android:pathPrefix="/etc-lab/listen" />
+            </intent-filter>
+
             <!-- Share filter -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

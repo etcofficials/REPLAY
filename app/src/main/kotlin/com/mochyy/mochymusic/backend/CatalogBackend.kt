@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.net.Proxy
 import kotlin.random.Random
@@ -212,13 +213,28 @@ object CatalogBackend {
         }
     }
 
-    private inline fun <T> withBackend(block: (CatalogModule) -> T): Result<T> {
+    private suspend inline fun <T> withBackend(block: (CatalogModule) -> T): Result<T> {
         if (offline) return Result.failure(IOException("Offline mode is enabled"))
-        val module = activeModule ?: return Result.failure(NoBackendInstalledException())
+        val module = activeModule ?: awaitStartupModule() ?: return Result.failure(NoBackendInstalledException())
         return runCatching { block(module) }
     }
 
-    private inline fun <T> withBackendNonNull(block: (CatalogModule) -> T?): Result<T> =
+    // the JVM's monotonic clock: works the same in the app and in unit tests (Android's SystemClock is a stub there)
+    private val processStartedNanos = System.nanoTime()
+
+    /**
+     * REPLAY: the music source pack loads a few seconds after the app starts, and Home asked for suggestions and new
+     * releases before it was ready, so they failed ("no source pack") until Try again. In the first minute after the
+     * app starts, a request waits up to 15 s for the pack instead; later, no pack means no pack, at once.
+     */
+    suspend fun awaitStartupModule(): CatalogModule? {
+        activeModule?.let { return it }
+        if (System.nanoTime() - processStartedNanos > 60_000_000_000L) return null
+        kotlinx.coroutines.withTimeoutOrNull(15_000L) { isAvailable.first { it } }
+        return activeModule
+    }
+
+    private suspend inline fun <T> withBackendNonNull(block: (CatalogModule) -> T?): Result<T> =
         withBackend(block).mapCatching { it ?: throw NoPackAnswerException() }
 
     fun clearGuestSession() {

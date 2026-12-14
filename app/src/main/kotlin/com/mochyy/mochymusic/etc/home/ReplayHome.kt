@@ -3,6 +3,7 @@
 
 package com.mochyy.mochymusic.etc.home
 
+import com.mochyy.mochymusic.ui.component.navigateToTab
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -128,6 +129,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -210,6 +212,9 @@ class ReplayHomeViewModel @Inject constructor(
     val suggestions: StateFlow<Load<List<Suggestion>>> = _suggestions.asStateFlow()
     private val _newReleases = MutableStateFlow<Load<List<AlbumItem>>>(Load.Loading)
     val newReleases: StateFlow<Load<List<AlbumItem>>> = _newReleases.asStateFlow()
+    /** trending catalogue songs, only when New Releases has none to show (and labelled so) */
+    private val _releasesInstead = MutableStateFlow<List<MediaItem>>(emptyList())
+    val releasesInstead: StateFlow<List<MediaItem>> = _releasesInstead.asStateFlow()
     private val _madeForYou = MutableStateFlow<List<ReplayMix>>(emptyList())
     val madeForYou: StateFlow<List<ReplayMix>> = _madeForYou.asStateFlow()
     private val _shelves = MutableStateFlow<List<HomeShelf>>(emptyList())
@@ -219,7 +224,29 @@ class ReplayHomeViewModel @Inject constructor(
     private val _newListener = MutableStateFlow(false)
     val newListener: StateFlow<Boolean> = _newListener.asStateFlow()
 
-    init { load() }
+    // Recently Played, the shortcut counts and Your Playlists follow the library: they used to be read once when Home
+    // was first made, so songs played afterwards never showed up until REPLAY restarted. Now a change to the tables
+    // they come from reloads them, a second after the last change (a burst of plays is one reload).
+    private val libraryChanged = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    private val libraryObserver = object : androidx.room.InvalidationTracker.Observer(arrayOf("event", "song", "playlist", "playlist_song_map", "album", "artist")) {
+        override fun onInvalidated(tables: Set<String>) {
+            libraryChanged.tryEmit(Unit)
+        }
+    }
+
+    init {
+        load()
+        runCatching { database.invalidationTracker.addObserver(libraryObserver) }
+        viewModelScope.launch {
+            @OptIn(kotlinx.coroutines.FlowPreview::class)
+            libraryChanged.debounce(1_000).collect { runCatching { loadLibrary() } }
+        }
+    }
+
+    override fun onCleared() {
+        runCatching { database.invalidationTracker.removeObserver(libraryObserver) }
+        super.onCleared()
+    }
 
     fun load() {
         viewModelScope.launch { loadLibrary() }
@@ -241,8 +268,10 @@ class ReplayHomeViewModel @Inject constructor(
 
     private suspend fun loadSuggestions(refresh: Boolean = false) {
         _suggestions.value = Load.Loading
-        val list = runCatching { mixes.suggestions(refresh) }.getOrDefault(emptyList())
-        _suggestions.value = if (list.isEmpty()) Load.Failed(LoadProblem.Empty) else Load.Ready(list)
+        _suggestions.value = when (val got = mixes.suggestionsResult(refresh)) {
+            is Fetched.Ok -> Load.Ready(got.value)
+            is Fetched.Problem -> Load.Failed(got.why)
+        }
     }
 
     private suspend fun loadNewReleases(refresh: Boolean = false) {
@@ -250,6 +279,11 @@ class ReplayHomeViewModel @Inject constructor(
         _newReleases.value = when (val got = CatalogCache.newReleasesResult(refresh)) {
             is Fetched.Ok -> Load.Ready(got.value.take(16))
             is Fetched.Problem -> Load.Failed(got.why)
+        }
+        _releasesInstead.value = if (_newReleases.value is Load.Failed && (_newReleases.value as Load.Failed).why != LoadProblem.Offline) {
+            CatalogCache.trendingSongs(refresh).map { it.toMediaItem() }
+        } else {
+            emptyList()
         }
     }
 
@@ -300,6 +334,24 @@ object CatalogCache {
         CatalogBackend.home().getOrNull()?.also { home = System.currentTimeMillis() to it }
     }
 
+    @Volatile private var trending: Pair<Long, List<com.mochyy.mochymusic.module.catalog.SongItem>>? = null
+
+    /**
+     * What's trending in the catalogue right now (its trending, else top, songs chart), shown in place of New Releases
+     * only when the catalogue has no new releases, and labelled as trending: old songs are never passed off as new.
+     */
+    suspend fun trendingSongs(refresh: Boolean = false): List<com.mochyy.mochymusic.module.catalog.SongItem> = withContext(Dispatchers.IO) {
+        if (!refresh) trending?.let { (at, list) -> if (System.currentTimeMillis() - at < 3 * 3_600_000L) return@withContext list }
+        val sections = CatalogBackend.getChartsPage().getOrNull()?.sections.orEmpty()
+        val songs = (sections.filter { it.chartType == com.mochyy.mochymusic.module.catalog.ChartsPage.ChartType.TRENDING } +
+            sections.filter { it.chartType == com.mochyy.mochymusic.module.catalog.ChartsPage.ChartType.TOP })
+            .flatMap { it.items.filterIsInstance<com.mochyy.mochymusic.module.catalog.SongItem>() }
+            .distinctBy { it.id }
+            .take(16)
+        if (songs.isNotEmpty()) trending = System.currentTimeMillis() to songs
+        songs
+    }
+
     suspend fun newReleases(refresh: Boolean = false): List<AlbumItem>? =
         (newReleasesResult(refresh) as? Fetched.Ok)?.value
 
@@ -315,6 +367,15 @@ object CatalogCache {
             listOf(
                 { CatalogBackend.newReleaseAlbums() },
                 { CatalogBackend.explore().map { it.newReleaseAlbums } },
+                // the catalogue's new-releases page itself, read by its general page reader
+                { CatalogBackend.browse(NewReleasesBrowseId).map { page -> page.items.flatMap { it.items }.filterIsInstance<AlbumItem>() } },
+                // the new-releases chart, where the catalogue has one
+                {
+                    CatalogBackend.getChartsPage().map { charts ->
+                        charts.sections.filter { it.chartType == com.mochyy.mochymusic.module.catalog.ChartsPage.ChartType.NEW_RELEASES }
+                            .flatMap { it.items.filterIsInstance<AlbumItem>() }
+                    }
+                },
                 {
                     runCatching {
                         home(refresh)?.sections.orEmpty()
@@ -401,6 +462,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     val counts by viewModel.counts.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val releasesInstead by viewModel.releasesInstead.collectAsStateWithLifecycle()
     val newReleases by viewModel.newReleases.collectAsStateWithLifecycle()
     val madeForYou by viewModel.madeForYou.collectAsStateWithLifecycle()
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
@@ -523,7 +585,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                         .clip(RoundedCornerShape(50))
                         .background(Ink.copy(alpha = 0.06f))
                         .border(1.dp, Ink.copy(alpha = 0.11f), RoundedCornerShape(50))
-                        .clickable { navController.navigate(Screens.Search.route) }
+                        .clickable { navController.navigateToTab(Screens.Search.route) }
                         .padding(horizontal = 18.dp),
                 ) {
                     Image(painterResource(R.drawable.search_outline), null, colorFilter = ColorFilter.tint(Ink), modifier = Modifier.size(22.dp))
@@ -540,8 +602,8 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 ) {
                     item { QuickTile(R.drawable.favorite_border, stringResource(R.string.etc_home_liked), counts.liked.toString(), accent, Modifier.homeStaged(opening, 5.0f)) { navController.navigate("auto_playlist/liked") } }
                     item { QuickTile(R.drawable.queue_music, stringResource(R.string.etc_home_playlists), counts.playlists.toString(), accent, Modifier.homeStaged(opening, 5.4f)) { navController.navigate("library/playlists") } }
-                    item { QuickTile(R.drawable.album, stringResource(R.string.etc_home_albums), counts.albums.toString(), accent, Modifier.homeStaged(opening, 5.8f)) { navController.navigate("library") } }
-                    item { QuickTile(R.drawable.artist, stringResource(R.string.etc_home_artists), counts.artists.toString(), accent, Modifier.homeStaged(opening, 6.2f)) { navController.navigate("library") } }
+                    item { QuickTile(R.drawable.album, stringResource(R.string.etc_home_albums), counts.albums.toString(), accent, Modifier.homeStaged(opening, 5.8f)) { navController.navigateToTab(Screens.Library.route) } }
+                    item { QuickTile(R.drawable.artist, stringResource(R.string.etc_home_artists), counts.artists.toString(), accent, Modifier.homeStaged(opening, 6.2f)) { navController.navigateToTab(Screens.Library.route) } }
                     item { QuickTile(R.drawable.history, stringResource(R.string.etc_home_history), stringResource(R.string.etc_home_recently), accent, Modifier.homeStaged(opening, 6.6f)) { navController.navigate("history") } }
                     item { QuickTile(R.drawable.download, stringResource(R.string.etc_home_downloads), counts.downloads.toString(), accent, Modifier.homeStaged(opening, 7.0f)) { navController.navigate("auto_playlist/downloaded") } }
                 }
@@ -553,7 +615,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 Box(Modifier.homeStaged(opening, 8.2f)) {
                     when (val s = suggestions) {
                         Load.Loading -> SkeletonRow(CardWidth, CardWidth + 58.dp)
-                        is Load.Failed -> RetryNote(stringResource(R.string.etc_home_suggest_failed), accent, viewModel::retrySuggestions)
+                        is Load.Failed -> RetryNote(stringResource(suggestProblemText(s.why)), accent, viewModel::retrySuggestions)
                         is Load.Ready -> {
                             val items = remember(s.value) { s.value.map { it.item } }
                             val rowState = rememberLazyListState()
@@ -621,7 +683,38 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 Reveal("releases", revealed, motion) {
                     when (val n = newReleases) {
                         Load.Loading -> SkeletonRow(CardWidth, CardWidth + 40.dp)
-                        is Load.Failed -> RetryNote(stringResource(problemText(n.why)), accent, viewModel::retryNewReleases)
+                        is Load.Failed -> if (releasesInstead.isEmpty()) {
+                            RetryNote(stringResource(problemText(n.why)), accent, viewModel::retryNewReleases)
+                        } else {
+                            Column {
+                                // said plainly: these are trending songs, not new releases
+                                Text(
+                                    stringResource(R.string.etc_home_releases_instead),
+                                    color = theme.inkSoft, fontSize = 13.sp,
+                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                                )
+                                val rowState = rememberLazyListState()
+                                val parallax = rememberParallax(rowState)
+                                LazyRow(
+                                    state = rowState,
+                                    flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    itemsIndexed(releasesInstead, key = { _, it -> "t" + it.mediaId }) { i, item ->
+                                        val key = "t" + item.mediaId
+                                        SongCard(
+                                            item = item, reason = null, accent = accent, motion = motion,
+                                            playing = item.mediaId == playingId && isPlaying,
+                                            current = item.mediaId == playingId,
+                                            liked = item.mediaId in liked,
+                                            onLike = { viewModel.toggleLike(item) },
+                                            parallax = { parallax(key) },
+                                        ) { play(releasesInstead, i, "") }
+                                    }
+                                }
+                            }
+                        }
                         is Load.Ready -> {
                             val rowState = rememberLazyListState()
                             val parallax = rememberParallax(rowState)
@@ -818,13 +911,24 @@ internal suspend fun firstReleases(sources: List<suspend () -> Result<List<Album
         val list = result.getOrNull().orEmpty().distinctBy { it.browseId }
         if (list.isNotEmpty()) return Fetched.Ok(list)
     }
-    return Fetched.Problem(
-        when {
-            errors.any { it is java.io.IOException } -> LoadProblem.Offline
-            errors.isNotEmpty() -> LoadProblem.SourceError
-            else -> LoadProblem.Empty
-        },
-    )
+    return Fetched.Problem(problemOf(errors))
+}
+
+/** why nothing came back: an I/O failure means no connection, another error the music source, no error at all empty */
+internal fun problemOf(errors: List<Throwable>): LoadProblem = when {
+    errors.any { it is java.io.IOException && it !is com.mochyy.mochymusic.backend.NoBackendInstalledException && it !is com.mochyy.mochymusic.backend.NoPackAnswerException } -> LoadProblem.Offline
+    errors.isNotEmpty() -> LoadProblem.SourceError
+    else -> LoadProblem.Empty
+}
+
+/** the catalogue's own new-releases page */
+private const val NewReleasesBrowseId = "FEmusic_new_releases_albums"
+
+/** what to say when Suggested for You can't be shown, by the real reason */
+internal fun suggestProblemText(why: LoadProblem): Int = when (why) {
+    LoadProblem.Offline -> R.string.etc_home_suggest_offline
+    LoadProblem.SourceError -> R.string.etc_home_suggest_source
+    LoadProblem.Empty -> R.string.etc_home_suggest_empty
 }
 
 /** what to say when New Releases can't be shown, by the real reason */
@@ -880,7 +984,8 @@ private fun Modifier.homeStaged(opening: Animatable<Float, androidx.compose.anim
  */
 @Composable
 private fun HomeAtmosphere(accent: Color, secondary: Color, modifier: Modifier) {
-    val clock = com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 24_000)
+    // a 24-second drift: 8 steps a second look the same as 60 and cost an eighth of the redraws
+    val clock = com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 24_000, fps = 8)
     val second by animateColorAsState(secondary, tween(900), label = "atmoSecond")
     androidx.compose.foundation.Canvas(modifier) {
         val t = (clock?.value ?: 0f) * 2f * kotlin.math.PI.toFloat()
@@ -1145,11 +1250,8 @@ private fun LikeBadge(liked: Boolean, accent: Color, modifier: Modifier, onLike:
 @Composable
 private fun NowPlayingBars(playing: Boolean, accent: Color, motion: MotionLevel, modifier: Modifier) {
     val animate = playing && motion != MotionLevel.Minimal
-    val t = if (animate) {
-        androidx.compose.animation.core.rememberInfiniteTransition(label = "bars").animateFloat(
-            0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "barsT",
-        )
-    } else null
+    // the same low-rate clock as the atmosphere: small bars need no more than 20 steps a second
+    val t = if (animate) com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 900, fps = 20) else null
     androidx.compose.foundation.Canvas(
         modifier
             .size(26.dp)

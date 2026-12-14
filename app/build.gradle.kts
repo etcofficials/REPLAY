@@ -43,8 +43,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.etclabs.replay"
         minSdk = 24
         targetSdk = 37
-        versionCode = 82
-        versionName = "1.2.0-beta"
+        versionCode = 83
+        versionName = "1.3.0-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -546,6 +546,8 @@ dependencies {
     implementation(libs.androidx.webkit)
 
     testImplementation(libs.junit)
+    // the real org.json for JVM unit tests (Android's copy is only a stub there); tests only, not in the app
+    testImplementation("org.json:json:20231013")
     androidTestImplementation(libs.junit)
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -120,6 +120,7 @@ private val Sections = listOf(
     SettingSection(R.drawable.radio, R.string.etc_set_streaming, listOf(
         SettingRow(R.drawable.speed, R.string.etc_set_data_saver, R.string.etc_set_data_saver_sub, toggle = true),
         SettingRow(R.drawable.cast_connected, R.string.etc_set_devices, R.string.etc_set_devices_sub, DeviceIntegrationRoute),
+        SettingRow(R.drawable.group_add, R.string.etc_listen_title, R.string.etc_listen_settings_sub, com.mochyy.mochymusic.etc.listen.ListenRoute),
     )),
     SettingSection(R.drawable.equalizer, R.string.etc_set_audio, listOf(
         SettingRow(R.drawable.equalizer, R.string.etc_set_audio_lab, R.string.etc_set_audio_lab_sub, "audio_lab"),

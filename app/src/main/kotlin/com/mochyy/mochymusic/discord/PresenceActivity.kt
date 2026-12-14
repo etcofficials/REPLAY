@@ -31,6 +31,13 @@ data class PresenceActivity(
     data class Link(val label: String, val url: String)
 
     // whether sending this instead of the other would change anythign people can see, the times drift a little with every read of the player so only a jump like a seek counts
+    /**
+     * REPLAY Listen Together: a "Listen with me" link first (Discord shows at most two buttons, so it takes the first
+     * place and keeps one of the person's own); nothing changes when there's no link to offer.
+     */
+    fun withListenButton(url: String?, label: String): PresenceActivity =
+        if (url.isNullOrBlank()) this else copy(buttons = (listOf(Link(label.take(32), url)) + buttons.filter { it.url != url }).take(2))
+
     fun looksLike(other: PresenceActivity?): Boolean {
         if (other == null) return false
         fun near(a: Long?, b: Long?) = (a == null && b == null) || (a != null && b != null && abs(a - b) < TimeSlackMs)

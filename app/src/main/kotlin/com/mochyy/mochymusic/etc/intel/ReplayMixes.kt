@@ -12,6 +12,7 @@ import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.etc.EtcIntelTimeOfDayKey
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.extensions.toMediaItem
+import com.mochyy.mochymusic.module.catalog.ChartsPage
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SearchFilter
 import com.mochyy.mochymusic.module.catalog.SongItem
@@ -272,21 +273,53 @@ class ReplayMixes @Inject constructor(
 
     @Volatile private var suggestionCache: Pair<Long, List<Suggestion>>? = null
 
+    /** Suggested for You, or empty when there's nothing (see [suggestionsResult] for why) */
+    suspend fun suggestions(refresh: Boolean = false): List<Suggestion> =
+        (suggestionsResult(refresh) as? com.mochyy.mochymusic.etc.home.Fetched.Ok)?.value.orEmpty()
+
     /**
-     * Songs to suggest on the home, each with the reason it's there, from the first session on:
-     * - someone who listens here: the catalogue's radios of the songs they play most lately, songs not played here yet,
-     *   ranked by REPLAY Intelligence ("Because you play …");
-     * - someone with likes but little history (or an imported library): the same from their liked songs ("Because you
-     *   liked …"), then from the songs in their playlists;
-     * - someone brand new: the catalogue's own song picks, each labelled with the shelf it came from.
-     * Cached for 2 hours; [refresh] makes them again.
+     * Songs to suggest on Home, each with the reason it's there, from the very first session. Two pools, blended
+     * ([blendSuggestions], three personal to two discovery, at most two songs per artist):
+     * - personal, for someone with listening, likes or playlists here: the catalogue's radio of the songs they play
+     *   most lately ("Because you play ..."), else of their liked songs, else of their playlists' songs. Songs already
+     *   played here are left out, so it's always new music near their taste, never their own history back;
+     * - discovery, which needs no history at all: real catalogue picks: the song shelves of its home feed, its top and
+     *   trending charts (as the catalogue ranks them), and a playlist from each of a few of its moods and genres
+     *   (rotating each day). Again only songs not played here, ranked toward this phone's taste when there is one.
+     * Cached for 2 hours; [refresh] makes them again. When nothing at all comes back, the answer is why: no connection,
+     * an error from the music source, or a source with nothing to give; never "check your connection" for everything.
      */
-    suspend fun suggestions(refresh: Boolean = false): List<Suggestion> = withContext(Dispatchers.IO) {
-        if (!refresh) suggestionCache?.let { (at, list) -> if (System.currentTimeMillis() - at < 2 * HourMs && list.isNotEmpty()) return@withContext list }
-        val made = runCatching { personalSuggestions() }.onFailure { Timber.tag(Tag).w(it, "couldn't make suggestions") }.getOrNull().orEmpty()
-            .ifEmpty { runCatching { catalogueSuggestions() }.getOrNull().orEmpty() }
-        if (made.isNotEmpty()) suggestionCache = System.currentTimeMillis() to made
-        made
+    suspend fun suggestionsResult(refresh: Boolean = false): com.mochyy.mochymusic.etc.home.Fetched<List<Suggestion>> = withContext(Dispatchers.IO) {
+        if (!refresh) suggestionCache?.let { (at, list) ->
+            if (System.currentTimeMillis() - at < 2 * HourMs && list.isNotEmpty()) return@withContext com.mochyy.mochymusic.etc.home.Fetched.Ok(list)
+        }
+        val errors = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+        val personal = try {
+            personalSuggestions()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errors += e
+            Timber.tag(Tag).w(e, "personal suggestions failed")
+            emptyList()
+        }
+        val discovery = try {
+            discoverySuggestions(errors)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errors += e
+            Timber.tag(Tag).w(e, "discovery suggestions failed")
+            emptyList()
+        }
+        val made = blendSuggestions(personal, discovery, idOf = { it.item.mediaId }, artistOf = { it.item.mediaMetadata.artist?.toString().orEmpty() })
+        Timber.tag(Tag).i("suggestions: %d personal + %d discovery -> %d (errors: %s)", personal.size, discovery.size, made.size, errors.joinToString { it.javaClass.simpleName })
+        if (made.isNotEmpty()) {
+            suggestionCache = System.currentTimeMillis() to made
+            com.mochyy.mochymusic.etc.home.Fetched.Ok(made)
+        } else {
+            com.mochyy.mochymusic.etc.home.Fetched.Problem(com.mochyy.mochymusic.etc.home.problemOf(errors.toList()))
+        }
     }
 
     private suspend fun personalSuggestions(): List<Suggestion> {
@@ -313,10 +346,51 @@ class ReplayMixes @Inject constructor(
         return Intelligence.capArtists(ranked.map { it.track }, 2).mapNotNull { t -> byId[t.id]?.let { Suggestion(it, reasons[t.id].orEmpty()) } }.take(20)
     }
 
-    private suspend fun catalogueSuggestions(): List<Suggestion> {
-        val home = com.mochyy.mochymusic.etc.home.CatalogCache.home() ?: return emptyList()
-        val shelf = home.sections.firstOrNull { section -> section.items.count { it is SongItem } >= 4 } ?: return emptyList()
-        return shelf.items.filterIsInstance<SongItem>().distinctBy { it.id }.map { Suggestion(it.toMediaItem(), shelf.title) }.filterSuggestionsDisliked().take(20)
+    /**
+     * Real catalogue songs for anyone, history or not (see [suggestionsResult]). Sources are tried in turn until there
+     * are enough: the home feed's song shelves, the charts' top and trending songs, then a playlist from each of three
+     * moods or genres picked by the day. Failures are added to [errors] so the caller can say what went wrong.
+     */
+    private suspend fun discoverySuggestions(errors: MutableList<Throwable>): List<Suggestion> {
+        val heard = playedIds()
+        val pool = LinkedHashMap<String, Suggestion>()
+        fun add(songs: List<SongItem>, reason: String) {
+            for (song in songs) if (song.id !in heard && song.id !in pool) pool[song.id] = Suggestion(song.toMediaItem(), reason)
+        }
+        // 1. the catalogue's own home feed
+        com.mochyy.mochymusic.etc.home.CatalogCache.home()?.sections.orEmpty()
+            .forEach { section -> add(section.items.filterIsInstance<SongItem>(), section.title) }
+        Timber.tag(Tag).d("discovery: %d from the home feed", pool.size)
+        // 2. its charts: what it ranks as top and trending
+        if (pool.size < DiscoveryWanted) {
+            CatalogBackend.getChartsPage().onFailure { errors += it }.getOrNull()?.sections.orEmpty()
+                .filter { it.chartType == ChartsPage.ChartType.TRENDING || it.chartType == ChartsPage.ChartType.TOP }
+                .forEach { chart -> add(chart.items.filterIsInstance<SongItem>().take(20), chart.title) }
+            Timber.tag(Tag).d("discovery: %d after charts", pool.size)
+        }
+        // 3. a playlist from each of a few of its moods and genres, a different few each day
+        if (pool.size < DiscoveryWanted) {
+            val categories = CatalogBackend.moodAndGenres().onFailure { errors += it }.getOrNull().orEmpty().flatMap { it.items }
+            if (categories.isNotEmpty()) {
+                val step = (categories.size / 3).coerceAtLeast(1)
+                val first = dayOfYear() % categories.size
+                val picks = (0 until 3).map { categories[(first + it * step) % categories.size] }.distinctBy { it.title }
+                for (category in picks) {
+                    if (pool.size >= DiscoveryWanted) break
+                    val page = CatalogBackend.browse(category.endpoint.browseId, category.endpoint.params).onFailure { errors += it }.getOrNull() ?: continue
+                    val playlist = page.items.flatMap { it.items }.filterIsInstance<PlaylistItem>().firstOrNull() ?: continue
+                    val songs = CatalogBackend.playlist(playlist.id).onFailure { errors += it }.getOrNull()?.songs.orEmpty().take(15)
+                    add(songs, context.getString(com.mochyy.mochymusic.R.string.etc_suggest_from_category, category.title))
+                }
+            }
+            Timber.tag(Tag).d("discovery: %d after moods and genres", pool.size)
+        }
+        val found = pool.values.toList().filterSuggestionsDisliked()
+        if (found.isEmpty()) return emptyList()
+        // toward this phone's taste when it has one, artists spread
+        val ranked = rankForTaste(found.map { it.item }, take = found.size)
+        val byId = found.associateBy { it.item.mediaId }
+        return ranked.mapNotNull { byId[it.mediaId] }
     }
 
     private suspend fun List<Suggestion>.filterSuggestionsDisliked(): List<Suggestion> {
@@ -464,6 +538,8 @@ class ReplayMixes @Inject constructor(
     private companion object {
         const val Tag = "ReplayMixes"
         const val MakeTimeoutMs = 45_000L
+        /** enough catalogue songs for a varied row once blended and spread by artist */
+        const val DiscoveryWanted = 40
         const val HourMs = 3_600_000L
         const val DayMs = 86_400_000L
     }

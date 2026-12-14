@@ -3,6 +3,7 @@
 
 package com.mochyy.mochymusic.etc.profile
 
+import com.mochyy.mochymusic.ui.component.navigateToTab
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -290,7 +291,7 @@ fun ReplayProfileScreen(
                     Box {
                         RoundIcon(R.drawable.more_horiz, stringResource(R.string.etc_profile_more)) { menuOpen = true }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.etc_profile_settings)) }, onClick = { menuOpen = false; navController.navigate(Screens.Settings.route) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.etc_profile_settings)) }, onClick = { menuOpen = false; navController.popBackStack(); navController.navigateToTab(Screens.Settings.route) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.etc_profile_full_stats)) }, onClick = { menuOpen = false; navController.navigate("stats") })
                             if (replayId.isNotBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.etc_profile_copy_id)) }, onClick = { menuOpen = false; copyId() })
                         }

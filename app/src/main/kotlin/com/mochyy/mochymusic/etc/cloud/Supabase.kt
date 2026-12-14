@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit
 object Supabase {
     val url: String = BuildConfig.ETC_SUPABASE_URL
     private val anonKey: String = BuildConfig.ETC_SUPABASE_ANON_KEY
+    /** the project's publishable (anon) key, already part of every request; Realtime takes it in its address */
+    val publishableKey: String get() = anonKey
 
     /** false in a build without a REPLAY Cloud project: the account page says so and nothing ever goes online */
     val isConfigured: Boolean = url.startsWith("https://") && anonKey.isNotBlank()

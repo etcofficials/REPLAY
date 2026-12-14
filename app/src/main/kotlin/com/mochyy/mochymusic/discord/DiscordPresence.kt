@@ -52,6 +52,8 @@ enum class PresenceConnection { Off, Idle, Connecting, Live, Retrying }
 class DiscordPresence @Inject constructor(
     @ApplicationContext private val context: Context,
     private val auth: DiscordAuth,
+    /** REPLAY Listen Together: its invitation link becomes the "Listen with me" button while it can really be used */
+    private val listenTogether: com.mochyy.mochymusic.etc.listen.ListenTogether,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
@@ -143,7 +145,7 @@ class DiscordPresence @Inject constructor(
     }
 
     private suspend fun follow() {
-        combine(auth.signedIn.onEach { signedInNow = it }, settings.debounce(SettingsSettleMs), nowPlaying, nudges) { signedIn, settings, track, _ ->
+        combine(auth.signedIn.onEach { signedInNow = it }, settings.debounce(SettingsSettleMs), nowPlaying, nudges, listenTogether.discordInviteUrl) { signedIn, settings, track, _, _ ->
             Triple(signedIn, settings, track)
         }.collectLatest { (signedIn, settings, track) ->
             when {
@@ -153,6 +155,10 @@ class DiscordPresence @Inject constructor(
                 }
                 // paused with "clear status when paused" on: down at once, and playing again brings it back
                 track == null || OfflineMode.isOn || (!track.isPlaying && settings.clearOnPause) -> {
+                    // REPLAY: between two songs the player is idle for a moment; closing the connection then and
+                    // opening a new one a moment later happened several times as a mix started. A short wait (any
+                    // new song cancels it, collectLatest) keeps the connection through song changes.
+                    if (!OfflineMode.isOn) delay(HideGraceMs)
                     hide()
                     _connection.value = PresenceConnection.Idle
                 }
@@ -171,7 +177,7 @@ class DiscordPresence @Inject constructor(
                 _connection.value = PresenceConnection.Idle
                 return
             }
-            send(PresenceActivity.build(track, settings, now), settings.refreshSeconds)
+            send(PresenceActivity.build(track, settings, now).withListenButton(listenTogether.discordInviteUrl.value?.takeIf { settings.showSong }, context.getString(com.mochyy.mochymusic.R.string.etc_listen_discord_button)), settings.refreshSeconds)
             // sleep once until the paused timeout instead of waking every refresh interval
             delay(remaining)
             hide()
@@ -180,7 +186,7 @@ class DiscordPresence @Inject constructor(
         }
         while (true) {
             val now = System.currentTimeMillis()
-            send(PresenceActivity.build(track, settings, now), settings.refreshSeconds)
+            send(PresenceActivity.build(track, settings, now).withListenButton(listenTogether.discordInviteUrl.value?.takeIf { settings.showSong }, context.getString(com.mochyy.mochymusic.R.string.etc_listen_discord_button)), settings.refreshSeconds)
             delay(settings.refreshSeconds * 1000L)
         }
     }
@@ -416,6 +422,9 @@ class DiscordPresence @Inject constructor(
     }
 
     companion object {
+        /** how long "nothing playing" has to last before the status comes down and the connection closes */
+        private const val HideGraceMs = 3_000L
+
         private const val LogTag = "DiscordPresence"
 
         /** typing in a text box shouldn't send a status per letter */

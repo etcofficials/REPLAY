@@ -82,6 +82,10 @@ class MusicDatabase(
     val openHelper: SupportSQLiteOpenHelper
         get() = delegate.openHelper
 
+    /** tells observers which tables just changed (REPLAY's Home reloads its library rows from it) */
+    val invalidationTracker: androidx.room.InvalidationTracker
+        get() = delegate.invalidationTracker
+
     fun query(block: MusicDatabase.() -> Unit) =
         with(delegate) {
             queryExecutor.execute {
