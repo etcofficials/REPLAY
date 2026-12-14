@@ -260,3 +260,14 @@ Reported from a real phone. Root causes were found in the source; no phone or Lo
   - Windows Listen Together;
   - the desktop view of the small logo;
   - debug signing.
+
+## REPLAY 1.4.0 (15 Dec 2026): stable, published. See reports/RELEASE-1.4.0-REPORT.md
+- **Audio:** no second player; 2 s of silence between songs, enforced in the engine.
+- **Accounts:** a library and personal settings per account (AccountSpaces); nothing deleted; RLS re-audited.
+- **Autoplay:** stays with the person's picks (SessionCoherence; no more recent-plays fallback).
+- **Theming:** colours ease over ~4.5 s.
+- **In-app updates:** official releases only, SHA-256, signer, version code, Android installer.
+- **Tests:** 519 unit tests (516 pass; 2 inherited failures; 1 test expectation fixed and re-run 16/16); live 72/72,
+  42/42, 44/44, 11/11.
+- **Published:** GitHub android-v1.4.0 (Latest) and ETC LAB.
+- **No device testing** (owner's instruction).

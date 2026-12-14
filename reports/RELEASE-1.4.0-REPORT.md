@@ -130,3 +130,36 @@ run.**
   - `test_auth_flow_live` 42/42;
   - `test_listen_live` 44/44;
   - `test_listen_realtime_live` 11/11.
+- **Re-run after the test-expectation fix:** `Release131Test` 16/16.
+
+## 7. The release
+
+| | |
+|---|---|
+| APK | `build-output/REPLAY-final.apk`, 41,720,125 bytes |
+| SHA-256 | `1a8c219ea7725d5a6ea48671b412fb605c5975d5bd2a76a3c90247b0cb582d19` |
+| Package / version | `com.etclabs.replay`, **1.4.0 (code 84)**, stable, minSdk 24, arm64-v8a, not debuggable, aligned |
+| Signing | same certificate as every earlier REPLAY APK (`5f191730…078f`, debug key), so it installs as an update over 1.3.0 (code 83) with data kept; no database schema change |
+| Secrets scan | none in the dex or resources |
+| Source | commit `42182fd3` on `etcofficials/REPLAY` main |
+| GitHub | https://github.com/etcofficials/REPLAY/releases/tag/android-v1.4.0. Marked **Latest** (stable), with the APK, `.sha256` and `replay-update.json`. Earlier releases kept |
+| In-app update, live check | A copy of the app's rules against the live releases: installed 83 is offered 1.4.0 (84); installed 84 is offered nothing; minSdk 23 is offered nothing. The public APK downloaded at the exact size, and its SHA-256 matches |
+| ETC LAB | https://etcofficials.github.io/etc-lab/software/replay/. The Download is `android-v1.4.0/REPLAY-final.apk` (HTTP 206 on a range request). Commit `3ca597f`, deploy run 49380201204 (success) |
+| Backups | `REPLAY-final-1.3.0-beta-backup.apk` and `REPLAY-final-1.1.0-beta-backup.apk`; older APKs untouched |
+
+## 8. Not done, and why
+
+- **No device testing at all this round** (the owner's instruction). Still to verify on a phone:
+  - the 2 s gap from the notification and lock screen, in the background, and while buffering;
+  - the 12-step account switch;
+  - long autoplay sessions;
+  - the in-app download and install;
+  - before-and-after battery, RAM and CPU (no measurement this round; the 1.3.0 measurements are in
+    FINAL-PERFORMANCE-REPORT.md).
+- **Users on 1.3.0 and older** must install 1.4.0 once by hand: their app doesn't have this updater.
+- **Signing:** REPLAY is still signed with a debug key. A real release key must stay the same from then on (a key
+  change would force one manual reinstall).
+- **Not built:** mood, BPM or language classification. The catalogue gives no reliable data for it, and nothing is
+  guessed.
+- **Smart Autoplay:** it remains Mochy's existing Autoplay switch in the queue, not renamed.
+- **The theming durations** were not tuned on a device.
