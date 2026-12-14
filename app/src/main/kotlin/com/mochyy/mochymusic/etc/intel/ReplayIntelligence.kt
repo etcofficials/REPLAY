@@ -157,13 +157,20 @@ class ReplayIntelligence @Inject constructor(
         if (!enabled || items.isEmpty()) return items
         val session = synchronized(lock) { state() }
         val byId = items.associateBy { it.mediaId }
-        val signals = items.map { signalOf(it, analysis) }
+        // REPLAY session coherence: complete metadata only, and nothing in a script that clashes with the session's
+        // own picks (a Tamil song in a Punjabi session); songs by the session's artists always fit (SessionCoherence)
+        val sessionArtists = (session.anchors + session.accepted).flatMap { it.artistKeys }.toSet()
+        val sessionScript = SessionCoherence.sessionScript(session.anchors)
+        val signals = items.map { signalOf(it, analysis) }.filter { SessionCoherence.fits(it, sessionScript, sessionArtists) }
         val taste = taste()
         var ranked = Intelligence.rerank(signals, session, taste, continuity, diversity)
         if (ranked.isEmpty()) {
             emptyStreak++
-            // twice nothing in a row: rather than let the music stop, the closest songs come through (never disliked ones)
-            if (emptyStreak >= 2) ranked = Intelligence.rerank(signals, session, taste, Continuity.Discover, diversity).take(5)
+            // twice nothing in a row: rather than let the music stop, the closest songs come through (never disliked
+            // ones); REPLAY: only songs from the session's own radios or by its artists, never just any recent song
+            val radioIds = session.radioMembers.values.flatten().toSet()
+            val close = if (session.anchors.isEmpty()) signals else signals.filter { it.id in radioIds || it.artistKeys.any { a -> a in sessionArtists } }
+            if (emptyStreak >= 2) ranked = Intelligence.rerank(close, session, taste, Continuity.Discover, diversity).take(5)
         } else {
             emptyStreak = 0
         }

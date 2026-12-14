@@ -477,7 +477,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     val seed = LocalArtworkColor.current
     // REPLAY peach nudged a third of the way toward the playing song's own colour
     val theme = com.mochyy.mochymusic.etc.theme.LocalReplayTheme.current
-    val accent by animateColorAsState(lerp(theme.accent, ArtworkPalette.from(seed).accent, 0.35f), tween(400), label = "homeAccent")
+    val accent by animateColorAsState(lerp(theme.accent, ArtworkPalette.from(seed).accent, 0.35f), tween(3_500), label = "homeAccent")
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val hour = remember { LocalTime.now().hour }
@@ -607,6 +607,11 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                     item { QuickTile(R.drawable.history, stringResource(R.string.etc_home_history), stringResource(R.string.etc_home_recently), accent, Modifier.homeStaged(opening, 6.6f)) { navController.navigate("history") } }
                     item { QuickTile(R.drawable.download, stringResource(R.string.etc_home_downloads), counts.downloads.toString(), accent, Modifier.homeStaged(opening, 7.0f)) { navController.navigate("auto_playlist/downloaded") } }
                 }
+            }
+
+            // REPLAY in-app updates: a quiet card while one waits (never a full-screen prompt)
+            item("update", contentType = "update") {
+                com.mochyy.mochymusic.etc.update.UpdateAvailableCard { navController.navigate(com.mochyy.mochymusic.etc.update.UpdateRoute) }
             }
 
             // 4. Suggested for You
@@ -986,7 +991,7 @@ private fun Modifier.homeStaged(opening: Animatable<Float, androidx.compose.anim
 private fun HomeAtmosphere(accent: Color, secondary: Color, modifier: Modifier) {
     // a 24-second drift: 8 steps a second look the same as 60 and cost an eighth of the redraws
     val clock = com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 24_000, fps = 8)
-    val second by animateColorAsState(secondary, tween(900), label = "atmoSecond")
+    val second by animateColorAsState(secondary, tween(4_500), label = "atmoSecond")
     androidx.compose.foundation.Canvas(modifier) {
         val t = (clock?.value ?: 0f) * 2f * kotlin.math.PI.toFloat()
         val w = size.width

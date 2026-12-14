@@ -455,6 +455,18 @@ class MusicService :
     fun inspectorOf(player: Player): StreamInspector? = playerInspectors[player]
 
     private var crossfadeEnabled = false
+
+    // REPLAY: one song heard at a time, with TrackGap.GapMs of silence between two songs (see TrackGap)
+    /** the song being heard right now, if any */
+    private var heardSong: String? = null
+    /** the last song heard, and when it stopped being heard */
+    private var lastHeardSong: String? = null
+    private var lastHeardEndMs = 0L
+    /** starts the waiting song once the gap has passed */
+    private var gapJob: Job? = null
+    /** our own pause and play for the gap, told apart from the listener's */
+    private var gapPausing = false
+    private var gapResuming = false
     private var crossfadeDuration = 5000f
     private var crossfadeGapless = true
     private var crossmixMode = CrossmixMode.OFF
@@ -1169,6 +1181,8 @@ class MusicService :
         audioPass.start()
         player = createExoPlayer()
         player.addListener(this@MusicService)
+        // REPLAY: each song stops at its own end and the next starts after the gap (TrackGap), never straight on
+        player.pauseAtEndOfMediaItems = true
         scope.launch {
             audioLab.eightD.collect(::updateEightDReverb)
         }
@@ -2932,6 +2946,9 @@ class MusicService :
         val seedItem = replayIntelligence.seedFor(usedInfiniteSeeds)
             ?.let { id -> queuedItems.firstOrNull { it.mediaId == id } }
             ?.takeIf { !it.mediaId.startsWith("LOCAL_") && !it.unwanted() }
+            // REPLAY: the newest song the person chose, before any autoplay song (a radio of a radio drifts away)
+            ?: queuedItems.asReversed().asSequence()
+                .firstOrNull { !it.isAutoplay && !it.mediaId.startsWith("LOCAL_") && it.mediaId !in usedInfiniteSeeds && !it.unwanted() }
             ?: queuedItems.asReversed().asSequence()
                 .firstOrNull { !it.mediaId.startsWith("LOCAL_") && it.mediaId !in usedInfiniteSeeds && !it.unwanted() }
             ?: return emptyList()
@@ -3569,6 +3586,7 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        onTrackGapTransition(mediaItem?.mediaId)
         clearStreamFailure()
         replayIntelligence.onStarted(mediaItem, ::analysisInMemory)
         // a gapless change is already playing, only a song that has to load gets timed
@@ -3682,6 +3700,15 @@ class MusicService :
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        // REPLAY: the silence between songs (TrackGap)
+        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+            onSongEnded()
+        } else if (!playWhenReady && !gapPausing) {
+            // the listener paused: nothing starts by itself afterwards
+            gapJob?.cancel()
+        } else if (playWhenReady && !gapResuming) {
+            holdForGap()
+        }
 
         if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {
             player.pause()
@@ -3710,6 +3737,15 @@ class MusicService :
         player: Player,
         events: Player.Events,
     ) {
+        // REPLAY: which song is being heard, and when the last one stopped (TrackGap)
+        if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
+            if (player.isPlaying) {
+                heardSong = player.currentMediaItem?.mediaId
+            } else {
+                heardSong?.let { lastHeardSong = it; lastHeardEndMs = System.currentTimeMillis() }
+                heardSong = null
+            }
+        }
         if (events.containsAny(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAY_WHEN_READY_CHANGED
@@ -5568,6 +5604,12 @@ class MusicService :
     }
 
     private fun scheduleCrossfade() {
+        if (StrictTrackGaps) {
+            // REPLAY: no crossfade or Crossmix hand-over: both start the next song while this one still plays
+            crossfadeTriggerJob?.cancel()
+            crossfadeTriggerJob = null
+            return
+        }
         // crossmix plans its own hand-overs, but not mid-blend: standing down then wiped the new song's effect, so it's asked again once the blend is over
         if (!isCrossfading) crossmixDirector.schedule()
         crossfadeTriggerJob?.cancel()
@@ -5609,6 +5651,69 @@ class MusicService :
         }
     }
 
+    // ---- REPLAY: the silence between songs (TrackGap) ----
+
+    /** a song reached its end (the player paused there): the next is loaded silently and starts after the gap */
+    private fun onSongEnded() {
+        player.currentMediaItem?.mediaId?.let { lastHeardSong = it }
+        lastHeardEndMs = System.currentTimeMillis()
+        heardSong = null
+        if (castConnectionHandler?.isCasting?.value == true) return
+        // "stop after this song" on the sleep timer stops here, as it always has
+        if (sleepTimer.pauseWhenSongEnd) {
+            sleepTimer.notifySongTransition()
+            return
+        }
+        val next = player.nextMediaItemIndex
+        if (next == C.INDEX_UNSET) {
+            // the last song: the player finishes the queue as before (its end state, autoplay and the rest follow)
+            player.pauseAtEndOfMediaItems = false
+            gapResuming = true
+            try { player.play() } finally { gapResuming = false }
+            return
+        }
+        player.seekTo(next, 0L)
+        scheduleGapPlay(TrackGap.GapMs)
+    }
+
+    /** a different song became current: the one heard before counts as stopped now, and a playing player waits out the gap */
+    private fun onTrackGapTransition(newSong: String?) {
+        player.pauseAtEndOfMediaItems = true
+        val was = heardSong
+        if (was != null && was != newSong) {
+            lastHeardSong = was
+            lastHeardEndMs = System.currentTimeMillis()
+            heardSong = null
+        }
+        if (player.playWhenReady) holdForGap()
+    }
+
+    /** the current song may not be heard before the gap has passed: it's paused silently and started when it has */
+    private fun holdForGap() {
+        if (castConnectionHandler?.isCasting?.value == true) return
+        val hold = TrackGap.holdMs(System.currentTimeMillis(), player.currentMediaItem?.mediaId, lastHeardSong, lastHeardEndMs)
+        if (hold <= 0L) return
+        gapPausing = true
+        try { player.pause() } finally { gapPausing = false }
+        scheduleGapPlay(hold)
+    }
+
+    /** starts whatever song is current once [delayMs] have passed; a new song meanwhile is started instead, a stop or a pause cancels it */
+    private fun scheduleGapPlay(delayMs: Long) {
+        gapJob?.cancel()
+        gapJob = scope.launch {
+            delay(delayMs)
+            if (player.playbackState == Player.STATE_IDLE || player.mediaItemCount == 0) return@launch
+            gapResuming = true
+            try { player.play() } finally { gapResuming = false }
+        }
+    }
+
+    /** a pause from the listener (headset, notification) while a song waits: it stays paused */
+    fun cancelTrackGap() {
+        gapJob?.cancel()
+    }
+
     private fun isNextItemGapless(): Boolean {
         val current = player.currentMediaItem?.mediaMetadata ?: return false
         val nextIndex = player.nextMediaItemIndex
@@ -5627,7 +5732,8 @@ class MusicService :
 
     // "blend skips" can cross over right now: it's on, a song is really playing, and nothing else is mixing or casting; crossmix still gets the song endings
     private fun canBlendSkip(): Boolean =
-        skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
+        // REPLAY: never; a blend plays two songs at once on two players (TrackGap)
+        !StrictTrackGaps && skipBlend && !isCrossfading && !crossmixDirector.isTransitioning &&
             castConnectionHandler?.isCasting?.value != true && player.isPlaying
 
     // the blend lasts as long as the fade's Length slider says, not a fixed second and a half
@@ -6365,6 +6471,10 @@ class MusicService :
 
         override fun blendsSkips(): Boolean = canBlendSkip()
 
+        override fun strictGaps(): Boolean = StrictTrackGaps
+
+        override fun cancelGap() = cancelTrackGap()
+
         override suspend fun getReady(mediaId: String) = warmPick(mediaId)
     }
 
@@ -6604,6 +6714,9 @@ class MusicService :
     }
 
     companion object {
+        /** REPLAY: one song at a time with silence between songs; turns off blends, crossfades and Crossmix hand-overs */
+        const val StrictTrackGaps = true
+
         const val ROOT = "root"
         const val SONG = "song"
         const val ARTIST = "artist"

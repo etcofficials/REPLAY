@@ -773,4 +773,36 @@
 
     <!-- Listen Together settings row -->
     <string name="etc_listen_settings_sub">Listen with friends in sync; your Listen with me invitations</string>
+
+    <!-- in-app updates -->
+    <string name="etc_set_about">About REPLAY</string>
+    <string name="etc_set_about_sub">Your version, and new versions from ETC Labs</string>
+    <string name="etc_update_title">Updates</string>
+    <string name="etc_update_check">Check for updates</string>
+    <string name="etc_update_installed">Installed: REPLAY %1$s (%2$d)</string>
+    <string name="etc_update_checking">Checking for a new version…</string>
+    <string name="etc_update_up_to_date">REPLAY is up to date.</string>
+    <string name="etc_update_version_line">Version %1$s (%2$d) · %3$s</string>
+    <string name="etc_update_beta_badge">Beta</string>
+    <string name="etc_update_no_notes">No release notes.</string>
+    <string name="etc_update_downloading">Downloading… %1$d%%</string>
+    <string name="etc_update_cancel">Cancel</string>
+    <string name="etc_update_verified">Downloaded and checked: from ETC Labs, unmodified (SHA-256), and signed like the REPLAY you have.</string>
+    <string name="etc_update_install">Install update</string>
+    <string name="etc_update_install_note">Android asks you to confirm. Your account, playlists, history and settings stay.</string>
+    <string name="etc_update_remove">Remove the download</string>
+    <string name="etc_update_now">Update now</string>
+    <string name="etc_update_later">Remind me later</string>
+    <string name="etc_update_beta">Beta updates</string>
+    <string name="etc_update_beta_sub">Also offer test versions before they\'re stable</string>
+    <string name="etc_update_available">REPLAY %1$s is available</string>
+    <string name="etc_update_see_new">See what\'s new</string>
+    <string name="etc_update_done">Updated to REPLAY %1$s</string>
+    <string name="etc_update_err_offline">Couldn\'t reach ETC Labs\' releases. Check your connection and try again.</string>
+    <string name="etc_update_err_metadata">The release information couldn\'t be read. Try again later.</string>
+    <string name="etc_update_err_storage">Not enough free space for the update.</string>
+    <string name="etc_update_err_checksum">The download didn\'t match the official release and was deleted. Try again.</string>
+    <string name="etc_update_err_signature">This file isn\'t a REPLAY update signed by ETC Labs, so it won\'t be installed.</string>
+    <string name="etc_update_err_version">This update isn\'t newer than the REPLAY you have.</string>
+    <string name="etc_update_err_interrupted">The download stopped. Try again to carry on from where it was.</string>
 </resources>

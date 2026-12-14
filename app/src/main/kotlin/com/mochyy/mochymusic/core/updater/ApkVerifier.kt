@@ -89,6 +89,8 @@ object ApkVerifier {
         allowNightlyLink: Boolean = false,
         connectTimeoutMs: Int = 15_000,
         readTimeoutMs: Int = 30_000,
+        /** REPLAY: resume a download from this byte (a Range request); 0 for the whole file */
+        rangeFrom: Long = 0L,
     ): HttpURLConnection {
         var current = startUrl.trim()
         for (hop in 0..MaxRedirects) {
@@ -101,6 +103,7 @@ object ApkVerifier {
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "replay-android")
+                if (rangeFrom > 0L) setRequestProperty("Range", "bytes=$rangeFrom-")
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {
@@ -110,7 +113,7 @@ object ApkVerifier {
                 current = URL(URL(current), location).toString()
                 continue
             }
-            if (code != HttpURLConnection.HTTP_OK) {
+            if (code != HttpURLConnection.HTTP_OK && !(rangeFrom > 0L && code == HttpURLConnection.HTTP_PARTIAL)) {
                 conn.disconnect()
                 throw IOException("Update server returned HTTP $code")
             }
@@ -155,6 +158,10 @@ object ApkVerifier {
         }
         return true
     }
+
+    /** REPLAY: the installed app's signing certificate as SHA-256 hex (the first, when there's history) */
+    fun installedSigningDigestHex(context: Context): String? =
+        installedSigningDigests(context.packageManager, context.packageName).sorted().firstOrNull()
 
     @Suppress("DEPRECATION")
     private fun installedSigningDigests(pm: PackageManager, packageName: String): Set<String> = runCatching {

@@ -142,6 +142,9 @@ private val Sections = listOf(
         SettingRow(R.drawable.library_add, R.string.etc_set_modules, R.string.etc_set_modules_sub, "modules"),
         SettingRow(R.drawable.tune, R.string.etc_set_all, R.string.etc_set_all_sub, SettingsListRoute),
     )),
+    SettingSection(R.drawable.info, R.string.etc_set_about, listOf(
+        SettingRow(R.drawable.update, R.string.etc_update_check, R.string.etc_set_about_sub, com.mochyy.mochymusic.etc.update.UpdateRoute),
+    )),
     SettingSection(R.drawable.person, R.string.etc_set_account, listOf(
         SettingRow(R.drawable.person, R.string.etc_set_etc_account, R.string.etc_set_etc_account_sub, com.mochyy.mochymusic.etc.account.EtcAccountRoute),
         SettingRow(R.drawable.security, R.string.etc_set_privacy, R.string.etc_set_privacy_sub, SecuritySettingsRoute),

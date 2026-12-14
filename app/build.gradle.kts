@@ -43,8 +43,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.etclabs.replay"
         minSdk = 24
         targetSdk = 37
-        versionCode = 83
-        versionName = "1.3.0-beta"
+        versionCode = 84
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -156,7 +156,8 @@ extensions.configure<ApplicationExtension> {
         buildConfigField("String", "ETC_WEBSITE_URL", "\"${etcSetting("ETC_WEBSITE_URL")}\"")
         buildConfigField("String", "ETC_SOURCE_URL", "\"${etcSetting("ETC_SOURCE_URL")}\"")
         buildConfigField("String", "ETC_COMMUNITY_URL", "\"${etcSetting("ETC_COMMUNITY_URL")}\"")
-        buildConfigField("String", "ETC_UPDATE_REPO", "\"${etcSetting("ETC_UPDATE_REPO")}\"")
+        // REPLAY in-app updates come from the official repository unless a build overrides it
+        buildConfigField("String", "ETC_UPDATE_REPO", "\"${etcSetting("ETC_UPDATE_REPO").ifBlank { "etcofficials/REPLAY" }}\"")
         buildConfigField("String", "ETC_DISCORD_ASSETS_BASE", "\"${etcSetting("ETC_DISCORD_ASSETS_BASE")}\"")
         buildConfigField("String", "ETC_SUPABASE_URL", "\"${etcSetting("ETC_SUPABASE_URL").trimEnd('/')}\"")
         buildConfigField("String", "ETC_SUPABASE_ANON_KEY", "\"${etcSetting("ETC_SUPABASE_ANON_KEY")}\"")

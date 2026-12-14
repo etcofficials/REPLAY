@@ -65,6 +65,12 @@ class TransportTransitions(
         fun blendsSkips(): Boolean = false
         // finds a picked song's stream and fetches its first seconds, so it starts the moment the old one is gone
         suspend fun getReady(mediaId: String) {}
+
+        /** REPLAY: songs change at once and the engine keeps them apart with silence (TrackGap), no fades across songs */
+        fun strictGaps(): Boolean = false
+
+        /** REPLAY: a pause while the next song waits out its silence keeps it from starting */
+        fun cancelGap() {}
     }
 
     @Volatile var enabled = true
@@ -102,6 +108,7 @@ class TransportTransitions(
     }
 
     fun pause() {
+        host.cancelGap()
         val player = host.player
         if (phase == Phase.Pausing) {
             // a second press means now
@@ -240,7 +247,7 @@ class TransportTransitions(
     // fades the playing song out, makes [change] once it's quiet and swells the next song in; [keepIfInterrupted] still makes the change if the song moved on by itself mid-fade, so a song picked by hand is never dropped
     private fun switchSong(keepIfInterrupted: Boolean, change: (ExoPlayer) -> Unit) {
         val player = host.player
-        if (!player.playWhenReady || !shouldFade(player) || phase == Phase.Skipping || !scope.isActive) {
+        if (host.strictGaps() || !player.playWhenReady || !shouldFade(player) || phase == Phase.Skipping || !scope.isActive) {
             stopFade()
             change(player)
             return
@@ -285,7 +292,7 @@ class TransportTransitions(
         // tapped again while it's still on its way: the first tap is already bringing it
         if (song != null && song == pickedSong && phase == Phase.Skipping) return
         // paused, still loading with nothing heard yet, or no fade to make: the change happens at once
-        if (!player.playWhenReady || !shouldFade(player) || !scope.isActive || (phase == Phase.Idle && !player.isPlaying)) {
+        if (host.strictGaps() || !player.playWhenReady || !shouldFade(player) || !scope.isActive || (phase == Phase.Idle && !player.isPlaying)) {
             stopFade()
             change(player)
             return

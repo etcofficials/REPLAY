@@ -176,6 +176,10 @@ class EtcCloudSync @Inject constructor(
 
     private suspend fun runLocked(): SyncStatus = runLock.withLock {
         if (!Supabase.isConfigured || !isEnabled) return SyncStatus.Idle.also { _status.value = it }
+        // REPLAY account spaces: never sync one account's cloud into another's library (while a switch is pending)
+        if (!com.mochyy.mochymusic.etc.account.AccountSpaces.libraryIsFor(account.session.value?.userId)) {
+            return SyncStatus.Idle.also { _status.value = it }
+        }
         _status.value = SyncStatus.Running
         val outcome = try {
             val token = account.validToken() ?: return SyncStatus.Failed("Signed out").also { _status.value = it }

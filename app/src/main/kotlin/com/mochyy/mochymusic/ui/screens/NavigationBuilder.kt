@@ -565,6 +565,11 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.etc.theme.ThemeScreen(navController = navController)
     }
 
+    // REPLAY in-app updates
+    composable(com.mochyy.mochymusic.etc.update.UpdateRoute) {
+        com.mochyy.mochymusic.etc.update.UpdateScreen(navController = navController)
+    }
+
     // REPLAY Listen Together: hosting and following, and what an invitation leads to (joining only after Join)
     composable(com.mochyy.mochymusic.etc.listen.ListenRoute) {
         com.mochyy.mochymusic.etc.listen.ListenTogetherScreen(navController = navController)

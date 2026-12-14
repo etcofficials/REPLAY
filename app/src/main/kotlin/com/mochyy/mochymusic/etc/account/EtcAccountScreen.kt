@@ -256,7 +256,10 @@ fun EtcAccountScreen(
     prompt?.let { asked -> PromptDialog(asked, viewModel) }
     if (restoringLegacy) LegacyRestoreDialog(onDismiss = { restoringLegacy = false })
     if (changingPassword) ChangePasswordDialog(viewModel, onDismiss = { changingPassword = false })
-    newCodes?.let { codes -> RecoveryCodesDialog(codes, onSaved = viewModel::codesSaved) }
+    newCodes?.let { codes ->
+        val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        RecoveryCodesDialog(codes, onSaved = { viewModel.codesSaved(); AccountSpaces.recoveryCodesDone(appContext) })
+    }
 }
 
 @Composable

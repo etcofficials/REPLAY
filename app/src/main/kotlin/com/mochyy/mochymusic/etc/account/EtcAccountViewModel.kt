@@ -133,9 +133,19 @@ class EtcAccountViewModel @Inject constructor(
      * phone's saved values can't replace them.
      */
     fun restoreFromCloud() = work {
-        if (account.session.value == null || sync.isEnabled) return@work
+        try {
+            restoreFromCloudNow()
+        } finally {
+            // REPLAY account spaces: a waiting switch to this account's own library happens now; its sync, just turned
+            // on, runs after the restart into that library
+            AccountSpaces.recoveryCodesDone(context)
+        }
+    }
+
+    private suspend fun restoreFromCloudNow() {
+        if (account.session.value == null || sync.isEnabled) return
         val summary = sync.cloudSummary()
-        if (summary.isEmpty) return@work
+        if (summary.isEmpty) return
         sync.enable()
         _syncOn.value = true
         sync.sync()

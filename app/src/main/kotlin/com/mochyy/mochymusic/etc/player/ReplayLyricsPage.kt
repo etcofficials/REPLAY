@@ -157,8 +157,8 @@ internal fun BoxScope.ReplayLyricsPage(
             if (listState.firstVisibleItemIndex != target) listState.animateScrollToItem(target)
         }
     }
-    val accent by animateColorAsState(palette().primary, tween(900), label = "lyricsAccent")
-    val glow by animateColorAsState(palette().accent, tween(900), label = "lyricsGlow")
+    val accent by animateColorAsState(palette().primary, tween(3_500), label = "lyricsAccent")
+    val glow by animateColorAsState(palette().accent, tween(3_500), label = "lyricsGlow")
     val wordSynced = remember(lines) { lines.count { (it.words?.size ?: 0) > 1 } >= lines.size / 3 && lines.isNotEmpty() }
     val motion = com.mochyy.mochymusic.etc.perf.rememberMotionLevel()
 
@@ -417,9 +417,9 @@ private fun BottomTab(icon: Int, label: String, on: Boolean, accent: Color, modi
 @Composable
 private fun CinematicBackdrop(artwork: String?, palette: () -> ReplayPalette, modifier: Modifier) {
     val p = palette()
-    val primary by animateColorAsState(p.primary, tween(900), label = "bdPrimary")
-    val secondary by animateColorAsState(p.secondary, tween(900), label = "bdSecondary")
-    val deep by animateColorAsState(p.deep, tween(900), label = "bdDeep")
+    val primary by animateColorAsState(p.primary, tween(4_500), label = "bdPrimary")
+    val secondary by animateColorAsState(p.secondary, tween(4_500), label = "bdSecondary")
+    val deep by animateColorAsState(p.deep, tween(4_500), label = "bdDeep")
     val context = androidx.compose.ui.platform.LocalContext.current
     val request = remember(artwork) {
         coil3.request.ImageRequest.Builder(context)

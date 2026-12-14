@@ -124,6 +124,12 @@ class EtcAccount @Inject constructor(
     private val _session = MutableStateFlow(loadSession())
     val session: StateFlow<EtcSession?> = _session.asStateFlow()
 
+    init {
+        // REPLAY account spaces: the library and settings open are this person's (the first run settles who owns
+        // what's already here)
+        AccountSpaces.noteSignedIn(context, _session.value?.userId)
+    }
+
     private val _signIn = MutableStateFlow<EtcSignIn>(EtcSignIn.Idle)
     val signIn: StateFlow<EtcSignIn> = _signIn.asStateFlow()
 
@@ -179,6 +185,8 @@ class EtcAccount @Inject constructor(
             val reply = Supabase.call("POST", "/functions/v1/account-register", body = body.toString())
             val json = JSONObject(reply.body.ifBlank { "{}" })
             if (!reply.ok) error(problemText(json.optString("error"), reply.code))
+            // the new account's recovery codes come next on screen: switching libraries waits until they're saved
+            AccountSpaces.holdForRecoveryCodes = true
             val session = save(EtcSession.fromTokenReply(json, System.currentTimeMillis()))
             val codes = json.optJSONArray("recovery_codes")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
             NewAccount(session, codes)
@@ -308,12 +316,21 @@ class EtcAccount @Inject constructor(
     private fun save(session: EtcSession): EtcSession {
         prefs.edit(commit = true) { putString(SessionKey, SecretVault.seal(session.toJson().toString(), VaultDomain)) }
         _session.value = session
+        // another person than the library open: their settings are swapped now, their library opens on the
+        // restart Home makes as soon as it's shown (after any recovery codes)
+        AccountSpaces.noteSignedIn(context, session.userId)
+        AccountSpaces.restartWhenSafe(context)
         return session
     }
 
     private fun clear() {
         prefs.edit(commit = true) { remove(SessionKey) }
         _session.value = null
+        // signed out: nothing of this account stays in view; REPLAY restarts into the guest library (this account's
+        // library and settings wait, untouched, for it to sign in again)
+        if (AccountSpaces.noteSignedIn(context, null)) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ AccountSpaces.restart(context) }, 300)
+        }
     }
 
     private fun loadSession(): EtcSession? = runCatching {

@@ -46,7 +46,7 @@ object AppModule {
         @ApplicationContext context: Context,
     ): InternalDatabase = Room
         // on a tv each profile has its own library; everywhere else this is the one database
-        .databaseBuilder(context, InternalDatabase::class.java, com.mochyy.mochymusic.link.tv.TvProfiles.databaseName(context))
+        .databaseBuilder(context, InternalDatabase::class.java, libraryDatabaseName(context))
         // the one list in the music database file, this copy used to be its own and stopped at 35 to 36 so every later version reached the phone as no migration path and all tables were dropped
         .addMigrations(*com.mochyy.mochymusic.db.AllMigrations)
         .fallbackToDestructiveMigration(dropAllTables = true)
@@ -112,4 +112,10 @@ object AppModule {
         )
     }
 
+}
+
+/** a TV profile's library on a TV; elsewhere the signed-in REPLAY account's own (AccountSpaces) */
+private fun libraryDatabaseName(context: Context): String {
+    val tv = com.mochyy.mochymusic.link.tv.TvProfiles.databaseName(context)
+    return if (tv != com.mochyy.mochymusic.db.InternalDatabase.DB_NAME) tv else com.mochyy.mochymusic.etc.account.AccountSpaces.databaseName(context)
 }

@@ -529,7 +529,8 @@ class MainActivity : ComponentActivity() {
         val context = LocalContext.current
 
         LaunchedEffect(Unit) {
-            if (getAutoUpdateCheckSetting(context)) {
+            // REPLAY: updates are REPLAY's own (etc.update.ReplayUpdates, checked from Home); Mochy's check stays off
+            if (false && getAutoUpdateCheckSetting(context)) {
 
                 delay(2000L)
                 // same cached lookup the version sheet and home prompt use, this app's own releases, launch time only and nothing about updates runs in the background

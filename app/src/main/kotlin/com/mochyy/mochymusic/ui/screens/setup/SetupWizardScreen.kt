@@ -137,6 +137,9 @@ fun SetupWizardScreen(
 ) {
     val vm: OnboardingViewModel = hiltViewModel()
     val essentials: EssentialsViewModel = hiltViewModel()
+    // REPLAY account spaces: signing in or up here switches libraries, but only once the wizard is through
+    val spacesContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.mochyy.mochymusic.etc.account.AccountSpaces.holdForRecoveryCodes = true }
     // REPLAY: the ETC Account calls (create, sign in, recover) and the session they leave
     val account: com.mochyy.mochymusic.etc.account.EtcAccountViewModel = hiltViewModel()
     val accountSession by account.session.collectAsState()
@@ -768,12 +771,15 @@ fun SetupWizardScreen(
                                         vm.acceptTerms(AppTermsVersion)
                                         vm.finishResume()
                                         onComplete(username.trim(), null)
+                                        com.mochyy.mochymusic.etc.account.AccountSpaces.recoveryCodesDone(spacesContext)
                                     } else {
                                         vm.saveCard()
                                         vm.closeProvider()
                                         onComplete(username.trim(), profilePicUri)
                                         // REPLAY: an existing account's library and settings come back from REPLAY Cloud
+                                        // (the restore lets a waiting library switch happen once it's set up)
                                         if (signedInHere) account.restoreFromCloud()
+                                        else com.mochyy.mochymusic.etc.account.AccountSpaces.recoveryCodesDone(spacesContext)
                                         account.consumeMessage()
                                     }
                                 },

@@ -57,8 +57,9 @@ object QueueRecommendations {
         val byArtist = seed?.artists.orEmpty().mapNotNull { it.id }.take(2).flatMap { id ->
             runCatching { database.artistSongsByPlayTimeAsc(id).first() }.getOrDefault(emptyList())
         }
-        val recent = runCatching { database.quickPicks().first() }.getOrDefault(emptyList())
-        (byArtist.shuffled() + recent.shuffled())
+        // REPLAY: only the playing song's own artists; "what you've been playing lately" mixed any genre into the
+        // session (a Tamil song after twenty Punjabi ones)
+        byArtist.shuffled()
             .filter { it.id != seed?.id }
             .distinctBy { it.id }
             .take(LocalBatch)

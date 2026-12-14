@@ -30,7 +30,9 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 // how long the colours take to drift to a new set
-private const val FadeMs = 1_400
+// REPLAY: a new song's colours drift in slowly (4.5 s); a playing video's frames still follow quickly
+private const val FadeMs = 4_500
+private const val LiveFadeMs = 1_400
 
 // a new set that's barely different is let go, so a video's small changes never make it flicker
 private const val MinChange = 0.035f
@@ -103,13 +105,13 @@ class AmbientColors internal constructor(private val scope: CoroutineScope) {
     // the still picture's colours; they show unless a video or an animated cover is feeding its own
     fun picture(colors: List<Color>) {
         picture = colors
-        if (!isLive) ease(colors)
+        if (!isLive) ease(colors, FadeMs)
     }
 
     // a frame of the playing video or animated cover
     fun live(colors: List<Color>) {
         isLive = true
-        ease(colors)
+        ease(colors, LiveFadeMs)
     }
 
     // a new song: whatever was feeding live colours belonged to the last one
@@ -121,10 +123,10 @@ class AmbientColors internal constructor(private val scope: CoroutineScope) {
     fun endLive() {
         if (!isLive) return
         isLive = false
-        picture?.let(::ease)
+        picture?.let { ease(it, FadeMs) }
     }
 
-    private fun ease(next: List<Color>) {
+    private fun ease(next: List<Color>, durationMs: Int) {
         if (next.size < ToneCount) return
         val last = target
         if (last != null && last.indices.all { distance(last[it], next[it]) < MinChange }) return
@@ -136,7 +138,7 @@ class AmbientColors internal constructor(private val scope: CoroutineScope) {
             var handedOut = start
             while (true) {
                 val now = withFrameMillis { it }
-                val t = ((now - start).toFloat() / FadeMs).coerceIn(0f, 1f)
+                val t = ((now - start).toFloat() / durationMs).coerceIn(0f, 1f)
                 if (t >= 1f) break
                 if (now - handedOut >= PublishMs) {
                     handedOut = now
