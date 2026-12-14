@@ -1,6 +1,7 @@
 # REPLAY + Blend + Windows + ETC LAB: completion report
 
-14 Dec 2026. Every claim below links to a log, test or command in this repository. Nothing was tested on a phone.
+14 Dec 2026, updated after the builds and releases. Every claim below links to a log, test or command in this
+repository. Nothing was tested on a phone.
 
 ## Summary
 
@@ -9,13 +10,13 @@
 | REPLAY Blend backend (Supabase) | **Done and live.** 51/51 live checks |
 | REPLAY Blend on Android | **Done and compiled** (`replay8-compile-1.log`, no errors) |
 | Android themes (5 and System) | **Done and compiled.** Limitation: Mochy's dark-only screens stay dark in Midnight Light |
-| New Android APK with Blend and themes | **Not built yet.** Packaging was stopped for low memory (see Blockers) |
-| Android GitHub release | **Not published.** Waits for the APK |
+| New Android APK with Blend and themes | **Built and checked** (`replay-fast-build-11.log`, [BUILD-REPORT.md](BUILD-REPORT.md)). SHA-256 `a6ca822f…0997` |
+| Android GitHub release | **Published (pre-release):** https://github.com/etcofficials/REPLAY/releases/tag/android-v1.0.0-beta. The downloaded APK matches its SHA-256 |
 | REPLAY source on GitHub | **Published:** https://github.com/etcofficials/REPLAY (public, GPL-3.0, full history) |
-| REPLAY for Windows (native, Compose for Desktop) | **Written, not compiled yet.** It needs Gradle, which waits on memory |
-| Windows installer and portable build | **Not built yet.** Inno Setup script ready (`desktop/packaging/replay.iss`) |
-| Windows GitHub release | **Not published.** Waits for the build |
-| ETC LAB website | **Written.** Built locally against the live GitHub API; all 7 download links return 200 |
+| REPLAY for Windows (native, Compose for Desktop) | **Built** (`replay-desktop-build-4.log`) **and partly tested on this PC** (see below) |
+| Windows installer and portable build | **Built:** `REPLAY-1.0.0-windows-x64-setup.exe` (Inno Setup) and `REPLAY-1.0.0-windows-x64-portable.zip`, in `build-output/windows` |
+| Windows GitHub release | **Published (pre-release):** https://github.com/etcofficials/REPLAY/releases/tag/windows-v1.0.0-beta. Both downloads match their SHA-256 |
+| ETC LAB website | **Done.** Each project offers its newest download per platform, so REPLAY shows the APK, the installer and the portable ZIP. On the live site, all 10 download buttons return 200 |
 | ETC LAB repository | **Published:** https://github.com/etcofficials/etc-lab |
 | Website deployment | **Live and verified:** https://etcofficials.github.io/etc-lab/. Home, Software, project pages, Downloads, Updates, About, Contact and the stylesheet return 200; an unknown path returns the 404 page. The first deploy failed on GitHub's side ("Deployment failed, try again later") and succeeded on rerun |
 
@@ -111,27 +112,38 @@
   - ETC Labs Gen 1 (Experimental: no releases, links to its site).
 - **Local build verified:** 7 projects and 17 releases. Every download link was HEAD-checked: 7/7 returned 200.
 
-## Blockers (exact)
+## REPLAY for Windows: tested on this PC
 
-1. **Low memory.** Claude Code stopped the Android FAST packaging (`replay-fast-build-10.log`, at
-   `dexBuilderArm64FossFast`), and its rules don't allow restarting a stopped build without you. The Kotlin compile
-   with Blend and themes had already succeeded. The rerun only needs packaging:
-   `.\gradlew.bat :app:assembleArm64FossFast --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`
-2. **Windows app build.** It needs the same Gradle and memory:
-   `.\gradlew.bat -p desktop createDistributable`, then zip
-   `desktop\build\compose\binaries\main\app\REPLAY` as the portable build, then run
-   `G:\DevTools\InnoSetup6\ISCC.exe desktop\packaging\replay.iss` for the installer.
-3. **Windows playback test.** The permission system denied running the downloaded yt-dlp on this PC, so Windows
-   search and playback are untested.
-4. **Releases.** The Android and Windows GitHub releases wait for 1 and 2. The release notes are ready in
-   `build-output/release-notes-android.md`.
+The built app was run on this PC (Windows 10 Pro) and checked from screenshots:
 
-To lift blocker 1 for background builds, start Claude Code with `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1`, or
-run the commands above yourself with other apps closed.
+- It starts. Home, Settings and Blend render correctly, with the sidebar, the bottom player and the panels.
+- Theme switching works (Midnight Dark, Midnight Light, Emerald), and the choice is kept after a restart.
+- Against the live backend, with two throwaway accounts:
+  - creating an account; the session kept after a restart; signing out;
+  - creating a Blend and making an invite code;
+  - the second account looking up the code (the preview showed the name and the creator) and joining;
+  - both members listed with their join dates.
+- **Two bugs found and fixed:**
+  - Windows drew several player symbols as colour emoji; they're now vector icons;
+  - the recovery codes were never shown after registering (the forms holding them disappeared when the new session
+    signed in). The codes now live on the Settings page, and the retest showed them.
+- **Cleanup:** the test accounts and the test Blend were deleted from the live project, and the app's local test data
+  (`%APPDATA%\REPLAY`) was removed.
+- **Not tested:**
+  - search and playback (running yt-dlp was denied on this PC), synced lyrics, Discord status;
+  - running the installer (it wasn't installed on this PC). The portable ZIP is the exact app folder tested.
+
+## Remaining
+
+1. **Phone testing.** Only after ETC Labs authorises a test phone; never the primary Galaxy A36.
+2. **Lint** hasn't been re-run on the Blend and theme code (it needs a lot of memory).
+3. **Windows search and playback** stay untested until running yt-dlp is allowed on this PC.
+4. **Discord portal:** add the redirect `discord-1581739037344014497:/authorize/callback`, and confirm Public Client
+   and the Social SDK. **Supabase:** turn off "Allow new users to sign up" for email.
 
 ## Not claimed
 
 - No phone testing.
-- No Windows runtime testing.
+- No Windows playback testing, and no installer run.
 - No Discord Rich Presence verification.
 - No performance measurements (none were invented).

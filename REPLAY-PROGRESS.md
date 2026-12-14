@@ -121,18 +121,26 @@ Order: finish Android → Blend (Android + Windows) → themes/UI → APK → An
   - the local build pulled the real releases; all 7 download links return 200;
   - REPLAY appears once its repository is published.
 
-## State at the end of this session (14 Dec 2026)
-- Android compiles with Blend and themes (`replay8-compile-1.log`). FAST packaging was **stopped for low memory** at
-  dex (`replay-fast-build-10.log`); restart it only when the user asks.
-- REPLAY source published: https://github.com/etcofficials/REPLAY (`etc-music` pushed as `main`; remote `origin`).
-- ETC LAB live: https://etcofficials.github.io/etc-lab/ (repo `etcofficials/etc-lab`, source `G:\ETC-LAB`).
-- Full status and blockers: `reports/FINAL-REPORT.md`.
+## State at the end of this session (14 Dec 2026, directive complete)
+- **Android APK built** (`replay-fast-build-11.log`): `build-output/REPLAY-fast.apk`, SHA-256 `a6ca822f…0997`.
+  Phase 6 is kept as `REPLAY-fast-phase6-backup.apk`.
+- **Android release:** https://github.com/etcofficials/REPLAY/releases/tag/android-v1.0.0-beta (pre-release; the
+  downloaded APK matches the SHA-256).
+- **Windows app built** (`replay-desktop-build-4.log`) and checked on this PC: it launches, renders, switches themes
+  and keeps them; creates an account and shows recovery codes; keeps the sign-in after a restart; creates a Blend,
+  makes a code, and a second account joins. The test accounts and Blend were deleted afterwards.
+  - Two bugs found and fixed: emoji glyphs replaced by vectors; recovery codes were never shown.
+  - Not tested: search and playback (yt-dlp execution denied), lyrics, Discord, running the installer.
+- **Windows release:** https://github.com/etcofficials/REPLAY/releases/tag/windows-v1.0.0-beta (installer, portable
+  ZIP, SHA256SUMS; the downloads match).
+- **ETC LAB** now offers each platform's newest download (`scripts/build.mjs`). Live: all 10 download buttons return
+  200, REPLAY's three included.
+- REPLAY source: https://github.com/etcofficials/REPLAY (`etc-music` pushed as `main`). Work branch is `etc-music`;
+  local `main` is upstream Mochy.
 
-## Exact next step
-1. When the user allows it (memory): `.\gradlew.bat :app:assembleArm64FossFast --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`,
-   then copy to `build-output/REPLAY-fast.apk` (phase 6 is backed up), verify it, and update BUILD-REPORT.
-2. Publish the Android release: `gh release create v10.2.1-replay.7 build-output/REPLAY-fast.apk --notes-file build-output/release-notes-android.md`
-   (add the SHA-256 to the notes) on `etcofficials/REPLAY`.
-3. Windows: `.\gradlew.bat -p desktop createDistributable`; fix compile errors; zip the app image (portable); run ISCC
-   on `desktop/packaging/replay.iss`; release `windows-v1.0.0` with both files and SHA-256s.
-4. Re-run the etc-lab workflow (or wait for the daily build) so REPLAY's downloads appear on the site.
+## Next steps (optional)
+1. Physical-device testing, only after the user authorises a test phone (never the primary Galaxy A36).
+2. Lint on the Blend and theme code: `.\gradlew.bat :app:lintArm64FossFast` (needs a lot of memory).
+3. Windows search and playback test, once running yt-dlp on this PC is allowed.
+4. Discord portal: add the redirect `discord-1581739037344014497:/authorize/callback`; confirm Public Client and the
+   Social SDK. Supabase: turn off "Allow new users to sign up" for email.
