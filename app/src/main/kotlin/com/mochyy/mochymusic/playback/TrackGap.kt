@@ -29,3 +29,50 @@ object TrackGap {
         return (lastHeardEndMs + gapMs - nowMs).coerceAtLeast(0L)
     }
 }
+
+/**
+ * The bookkeeping for "start the next song once the gap has passed", kept free of Android so it can be tested.
+ *
+ * Times come from the caller's monotonic clock; REPLAY passes SystemClock.elapsedRealtime(), which keeps counting
+ * while the phone sleeps (the coroutine delay doesn't), so a gap that ended while the screen was off is seen as
+ * over the moment anything runs again.
+ */
+class GapGate(private val gapMs: Long = TrackGap.GapMs) {
+    private var dueAtMs = 0L
+    private var pending = false
+    private var lastEndAtMs = 0L
+    private var anyEnd = false
+
+    /** a song reached its end: false when it's a repeat of the one already being handled (a duplicate callback) */
+    fun songEnded(nowMs: Long): Boolean {
+        if (pending || (anyEnd && nowMs - lastEndAtMs < DuplicateWindowMs)) return false
+        anyEnd = true
+        lastEndAtMs = nowMs
+        return true
+    }
+
+    /** the next song starts [delayMs] from now (the full gap unless a different hold is given) */
+    fun schedule(nowMs: Long, delayMs: Long = gapMs) {
+        pending = true
+        dueAtMs = nowMs + delayMs
+    }
+
+    fun cancel() {
+        pending = false
+    }
+
+    val isPending: Boolean get() = pending
+
+    /** the gap has passed and the song hasn't been started yet */
+    fun isDue(nowMs: Long): Boolean = pending && nowMs >= dueAtMs
+
+    /** the song was started: nothing is waiting any more */
+    fun started() {
+        pending = false
+    }
+
+    private companion object {
+        /** a second end-of-song report this soon after the first is the same song ending, not another */
+        const val DuplicateWindowMs = 1_500L
+    }
+}

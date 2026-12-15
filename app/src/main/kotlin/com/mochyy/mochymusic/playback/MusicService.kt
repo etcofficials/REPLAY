@@ -467,6 +467,10 @@ class MusicService :
     /** our own pause and play for the gap, told apart from the listener's */
     private var gapPausing = false
     private var gapResuming = false
+    /** when the next song is due; counts time asleep too (elapsedRealtime), unlike a coroutine delay */
+    private val gapGate = GapGate()
+    /** keeps the CPU awake through the silence: the player is paused then, so its own wake lock is let go */
+    private var gapWakeLock: android.os.PowerManager.WakeLock? = null
     private var crossfadeDuration = 5000f
     private var crossfadeGapless = true
     private var crossmixMode = CrossmixMode.OFF
@@ -3703,9 +3707,9 @@ class MusicService :
         // REPLAY: the silence between songs (TrackGap)
         if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
             onSongEnded()
-        } else if (!playWhenReady && !gapPausing) {
+        } else if (!playWhenReady && !gapPausing && !pausingForFocus && !gapResuming) {
             // the listener paused: nothing starts by itself afterwards
-            gapJob?.cancel()
+            cancelTrackGap()
         } else if (playWhenReady && !gapResuming) {
             holdForGap()
         }
@@ -3737,6 +3741,8 @@ class MusicService :
         player: Player,
         events: Player.Events,
     ) {
+        // REPLAY: the gap's timer may have been held up by a sleeping phone; any player event starts a song that's due
+        if (gapGate.isPending && !player.playWhenReady) startNextAfterGap()
         // REPLAY: which song is being heard, and when the last one stopped (TrackGap)
         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
             if (player.isPlaying) {
@@ -5655,6 +5661,8 @@ class MusicService :
 
     /** a song reached its end (the player paused there): the next is loaded silently and starts after the gap */
     private fun onSongEnded() {
+        // the same song ending reported twice must not move the queue on twice
+        if (!gapGate.songEnded(android.os.SystemClock.elapsedRealtime())) return
         player.currentMediaItem?.mediaId?.let { lastHeardSong = it }
         lastHeardEndMs = System.currentTimeMillis()
         heardSong = null
@@ -5701,17 +5709,44 @@ class MusicService :
     /** starts whatever song is current once [delayMs] have passed; a new song meanwhile is started instead, a stop or a pause cancels it */
     private fun scheduleGapPlay(delayMs: Long) {
         gapJob?.cancel()
-        gapJob = scope.launch {
-            delay(delayMs)
-            if (player.playbackState == Player.STATE_IDLE || player.mediaItemCount == 0) return@launch
-            gapResuming = true
-            try { player.play() } finally { gapResuming = false }
+        gapGate.schedule(android.os.SystemClock.elapsedRealtime(), delayMs)
+        // the player is paused during the silence, so it holds no wake lock of its own: with the screen off the phone
+        // could sleep right here and the timer would only fire when something woke it (the bug: the next song shown,
+        // never started). The lock is held for the gap plus a margin, and always released.
+        runCatching {
+            val lock = gapWakeLock ?: powerManager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "replay:trackgap")
+                .apply { setReferenceCounted(false) }.also { gapWakeLock = it }
+            lock.acquire(delayMs + 6_000L)
         }
+        gapJob = scope.launch {
+            try {
+                delay(delayMs)
+                startNextAfterGap()
+            } finally {
+                releaseGapWakeLock()
+            }
+        }
+    }
+
+    /** starts the waiting song if its gap has passed (called by the timer, and by any player event as a catch-up) */
+    private fun startNextAfterGap() {
+        if (!gapGate.isDue(android.os.SystemClock.elapsedRealtime())) return
+        gapGate.started()
+        if (player.mediaItemCount == 0) return
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        gapResuming = true
+        try { player.play() } finally { gapResuming = false }
+    }
+
+    private fun releaseGapWakeLock() {
+        runCatching { gapWakeLock?.takeIf { it.isHeld }?.release() }
     }
 
     /** a pause from the listener (headset, notification) while a song waits: it stays paused */
     fun cancelTrackGap() {
+        gapGate.cancel()
         gapJob?.cancel()
+        releaseGapWakeLock()
     }
 
     private fun isNextItemGapless(): Boolean {
