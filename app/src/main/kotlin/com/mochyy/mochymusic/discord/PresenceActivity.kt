@@ -36,7 +36,12 @@ data class PresenceActivity(
      * place and keeps one of the person's own); nothing changes when there's no link to offer.
      */
     fun withListenButton(url: String?, label: String): PresenceActivity =
-        if (url.isNullOrBlank()) this else copy(buttons = (listOf(Link(label.take(32), url)) + buttons.filter { it.url != url }).take(2))
+        // the song's own link points at the invitation too while one is on offer: tapping the title used to open
+        // YouTube Music, which is what friends ended up on instead of REPLAY
+        if (url.isNullOrBlank()) this else copy(
+            detailsUrl = url,
+            buttons = (listOf(Link(label.take(32), url)) + buttons.filter { it.url != url }).take(2),
+        )
 
     fun looksLike(other: PresenceActivity?): Boolean {
         if (other == null) return false

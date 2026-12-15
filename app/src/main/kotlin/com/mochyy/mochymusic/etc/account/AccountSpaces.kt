@@ -83,8 +83,12 @@ object AccountSpaces {
             return InternalDatabase.DB_NAME
         }
         openedSpace = active
-        return databaseFor(active, owner)
+        // an account that adopted the guest's library on signing in first has that file (see noteSignedIn)
+        return p.getString(dbKey(active), null) ?: databaseFor(active, owner)
     }
+
+    private const val KnownKey = "known_spaces"
+    private fun dbKey(space: String) = "db_" + shortHash(space)
 
     /** the database file of [space], given who owns the library that was on the phone first */
     fun databaseFor(space: String, defaultOwner: String): String =
@@ -101,7 +105,8 @@ object AccountSpaces {
         val owner = p.getString(DefaultOwnerKey, null)
         if (owner == null || p.getString(ActiveKey, null) == null) {
             // first run: whoever is here now owns what's here
-            p.edit().putString(DefaultOwnerKey, owner ?: wanted).putString(ActiveKey, wanted).commit()
+            p.edit().putString(DefaultOwnerKey, owner ?: wanted).putString(ActiveKey, wanted)
+                .putStringSet(KnownKey, setOf(wanted)).commit()
             openedSpace = wanted
             return false
         }
@@ -110,9 +115,21 @@ object AccountSpaces {
             restartPending = openedSpace != null && openedSpace != wanted
             return restartPending
         }
-        // a different person: set the leaving one's settings aside, bring back (or clear) the arriving one's
-        runCatching { swapSettings(context, from = active, to = wanted) }.onFailure { Timber.tag(Tag).e(it, "couldn't swap account settings") }
-        p.edit().putString(ActiveKey, wanted).commit()
+        // a different person: set the leaving one's settings aside, bring back (or clear) the arriving one's.
+        // The one exception: an account that has never been on this phone, signing in from the guest space,
+        // adopts what the guest had here (its connected accounts such as Discord, and its library), like data made
+        // before signing up. An account that has been here before gets only its own back, and the guest's stays the guest's.
+        val known = p.getStringSet(KnownKey, emptySet()).orEmpty().toMutableSet().apply { add(active) }
+        val adopt = active == Guest && wanted != Guest && wanted !in known
+        runCatching { swapSettings(context, from = active, to = wanted, adopt = adopt) }.onFailure { Timber.tag(Tag).e(it, "couldn't swap account settings") }
+        val edit = p.edit()
+        if (adopt) {
+            // the account takes the guest's library file; the guest gets a fresh empty one
+            val guestFile = p.getString(dbKey(Guest), null) ?: databaseFor(Guest, owner)
+            edit.putString(dbKey(wanted), guestFile).putString(dbKey(Guest), "replay_g" + System.currentTimeMillis() + ".db")
+        }
+        known.add(wanted)
+        edit.putStringSet(KnownKey, known).putString(ActiveKey, wanted).commit()
         restartPending = openedSpace != wanted
         return restartPending
     }
@@ -142,12 +159,13 @@ object AccountSpaces {
 
     // ---- settings
 
-    private fun swapSettings(context: Context, from: String, to: String) {
+    private fun swapSettings(context: Context, from: String, to: String, adopt: Boolean) {
         // SharedPreferences files: the leaving space's copy is kept as "<file>__<space>", the arriving one's restored
+        // (when adopting, the settings simply stay as they are, now this account's)
         for (file in UserPrefsFiles) {
             val live = context.getSharedPreferences(file, Context.MODE_PRIVATE)
             copyAll(live, context.getSharedPreferences(stash(file, from), Context.MODE_PRIVATE))
-            copyAll(context.getSharedPreferences(stash(file, to), Context.MODE_PRIVATE), live)
+            if (!adopt) copyAll(context.getSharedPreferences(stash(file, to), Context.MODE_PRIVATE), live)
         }
         // DataStore: the person's keys are kept under "space:<space>:<name>"
         runBlocking {
@@ -156,7 +174,8 @@ object AccountSpaces {
                 // set the leaving one's aside (replacing an older copy)
                 now.keys.filter { it.name.startsWith(spacePrefix(from)) }.forEach { prefs.remove(it) }
                 now.forEach { (key, value) -> if (key.name in UserKeyNames) prefs[keyFor(spacePrefix(from) + key.name, value)] = value }
-                // clear them, then bring back the arriving one's
+                // clear them, then bring back the arriving one's (adopting keeps them: they carry over to this account)
+                if (adopt) return@edit
                 now.keys.filter { it.name in UserKeyNames }.forEach { prefs.remove(it) }
                 now.forEach { (key, value) ->
                     if (key.name.startsWith(spacePrefix(to))) prefs[keyFor(key.name.removePrefix(spacePrefix(to)), value)] = value

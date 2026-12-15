@@ -181,4 +181,16 @@ fun DrawScope.drawChromeOutline(
         style = if (line != null) Stroke(width) else ChromeOutlineStroke,
         alpha = alpha,
     )
+    // REPLAY: the song's colours light the edge (the bottom bar, the mini player); a look that draws its own line keeps it
+    val song = if (line == null) com.mochyy.mochymusic.etc.theme.ChromeGlow.theme?.value else null
+    if (song != null) {
+        val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(song.primary, song.secondary, song.tertiary), startX = topLeft.x, endX = topLeft.x + size.width,
+        )
+        val corner = CornerRadius(if (LookShapes.square) 0f else (cornerRadius - half).coerceAtLeast(0f))
+        val inner = Size(size.width - width, size.height - width)
+        val at = Offset(topLeft.x + half, topLeft.y + half)
+        drawRoundRect(brush, at, inner, corner, style = Stroke(width * 6f), alpha = 0.10f * alpha)
+        drawRoundRect(brush, at, inner, corner, style = Stroke(width * 1.8f), alpha = 0.60f * alpha)
+    }
 }

@@ -484,6 +484,14 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     // sections rise in once, the first time they're shown; scrolling back never replays it
     val revealed = rememberSaveable { mutableStateOf(setOf<String>()) }
     var customOpen by remember { mutableStateOf(false) }
+    // the "New playlist" card opens the existing creator sheet (name, description, cover) and then the new playlist
+    var createPlaylistOpen by remember { mutableStateOf(false) }
+    if (createPlaylistOpen) {
+        com.mochyy.mochymusic.ui.component.CreatePlaylistDialog(
+            onDismiss = { createPlaylistOpen = false },
+            onPlaylistCreated = { id -> createPlaylistOpen = false; navController.navigate("local_playlist/$id") },
+        )
+    }
     val listState = rememberLazyListState()
     val liked by viewModel.likedIds.collectAsStateWithLifecycle()
     // the opening: atmosphere, wordmark, avatar, greeting, search, the shortcuts one by one, then Suggested for You;
@@ -505,7 +513,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
 
     Box(Modifier.fillMaxSize().background(Page)) {
         // the living atmosphere behind everything: soft pools of the song's colours drifting very slowly
-        HomeAtmosphere(accent, secondary, Modifier.fillMaxSize().graphicsLayer { alpha = homeStage(opening.value, 0f) })
+        HomeAurora(Modifier.fillMaxSize().graphicsLayer { alpha = homeStage(opening.value, 0f) })
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = bottom + 24.dp),
@@ -528,14 +536,24 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         Column(Modifier.weight(1f).homeStaged(opening, 1f)) {
-                            ReplayWordmark(Modifier.height(22.dp), lit = accent)
-                            Text(stringResource(R.string.etc_by_etc_labs), color = InkSoft, fontSize = 10.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 5.dp))
+                            ReplayWordmark(Modifier.height(22.dp).logoLightSweep(), lit = accent)
+                            val songTheme = com.mochyy.mochymusic.etc.theme.LocalSongTheme.current
+                            Text(
+                                stringResource(R.string.etc_by_etc_labs), color = InkSoft, fontSize = 10.sp, letterSpacing = 3.sp,
+                                modifier = Modifier
+                                    .padding(top = 5.dp)
+                                    .drawBehind {
+                                        // a soft light under the unchanged lettering
+                                        drawRect(Brush.horizontalGradient(listOf(songTheme.value.primary.copy(alpha = 0.16f), Color.Transparent)), topLeft = Offset(-8.dp.toPx(), size.height * 0.1f), size = androidx.compose.ui.geometry.Size(size.width + 40.dp.toPx(), size.height * 0.9f))
+                                    },
+                            )
                         }
                         Box(
                             Modifier
                                 .homeStaged(opening, 2f, scaleFrom = 0.8f)
                                 .size(48.dp)
-                                .drawBehind { drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent)), radius = size.minDimension * 0.75f) },
+                                .drawBehind { drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent)), radius = size.minDimension * 0.75f) }
+                                .songRing(2.dp),
                         ) {
                             AsyncImage(
                                 model = picture.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" },
@@ -546,7 +564,6 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape)
-                                    .border(1.5.dp, accent.copy(alpha = 0.75f), CircleShape)
                                     .clickable { navController.navigate(com.mochyy.mochymusic.etc.profile.ReplayProfileRoute) },
                             )
                         }
@@ -562,6 +579,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                     name.ifBlank { stringResource(R.string.etc_home_listener) },
                                     color = Ink, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.lightSweep(intervalMs = 9_000L, sweepMs = 1_800L, offsetMs = 3_500L, strength = 0.5f),
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
@@ -582,9 +600,9 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth()
                         .height(54.dp)
+                        .songEdge(radius = 27.dp, width = 1.3.dp, glow = 1f, drift = true)
                         .clip(RoundedCornerShape(50))
                         .background(Ink.copy(alpha = 0.06f))
-                        .border(1.dp, Ink.copy(alpha = 0.11f), RoundedCornerShape(50))
                         .clickable { navController.navigateToTab(Screens.Search.route) }
                         .padding(horizontal = 18.dp),
                 ) {
@@ -612,6 +630,11 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
             // REPLAY in-app updates: a quiet card while one waits (never a full-screen prompt)
             item("update", contentType = "update") {
                 com.mochyy.mochymusic.etc.update.UpdateAvailableCard { navController.navigate(com.mochyy.mochymusic.etc.update.UpdateRoute) }
+            }
+
+            // the December recap, only when this phone's listening makes a real one
+            item("recap", contentType = "recap") {
+                Box(Modifier.padding(bottom = 10.dp)) { com.mochyy.mochymusic.etc.recap.RecapHomeCard(navController) }
             }
 
             // 4. Suggested for You
@@ -848,7 +871,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                             Modifier
                                 .width(CardWidth)
                                 .graphicsLayer { scaleX = scale(); scaleY = scale() }
-                                .clickable(interactionSource = source, indication = null) { navController.navigate("library/playlists") },
+                                .clickable(interactionSource = source, indication = null) { createPlaylistOpen = true },
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(CardWidth).clip(RoundedCornerShape(20.dp)).background(CardBg).border(1.dp, Hairline, RoundedCornerShape(20.dp))) {
                                 Image(painterResource(R.drawable.add), null, colorFilter = ColorFilter.tint(accent), modifier = Modifier.size(32.dp))
@@ -1111,15 +1134,20 @@ private fun QuickTile(icon: Int, label: String, value: String, accent: Color, mo
     val (source, scale) = pressScale()
     val pressed by source.collectIsPressedAsState()
     val iconLift by animateFloatAsState(if (pressed) 1.18f else 1f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "tileIcon")
-    val edge by animateColorAsState(if (pressed) accent.copy(alpha = 0.45f) else Hairline, tween(160), label = "tileEdge")
+    val edgeGlow by animateFloatAsState(if (pressed) 1.6f else 0.55f, tween(180), label = "tileEdgeGlow")
+    val songTheme = com.mochyy.mochymusic.etc.theme.LocalSongTheme.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .width(96.dp)
             .graphicsLayer { scaleX = scale(); scaleY = scale() }
+            .songEdge(radius = 18.dp, width = 1.dp, glow = edgeGlow, alpha = 0.5f, drift = true, phase = (label.hashCode() and 0xFF) / 255f)
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.verticalGradient(listOf(Ink.copy(alpha = 0.075f), Ink.copy(alpha = 0.03f))))
-            .border(1.dp, edge, RoundedCornerShape(18.dp))
+            // soft light rising from the bottom edge in the song's colour
+            .drawBehind {
+                drawRect(Brush.radialGradient(listOf(songTheme.value.secondary.copy(alpha = 0.24f), Color.Transparent), center = Offset(size.width / 2f, size.height * 1.05f), radius = size.width * 0.9f))
+            }
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(vertical = 14.dp),
     ) {

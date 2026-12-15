@@ -38,6 +38,9 @@ object EtcBrand {
     const val InstagramHandle = "@etcofficials"
     const val InstagramUrl = "https://www.instagram.com/etcofficials?bqrl=MWw0N3RydTVxemR1Mw=="
 
+    /** the official ETC Labs Discord community (REPLAY updates, announcements, previews, feedback) */
+    const val DiscordInviteUrl = "https://discord.gg/dBdV8BDQQB"
+
     /** a public folder holding replay.png and the status pictures from assets/discord/v1, or null */
     val discordAssetsBase: String? = BuildConfig.ETC_DISCORD_ASSETS_BASE.trimEnd('/').takeIf { it.startsWith("https://") }
 }

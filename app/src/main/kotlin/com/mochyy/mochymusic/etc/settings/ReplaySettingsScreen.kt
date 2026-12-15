@@ -144,6 +144,7 @@ private val Sections = listOf(
     )),
     SettingSection(R.drawable.info, R.string.etc_set_about, listOf(
         SettingRow(R.drawable.update, R.string.etc_update_check, R.string.etc_set_about_sub, com.mochyy.mochymusic.etc.update.UpdateRoute),
+        SettingRow(R.drawable.group, R.string.etc_community_title, R.string.etc_community_row_sub, com.mochyy.mochymusic.etc.settings.CommunityRoute),
     )),
     SettingSection(R.drawable.person, R.string.etc_set_account, listOf(
         SettingRow(R.drawable.person, R.string.etc_set_etc_account, R.string.etc_set_etc_account_sub, com.mochyy.mochymusic.etc.account.EtcAccountRoute),

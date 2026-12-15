@@ -3742,7 +3742,8 @@ class MusicService :
         events: Player.Events,
     ) {
         // REPLAY: the gap's timer may have been held up by a sleeping phone; any player event starts a song that's due
-        if (gapGate.isPending && !player.playWhenReady) startNextAfterGap()
+        val generation = gapGate.currentGeneration
+        if (gapGate.isPending && !player.playWhenReady && generation != null) startNextAfterGap(generation)
         // REPLAY: which song is being heard, and when the last one stopped (TrackGap)
         if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
             if (player.isPlaying) {
@@ -5708,45 +5709,59 @@ class MusicService :
 
     /** starts whatever song is current once [delayMs] have passed; a new song meanwhile is started instead, a stop or a pause cancels it */
     private fun scheduleGapPlay(delayMs: Long) {
+        val previousGeneration = gapGate.currentGeneration
         gapJob?.cancel()
-        gapGate.schedule(android.os.SystemClock.elapsedRealtime(), delayMs)
+        if (previousGeneration != null) releaseGapWakeLock(previousGeneration)
+        val generation = gapGate.schedule(android.os.SystemClock.elapsedRealtime(), delayMs)
+        gapWakeLockOwnership.claim(generation)
         // the player is paused during the silence, so it holds no wake lock of its own: with the screen off the phone
         // could sleep right here and the timer would only fire when something woke it (the bug: the next song shown,
         // never started). The lock is held for the gap plus a margin, and always released.
-        runCatching {
+        try {
             val lock = gapWakeLock ?: powerManager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "replay:trackgap")
                 .apply { setReferenceCounted(false) }.also { gapWakeLock = it }
             lock.acquire(delayMs + 6_000L)
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "Failed to acquire TrackGap wake lock; the playback timer will continue")
+            releaseGapWakeLock(generation)
         }
         gapJob = scope.launch {
             try {
                 delay(delayMs)
-                startNextAfterGap()
+                startNextAfterGap(generation)
             } finally {
-                releaseGapWakeLock()
+                releaseGapWakeLock(generation)
             }
         }
     }
 
     /** starts the waiting song if its gap has passed (called by the timer, and by any player event as a catch-up) */
-    private fun startNextAfterGap() {
-        if (!gapGate.isDue(android.os.SystemClock.elapsedRealtime())) return
-        gapGate.started()
-        if (player.mediaItemCount == 0) return
-        if (player.playbackState == Player.STATE_IDLE) player.prepare()
-        gapResuming = true
-        try { player.play() } finally { gapResuming = false }
+    private fun startNextAfterGap(generation: Long) {
+        gapGate.startIfDue(android.os.SystemClock.elapsedRealtime(), generation) {
+            if (player.mediaItemCount == 0) return@startIfDue
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            gapResuming = true
+            try { player.play() } finally { gapResuming = false }
+        }
     }
 
-    private fun releaseGapWakeLock() {
-        runCatching { gapWakeLock?.takeIf { it.isHeld }?.release() }
+    private val gapWakeLockOwnership = GapWakeLockOwnership()
+
+    private fun releaseGapWakeLock(generation: Long) {
+        try {
+            gapWakeLockOwnership.release(generation) {
+                gapWakeLock?.takeIf { it.isHeld }?.release()
+            }
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "Failed to release TrackGap wake lock")
+        }
     }
 
     /** a pause from the listener (headset, notification) while a song waits: it stays paused */
     fun cancelTrackGap() {
-        gapGate.cancel()
         gapJob?.cancel()
-        releaseGapWakeLock()
+        gapGate.currentGeneration?.let { releaseGapWakeLock(it) }
+        gapGate.cancel()
     }
 
     private fun isNextItemGapless(): Boolean {

@@ -86,6 +86,9 @@ class ListenTogether @Inject constructor(
     private var pendingHostUpdate: Job? = null
     /** player changes during this window are our own sync, not the guest acting */
     @Volatile private var applyingUntil = 0L
+    /** a session starts by itself while "Allow Listen with me" is on and a song plays; once the person ends one, not again this run */
+    @Volatile private var userEnded = false
+    @Volatile private var autoStarting = false
 
     // ---- privacy settings (all off until the person turns them on)
 
@@ -139,6 +142,7 @@ class ListenTogether @Inject constructor(
 
     suspend fun endHosting() = lock.withLock {
         val hosting = mode.value as? ListenMode.Hosting ?: return
+        userEnded = true
         runCatching { repo.end(hosting.session.id) }.onFailure { Timber.tag(Tag).w(it, "end failed") }
         stopLocal()
         _mode.value = ListenMode.Off
@@ -210,6 +214,20 @@ class ListenTogether @Inject constructor(
             }
             is ListenMode.Following -> if (System.currentTimeMillis() > applyingUntil && m.inSync) {
                 scope.launch { guestActed(m) }
+            }
+            // the Allow switch is the host's explicit choice: with it on, a song playing opens the session, so the
+            // Discord status carries "Listen with me" (before, a second manual step was needed, and without it the
+            // only link on the status was YouTube Music)
+            ListenMode.Off -> if (allowInvitations && !userEnded && !autoStarting && signedIn && available) {
+                autoStarting = true
+                scope.launch {
+                    try {
+                        val playing = withContext(Dispatchers.Main) { player?.current()?.playing == true && (player as? ListenTrackSource)?.currentTrack() != null }
+                        if (playing && mode.value == ListenMode.Off) startHosting()
+                    } finally {
+                        autoStarting = false
+                    }
+                }
             }
             else -> Unit
         }

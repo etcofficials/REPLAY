@@ -565,6 +565,16 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.etc.theme.ThemeScreen(navController = navController)
     }
 
+    // REPLAY Community & Support
+    composable(com.mochyy.mochymusic.etc.settings.CommunityRoute) {
+        com.mochyy.mochymusic.etc.settings.CommunityScreen(navController = navController)
+    }
+
+    // REPLAY December recap
+    composable(com.mochyy.mochymusic.etc.recap.RecapRoute) {
+        com.mochyy.mochymusic.etc.recap.RecapScreen(navController = navController)
+    }
+
     // REPLAY in-app updates
     composable(com.mochyy.mochymusic.etc.update.UpdateRoute) {
         com.mochyy.mochymusic.etc.update.UpdateScreen(navController = navController)

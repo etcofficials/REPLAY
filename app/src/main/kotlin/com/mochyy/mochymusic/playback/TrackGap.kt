@@ -42,8 +42,11 @@ class GapGate(private val gapMs: Long = TrackGap.GapMs) {
     private var pending = false
     private var lastEndAtMs = 0L
     private var anyEnd = false
+    private var nextGeneration = 0L
+    private var activeGeneration: Long? = null
 
     /** a song reached its end: false when it's a repeat of the one already being handled (a duplicate callback) */
+    @Synchronized
     fun songEnded(nowMs: Long): Boolean {
         if (pending || (anyEnd && nowMs - lastEndAtMs < DuplicateWindowMs)) return false
         anyEnd = true
@@ -52,27 +55,67 @@ class GapGate(private val gapMs: Long = TrackGap.GapMs) {
     }
 
     /** the next song starts [delayMs] from now (the full gap unless a different hold is given) */
-    fun schedule(nowMs: Long, delayMs: Long = gapMs) {
+    @Synchronized
+    fun schedule(nowMs: Long, delayMs: Long = gapMs): Long {
+        val generation = ++nextGeneration
+        activeGeneration = generation
         pending = true
         dueAtMs = nowMs + delayMs
+        return generation
     }
 
+    @Synchronized
     fun cancel() {
         pending = false
+        activeGeneration = null
     }
 
-    val isPending: Boolean get() = pending
+    val isPending: Boolean
+        @Synchronized get() = pending
 
-    /** the gap has passed and the song hasn't been started yet */
-    fun isDue(nowMs: Long): Boolean = pending && nowMs >= dueAtMs
+    val currentGeneration: Long?
+        @Synchronized get() = activeGeneration
 
-    /** the song was started: nothing is waiting any more */
-    fun started() {
+    /** the gap has passed and the current generation hasn't been started yet */
+    @Synchronized
+    fun isDue(nowMs: Long, generation: Long): Boolean =
+        pending && activeGeneration == generation && nowMs >= dueAtMs
+
+    /** Starts exactly the current due generation while preventing a replacement from racing the callback. */
+    @Synchronized
+    fun startIfDue(nowMs: Long, generation: Long, start: () -> Unit): Boolean {
+        if (!isDue(nowMs, generation)) return false
         pending = false
+        start()
+        return true
     }
+
+    /** Tracks which schedule owns release rights to the shared wake lock. */
+    @Synchronized
+    fun isCurrent(generation: Long): Boolean = activeGeneration == generation
 
     private companion object {
         /** a second end-of-song report this soon after the first is the same song ending, not another */
         const val DuplicateWindowMs = 1_500L
+    }
+}
+
+/**
+ * Prevents cleanup from a cancelled schedule from releasing a wake lock now owned by a newer schedule.
+ */
+class GapWakeLockOwnership {
+    private var ownerGeneration: Long? = null
+
+    @Synchronized
+    fun claim(generation: Long) {
+        ownerGeneration = generation
+    }
+
+    @Synchronized
+    fun release(generation: Long, release: () -> Unit): Boolean {
+        if (ownerGeneration != generation) return false
+        release()
+        ownerGeneration = null
+        return true
     }
 }

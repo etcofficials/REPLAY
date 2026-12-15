@@ -714,7 +714,7 @@
     <string name="etc_listen_not_available">Listen Together isn\'t set up in this build.</string>
     <string name="etc_listen_sign_in">Sign in to your ETC Account to listen together.</string>
     <string name="etc_listen_allow">Allow Listen with me</string>
-    <string name="etc_listen_allow_sub">Off by default. When on, you can start a session and invite people; your Discord status can show a Listen with me button while you play. Turning it off closes every invitation.</string>
+    <string name="etc_listen_allow_sub">Off by default. When on, a listening session opens while you play, and your Discord status shows a Listen with me button that opens REPLAY for your friends. End the session to stop it; turning this off closes every invitation.</string>
     <string name="etc_listen_approval">Ask me before someone joins</string>
     <string name="etc_listen_guest_control">Let listeners pause, seek and skip</string>
     <string name="etc_listen_start">Start a listening session</string>
@@ -805,4 +805,45 @@
     <string name="etc_update_err_signature">This file isn\'t a REPLAY update signed by ETC Labs, so it won\'t be installed.</string>
     <string name="etc_update_err_version">This update isn\'t newer than the REPLAY you have.</string>
     <string name="etc_update_err_interrupted">The download stopped. Try again to carry on from where it was.</string>
+
+    <!-- December recap -->
+    <string name="etc_recap_card">Your December recap so far</string>
+    <string name="etc_recap_card_final">Your December 2026 recap</string>
+    <string name="etc_recap_card_sub">%1$d hours of music · %2$d songs</string>
+    <string name="etc_recap_none">No recap yet</string>
+    <string name="etc_recap_none_sub">A recap needs enough listening to be real: at least %1$d listens, %2$d different songs, %3$d artists, over %4$d days.</string>
+    <string name="etc_recap_intro">%1$s so far</string>
+    <string name="etc_recap_intro_final">That\'s a wrap on %1$s</string>
+    <string name="etc_recap_your_month">YOUR %1$s %2$d</string>
+    <string name="etc_recap_so_far">The month isn\'t over: this updates as you listen.</string>
+    <string name="etc_recap_swipe">Swipe to see it</string>
+    <string name="etc_recap_time_head">You listened for</string>
+    <string name="etc_recap_time_sub">%1$d plays · %2$d different songs · %3$d artists</string>
+    <string name="etc_recap_top_songs">Your top songs</string>
+    <string name="etc_recap_top_artists">Your top artists</string>
+    <string name="etc_recap_activity">Your month, day by day</string>
+    <string name="etc_recap_busiest">Busiest day: %2$s %1$d (%3$d min)</string>
+    <string name="etc_recap_repeated">On repeat</string>
+    <string name="etc_recap_repeated_sub">%1$s · %2$d plays in one day</string>
+    <string name="etc_recap_discovered">%1$d artists you heard for the first time</string>
+    <string name="etc_recap_share_card">Share card</string>
+    <string name="etc_recap_share_all">Share recap</string>
+    <string name="etc_recap_share_head">My REPLAY recap so far: %1$s</string>
+    <string name="etc_recap_share_head_final">My REPLAY recap: %1$s</string>
+    <string name="etc_recap_share_time">%1$dh %2$dm of music, %3$d plays</string>
+
+    <!-- community and support -->
+    <string name="etc_community_title">Community &amp; Support</string>
+    <string name="etc_community_row_sub">Discord, support e-mail and Instagram</string>
+    <string name="etc_community_discord_title">Join our Discord community</string>
+    <string name="etc_community_discord_body">Join the ETC Labs Discord community for REPLAY updates, announcements, new feature previews, community discussions, feedback and fun!</string>
+    <string name="etc_community_discord_action">Join Discord</string>
+    <string name="etc_community_support_title">Contact support</string>
+    <string name="etc_community_support_body">Need help or want to report a problem? Write to us.</string>
+    <string name="etc_community_support_action">Send an e-mail</string>
+    <string name="etc_community_instagram_title">Share feedback on Instagram</string>
+    <string name="etc_community_instagram_body">Tell us what you think, or follow ETC Labs for news.</string>
+    <string name="etc_community_instagram_action">Open Instagram</string>
+    <string name="etc_community_mail_copied">No mail app found. %1$s was copied.</string>
+    <string name="etc_recap_support">Questions or feedback? Community &amp; Support</string>
 </resources>

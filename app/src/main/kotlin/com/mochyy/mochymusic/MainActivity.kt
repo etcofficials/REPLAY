@@ -649,6 +649,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // REPLAY: the one animated palette every glowing surface shares, from the same cover colour read above (no extra
+        // decode or request); without artwork, or with the dynamic theme off, REPLAY's own palette
+        val songTheme = com.mochyy.mochymusic.etc.theme.rememberSongTheme(
+            themeColor.takeIf { enableDynamicTheme && it != selectedThemeColor },
+        )
+
+        androidx.compose.runtime.SideEffect { com.mochyy.mochymusic.etc.theme.ChromeGlow.theme = songTheme }
+
         val replayTokens = com.mochyy.mochymusic.etc.theme.rememberReplayTokens()
         MochyTheme(
             darkTheme = useDarkTheme,
@@ -993,6 +1001,7 @@ class MainActivity : ComponentActivity() {
                     LocalHideAppChrome provides hideAppChrome,
                     LocalDetailAccentColor provides detailAccentColor,
                     LocalArtworkColor provides themeColor,
+                    com.mochyy.mochymusic.etc.theme.LocalSongTheme provides songTheme,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides ShimmerTheme,
