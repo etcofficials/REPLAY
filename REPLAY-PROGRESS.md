@@ -271,3 +271,10 @@ Reported from a real phone. Root causes were found in the source; no phone or Lo
   42/42, 44/44, 11/11.
 - **Published:** GitHub android-v1.4.0 (Latest) and ETC LAB.
 - **No device testing** (owner's instruction).
+
+## REPLAY 1.4.1 (15 Dec 2026): auto-advance fix. See reports/RELEASE-1.4.1-REPORT.md
+- Cause: the paused 2 s gap let a locked phone sleep, so the start timer didn't fire. Fixed with a wake lock, a
+  sleep-proof GapGate, a catch-up on player events and duplicate protection.
+- Published as the stable release android-v1.4.1 with replay-update.json; 1.4.0 users are offered it in-app (checked
+  against the live metadata); ETC LAB updated.
+- No device testing (none connected). Open: device verification of the fix and of the full in-app update.
