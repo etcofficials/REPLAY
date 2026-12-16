@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "com.etclabs.replay"
-version = "1.0.0"
+version = "1.1.0"
 
 dependencies {
     implementation(compose.desktop.currentOs)

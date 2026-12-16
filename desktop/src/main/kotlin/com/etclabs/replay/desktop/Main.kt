@@ -9,6 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +48,11 @@ fun main() = application {
     LaunchedEffect(Unit) { if (Account.session.value != null) Library.sync() }
 
     Window(
-        onCloseRequest = { Player.shutdown(); exitApplication() },
+        onCloseRequest = {
+            // a session this PC hosts or follows is ended or left on the way out (at most 2 s), so friends aren't left waiting
+            kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(2_000) { com.etclabs.replay.desktop.data.ListenTogether.stop() } }
+            Player.shutdown(); exitApplication()
+        },
         state = windowState,
         title = "REPLAY",
         icon = androidx.compose.ui.res.painterResource("replay.png"),
@@ -70,7 +78,22 @@ fun main() = application {
         window.minimumSize = java.awt.Dimension(960, 620)
         CompositionLocalProvider(LocalTokens provides tokens) {
             MaterialTheme(colorScheme = tokens.colorScheme()) {
-                AppShell(state)
+                val session by Account.session.collectAsState()
+                if (com.etclabs.replay.desktop.data.Cloud.configured && !state.guestChosen && com.etclabs.replay.desktop.ui.welcomeNeeded(session != null)) {
+                    com.etclabs.replay.desktop.ui.WelcomeScreen(state)
+                } else {
+                    AppShell(state)
+                    // the update pop-up: checked at start, shown at most once per run, never interrupting the music
+                    com.etclabs.replay.desktop.ui.UpdatePrompt(onInstallNow = { Player.shutdown(); exitApplication() })
+                }
+                if (state.pendingCodes.isNotEmpty()) {
+                    androidx.compose.ui.window.DialogWindow(onCloseRequest = {}, title = "REPLAY: your recovery codes", resizable = false,
+                        state = androidx.compose.ui.window.rememberDialogState(size = DpSize(480.dp, 380.dp))) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(tokens.background).padding(16.dp)) {
+                            com.etclabs.replay.desktop.ui.RecoveryCodes(state.pendingCodes) { state.pendingCodes = emptyList() }
+                        }
+                    }
+                }
             }
         }
     }

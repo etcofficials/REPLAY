@@ -57,7 +57,7 @@ enum class Page(val label: String, val glyph: String) {
     Home("Home", "⌂"), Search("Search", "⌕"), Library("Your Library", "▤"), Liked("Liked Songs", "♥"),
     Playlists("Playlists", "≡"), Albums("Albums", "◉"), Artists("Artists", "☺"), Recent("Recently Played", "↺"),
     Downloads("Downloads", "↓"), Blend("Blend", "◐"), ListenTogether("Listen Together", "⇄"), Profile("Profile", "◎"), Settings("Settings", "⚙"),
-    PlaylistDetail("Playlist", "≡"), BlendDetail("Blend", "◐"), Mix("Mix", "♪")
+    PlaylistDetail("Playlist", "≡"), BlendDetail("Blend", "◐"), Mix("Mix", "♪"), Recap("December Recap", "★")
 }
 
 enum class Panel { Queue, Lyrics }
@@ -73,6 +73,10 @@ class AppState {
     var mixTitle by mutableStateOf("")
     var mixSongs by mutableStateOf<List<com.etclabs.replay.desktop.data.Song>>(emptyList())
     var onTheme: (ThemeName) -> Unit = {}
+    /** recovery codes from a new account, shown until the person says they've saved them (registering signs in at once) */
+    var pendingCodes by mutableStateOf<List<String>>(emptyList())
+    /** chose "Continue without an account" on the welcome screen in this run */
+    var guestChosen by mutableStateOf(false)
     private val back = ArrayDeque<Page>()
 
     fun go(p: Page) {
@@ -103,10 +107,11 @@ fun AppShell(state: AppState) {
                         Page.Artists -> SavedPage("Artists", albums = false)
                         Page.Recent -> RecentPage()
                         Page.Downloads -> NotYetPage("Downloads", "Downloading for offline listening isn't in REPLAY for Windows yet. Songs stream while you listen; on Android, downloads work as before.")
-                        Page.ListenTogether -> NotYetPage("Listen Together", "Listening in sync with friends isn't in REPLAY for Windows yet. Blend, the shared playlist made from your tastes, is here and works with Android.")
+                        Page.ListenTogether -> ListenPage(state)
                         Page.Blend -> BlendHomePage(state)
                         Page.BlendDetail -> BlendDetailPage(state)
                         Page.Mix -> MixPage(state)
+                        Page.Recap -> RecapPage(state)
                         Page.Profile -> ProfilePage(state)
                         Page.Settings -> SettingsPage(state)
                     }

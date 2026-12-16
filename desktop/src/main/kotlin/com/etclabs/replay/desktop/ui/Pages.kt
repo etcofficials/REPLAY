@@ -143,6 +143,38 @@ fun HomePage(state: AppState) {
             QuickTile("↺", "History", "Recently") { state.go(Page.Recent) }
             QuickTile("◐", "Blend", "With friends") { state.go(Page.Blend) }
         }
+        // the December recap, only when this account's real listening makes one
+        val recap = remember(history) { com.etclabs.replay.desktop.data.Recap.compute(history) }
+        if (recap != null) {
+            Spacer(Modifier.height(14.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.width(520.dp).clip(RoundedCornerShape(18.dp))
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(t.accent.copy(alpha = 0.35f), t.card)))
+                    .border(1.dp, t.border, RoundedCornerShape(18.dp)).pointerHoverIcon(PointerIcon.Hand).clickable { state.go(Page.Recap) }.padding(18.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (recap.isFinal) "Your December 2026 recap" else "Your December recap so far", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("${recap.totalMinutes / 60} hours of music · ${recap.songs} songs", color = t.inkSoft, fontSize = 13.sp)
+                }
+                Text("›", color = t.ink, fontSize = 26.sp)
+            }
+        }
+        // suggestions from this account's own listening (made when Home opens, kept six hours)
+        val recs by androidx.compose.runtime.produceState<List<com.etclabs.replay.desktop.data.RecRow>?>(null, history.size / 20) {
+            value = runCatching { com.etclabs.replay.desktop.data.Recommend.rows() }.getOrDefault(emptyList())
+        }
+        if (recs == null && history.isNotEmpty()) {
+            SectionTitle("Suggested for you")
+            EmptyNote("Finding songs that fit your listening…")
+        } else {
+            recs.orEmpty().forEach { row ->
+                SectionTitle(row.title)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(row.songs) { i, s -> TileCard(s.title, s.artist, s.thumbnail, 168.dp) { Player.play(row.songs, i) } }
+                }
+            }
+        }
         if (daylist.isNotEmpty()) {
             SectionTitle("Daylist")
             Row(
@@ -441,7 +473,7 @@ fun ProfilePage(state: AppState) {
 }
 
 @Composable
-private fun Stat(value: String, label: String) {
+internal fun Stat(value: String, label: String) {
     val t = LocalTokens.current
     Column(Modifier.width(180.dp).clip(RoundedCornerShape(16.dp)).background(t.card).padding(18.dp)) {
         Text(value, color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -507,6 +539,8 @@ fun SettingsPage(state: AppState) {
             "Space" to "Play / pause", "Ctrl + → / ←" to "Next / previous", "Ctrl + ↑ / ↓" to "Volume", "Ctrl + F" to "Search",
             "Ctrl + L" to "Lyrics", "Ctrl + Q" to "Queue", "Ctrl + S" to "Shuffle", "Ctrl + R" to "Repeat", "Ctrl + B" to "Collapse sidebar", "Esc" to "Close the side panel",
         ).forEach { (k, v) -> Row { Text(k, color = t.ink, fontSize = 13.sp, modifier = Modifier.width(150.dp)); Text(v, color = t.inkSoft, fontSize = 13.sp) } }
+        SectionTitle("Updates")
+        UpdateSettings()
         SectionTitle("About")
         Text("REPLAY for Windows ${BuildConfig.VERSION} by ETC Labs. Your music. Your moment.", color = t.ink, fontSize = 14.sp)
         Text("Contact: etcofficials28@gmail.com  ·  Instagram @etcofficials", color = t.inkSoft, fontSize = 13.sp)
@@ -516,7 +550,7 @@ fun SettingsPage(state: AppState) {
 }
 
 @Composable
-private fun AccountForms(state: AppState, onCodes: (List<String>) -> Unit) {
+internal fun AccountForms(state: AppState, onCodes: (List<String>) -> Unit) {
     val t = LocalTokens.current
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(0) } // 0 sign in, 1 create, 2 recover
@@ -554,7 +588,7 @@ private fun AccountForms(state: AppState, onCodes: (List<String>) -> Unit) {
 }
 
 @Composable
-private fun RecoveryCodes(codes: List<String>, onSaved: () -> Unit) {
+internal fun RecoveryCodes(codes: List<String>, onSaved: () -> Unit) {
     val t = LocalTokens.current
     Spacer(Modifier.height(12.dp))
     Column(Modifier.width(420.dp).clip(RoundedCornerShape(14.dp)).background(t.card).border(1.dp, t.accent, RoundedCornerShape(14.dp)).padding(16.dp)) {
