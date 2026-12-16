@@ -32,8 +32,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The update pop-up, shown on Home when REPLAY opens and a newer release is waiting: the version you have and the new
- * one, the size, a short "what's new", and two choices. It appears at most once per run of the app, never while a reminder
- * is waiting (24 hours), never when the installed version is current, and it never touches playback. "Update now" starts
+ * one, the size, a short "what's new", and two choices. It appears at most once per launch of the app ("Remind me later"
+ * waits for the next launch), never when the installed version is current, and it never touches playback. "Update now" starts
  * the same checked download as the update page (official release, SHA-256, signing key) and opens that page for progress
  * and the Android installer; nothing is installed without Android's own confirmation.
  */
@@ -51,7 +51,7 @@ fun UpdatePrompt(onOpenUpdates: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     // decided once, when the release first becomes known: a later state change (downloading) must not reopen or close it
     LaunchedEffect(release?.versionCode) {
-        if (release != null && ReplayUpdates.shouldPrompt(app, release)) {
+        if (release != null && ReplayUpdates.shouldPrompt(release)) {
             ReplayUpdates.promptedThisSession = true
             shown = true
         }
@@ -61,7 +61,7 @@ fun UpdatePrompt(onOpenUpdates: () -> Unit) {
 
     val sizeMb = if (offered.apkSize > 0) String.format(java.util.Locale.US, "%.1f MB", offered.apkSize / 1_048_576.0) else null
     AlertDialog(
-        onDismissRequest = { ReplayUpdates.remindLater(app, offered); shown = false },
+        onDismissRequest = { ReplayUpdates.remindLater(); shown = false },
         containerColor = theme.card,
         title = { Text(stringResource(R.string.etc_update_popup_title, offered.versionName), color = theme.ink, fontWeight = FontWeight.SemiBold) },
         text = {
@@ -90,7 +90,7 @@ fun UpdatePrompt(onOpenUpdates: () -> Unit) {
             }) { Text(stringResource(R.string.etc_update_popup_now), color = theme.accent) }
         },
         dismissButton = {
-            TextButton(onClick = { ReplayUpdates.remindLater(app, offered); shown = false }) {
+            TextButton(onClick = { ReplayUpdates.remindLater(); shown = false }) {
                 Text(stringResource(R.string.etc_update_popup_later), color = theme.inkSoft)
             }
         },

@@ -6658,6 +6658,10 @@ class MusicService :
         }
 
         override fun crossmixBlocker(hasCustomTransition: Boolean): String? {
+            // REPLAY: every route into the director asks here (a seek, a settings or playlist change, the next mix planned
+            // after one ends), not only scheduleCrossfade; without this a seek armed a hand-over that showed the next song
+            // early while the old one faded out on a second player (TrackGap)
+            if (StrictTrackGaps) return "REPLAY plays songs one at a time with a two-second gap"
             when {
                 isCrossfading -> return "A plain crossfade is running"
                 player.repeatMode == REPEAT_MODE_ONE -> return "Repeat one plays the song straight round"

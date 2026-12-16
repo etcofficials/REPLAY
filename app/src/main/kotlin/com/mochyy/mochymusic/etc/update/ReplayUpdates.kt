@@ -67,8 +67,8 @@ enum class ReleaseProblem { WrongPackage, NotNewer, TooNewForAndroid, UntrustedU
  * 3. the APK itself: its package, signing certificate (ApkVerifier) and version code.
  * Android then asks the person to confirm the update, as it always must; nothing installs silently.
  *
- * Lightweight: one check at start-up at most every 12 hours (the metadata is cached), a manual check in Settings, no
- * background service; downloads resume where they stopped.
+ * Lightweight: exactly one check each time REPLAY is launched (returning to it from another app is the same launch),
+ * a manual check in Settings, no background service or polling; downloads resume where they stopped.
  */
 object ReplayUpdates {
     const val Owner = "etcofficials"
@@ -77,7 +77,12 @@ object ReplayUpdates {
     private const val ReleasesApi = "https://api.github.com/repos/$Owner/$Repo/releases?per_page=20"
     private const val DownloadPrefix = "https://github.com/$Owner/$Repo/releases/download/"
     private const val Prefs = "etc_updates"
-    private const val CheckEveryMs = 12 * 3_600_000L
+
+    // one automatic check per launch: the process is the launch, so coming back from another app doesn't ask again
+    private val launchChecked = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** true for the first automatic check of this launch only (Home recomposing or being navigated back to asks again) */
+    internal fun claimLaunchCheck(): Boolean = launchChecked.compareAndSet(false, true)
 
     sealed interface State {
         data object Idle : State
@@ -148,14 +153,9 @@ object ReplayUpdates {
 
     // ---- checking
 
-    /** checks for an update; at start-up ([force] false) at most every 12 hours, from the cached answer in between */
+    /** checks for an update: [force] (Settings) always asks; otherwise only the first call of this launch does, later ones return what it found */
     suspend fun check(context: Context, force: Boolean): State = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
-        val last = prefs.getLong("checked_at", 0L)
-        if (!force && System.currentTimeMillis() - last < CheckEveryMs) {
-            cached(context)?.let { return@withContext offer(context, it) }
-            return@withContext State.UpToDate.also { if (_state.value is State.Idle) _state.value = it }
-        }
+        if (!force && !claimLaunchCheck()) return@withContext _state.value
         _state.value = State.Checking
         val result = runCatching { fetchCandidates() }
         result.exceptionOrNull()?.let { e ->
@@ -165,7 +165,6 @@ object ReplayUpdates {
         val candidates = result.getOrThrow()
         val installedCert = runCatching { ApkVerifier.installedSigningDigestHex(context) }.getOrNull()
         val picked = pickRelease(candidates, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT, installedCert, context.packageName, betaChannel(context))
-        prefs.edit().putLong("checked_at", System.currentTimeMillis()).putString("cached", picked?.let { toJson(it) }).apply()
         offer(context, picked)
     }
 
@@ -177,9 +176,6 @@ object ReplayUpdates {
         _state.value = state
         return state
     }
-
-    private fun cached(context: Context): ReplayRelease? =
-        context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).getString("cached", null)?.let { fromJson(it) }
 
     private fun fetchCandidates(): List<ReplayRelease> {
         val releases = JSONArray(httpText(ReleasesApi))
@@ -204,32 +200,19 @@ object ReplayUpdates {
     /** the pop-up has been offered once in this run of the app; "Remind me later" and a dismissal both set it */
     @Volatile var promptedThisSession = false
 
-    /** "Remind me later": the pop-up and the Home mark wait a day (24 hours), and the pop-up doesn't return this session */
-    fun remindLater(context: Context, release: ReplayRelease) {
+    /** "Remind me later": the pop-up doesn't return during this launch; the next launch checks again and offers it again */
+    fun remindLater() {
         promptedThisSession = true
-        snooze(context, release, days = 1)
     }
 
-    /** whether the pop-up should appear now: a real newer release, not offered yet this session, not waiting on a reminder */
-    fun shouldPrompt(context: Context, release: ReplayRelease): Boolean =
-        !promptedThisSession && release.versionCode > BuildConfig.VERSION_CODE && !isSnoozed(context, release)
-
-    fun snooze(context: Context, release: ReplayRelease, days: Int = 3) {
-        context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit()
-            .putInt("snoozed_code", release.versionCode)
-            .putLong("snoozed_until", System.currentTimeMillis() + days * 86_400_000L).apply()
-    }
-
-    /** the subtle "update available" mark on Home waits while the person asked to be reminded later */
-    fun isSnoozed(context: Context, release: ReplayRelease): Boolean {
-        val p = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
-        return p.getInt("snoozed_code", -1) == release.versionCode && System.currentTimeMillis() < p.getLong("snoozed_until", 0L)
-    }
+    /** whether the pop-up should appear now: a real newer release, not offered yet during this launch */
+    fun shouldPrompt(release: ReplayRelease): Boolean =
+        !promptedThisSession && release.versionCode > BuildConfig.VERSION_CODE
 
     fun betaChannel(context: Context): Boolean = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).getBoolean("beta", false)
 
     fun setBetaChannel(context: Context, on: Boolean) {
-        context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit().putBoolean("beta", on).remove("checked_at").apply()
+        context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit().putBoolean("beta", on).apply()
     }
 
     // ---- downloading
@@ -405,15 +388,6 @@ object ReplayUpdates {
         if (!isOfficialDownload(url)) throw SecurityException("not an official REPLAY download")
         return ApkVerifier.openVerifiedConnection(url, rangeFrom = from)
     }
-
-    private fun toJson(r: ReplayRelease) = JSONObject()
-        .put("versionCode", r.versionCode).put("versionName", r.versionName).put("channel", r.channel).put("title", r.title)
-        .put("notes", r.notes).put("minSdk", r.minSdk).put("publishedAt", r.publishedAt).put("packageName", r.packageName)
-        .put("signingCertSha256", r.signingCertSha256).put("tag", r.tag).put("critical", r.critical)
-        .put("apk", JSONObject().put("name", r.apkName).put("url", r.apkUrl).put("size", r.apkSize).put("sha256", r.sha256))
-        .toString()
-
-    private fun fromJson(text: String): ReplayRelease? = runCatching { parseMetadata(text, JSONObject(text).optString("tag")) }.getOrNull()
 
     private const val Tag = "ReplayUpdates"
 }

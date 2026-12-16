@@ -147,7 +147,7 @@ fun UpdateScreen(navController: NavController) {
                         }
                         else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Pill(stringResource(R.string.etc_update_now), { downloadJob = scope.launch { ReplayUpdates.download(app, release) } }, modifier = Modifier.fillMaxWidth())
-                            Pill(stringResource(R.string.etc_update_later), { ReplayUpdates.snooze(app, release); navController.navigateUp() }, modifier = Modifier.fillMaxWidth(), primary = false)
+                            Pill(stringResource(R.string.etc_update_later), { ReplayUpdates.remindLater(); navController.navigateUp() }, modifier = Modifier.fillMaxWidth(), primary = false)
                         }
                     }
                 }
@@ -169,7 +169,7 @@ fun UpdateScreen(navController: NavController) {
     }
 }
 
-/** the subtle mark on Home while an update waits (not while the person asked to be reminded later) */
+/** the subtle mark on Home while an update waits; it also makes this launch's one update check */
 @Composable
 fun UpdateAvailableCard(onOpen: () -> Unit) {
     val app = LocalContext.current.applicationContext
@@ -186,7 +186,6 @@ fun UpdateAvailableCard(onOpen: () -> Unit) {
         is ReplayUpdates.State.ReadyToInstall -> s.release
         else -> null
     } ?: return
-    if (ReplayUpdates.isSnoozed(app, release)) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(theme.card).clickable(onClick = onOpen).padding(14.dp),
