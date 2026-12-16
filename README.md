@@ -1,268 +1,140 @@
 <div align="center">
 
-<img src="assets/icon.png" width="96" alt="REPLAY icon"/>
+<img src="assets/icon.png" width="112" alt="REPLAY icon">
 
 # REPLAY
 
-**Your music. Your moment.**  
-A free, open source music player for Android, by ETC Labs.
+**by ETC LABS**
 
-<sub>Based on <a href="https://github.com/realidkroo/mochy-music">Mochy Music</a> by realidkroo, and kept under the same GPL-3.0 licence.</sub>
+Your music. Your moment.
+
+[Download for Android](https://github.com/etcofficials/REPLAY/releases/download/android-v1.6.1/REPLAY-final.apk) ·
+[Download for Windows](https://github.com/etcofficials/REPLAY/releases/download/windows-v1.2.0/REPLAY-1.2.0-windows-x64-setup.exe) ·
+[Product page](https://etcofficials.github.io/ETC-LABS/software/replay/) ·
+[Discord](https://discord.gg/dBdV8BDQQB)
 
 </div>
 
-> [!NOTE]
-> REPLAY started life as a fork of **Mochy Music** by [realidkroo](https://github.com/realidkroo/mochy-music).
-> Everything Mochy can do, REPLAY can do: same player, same look, same `.mochypck` module system.
-> What ETC Labs changed is listed in [NOTICE](NOTICE) and [docs/etc/](docs/etc/README.md).
-> Please send REPLAY issues to ETC Labs, not to the Mochy project.
-
-### REPLAY at a glance
-
-- **App id:** `com.etclabs.replay`, so it installs next to Mochy instead of over it.
-- **Coming from Mochy?** Export your library in Mochy (Settings, Storage, *Moving to a new phone?*), then pick
-  *Import Mochy Backup* on REPLAY's first screen. See [docs/etc/MIGRATION.md](docs/etc/MIGRATION.md).
-- **REPLAY Account and REPLAY Cloud** are optional: Google sign-in and a private copy of your playlists, likes,
-  history and settings for your other devices. Music plays without them. See [docs/etc/CLOUD.md](docs/etc/CLOUD.md).
-- **Build it:** [docs/etc/BUILD.md](docs/etc/BUILD.md). Discord status setup: [docs/etc/DISCORD.md](docs/etc/DISCORD.md).
-
 ---
 
-## The original Mochy Music README
+REPLAY is a music streaming and discovery app for Android and Windows, made by ETC LABS. It finds you music worth
+hearing next, keeps your library the same on your phone and your PC, and lets you listen together with friends, in
+sync, from anywhere.
 
-<sub>Kept as it was. The download links, Discord and issue tracker below are Mochy's own.</sub>
+It is free, has no ads, and is built to run smoothly on everyday phones and older computers.
 
-<img width="1799" height="927" alt="Frame 420" src="https://github.com/user-attachments/assets/27c15815-ac02-4785-99b8-9dc9d7ffd4a2" />
-
-<div align="center">
-
-  <sub>What is Mochy Music? its a sleek modern cool music player for android, open source, packed with features and doesn’t collect ur data >_< !! oh and, still in beta! so please expect some bug :)</sub>
-  <br/>
 <p align="center">
-<a href="https://trendshift.io/repositories/305501?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-305501" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/305501" alt="realidkroo%2FMochy-Music | Trendshift" width="250" height="55"/>
-</a>
-
-<br/>
-<p align="center">
-
-<a href="https://github.com/realidkroo/mochy-music/releases">
-    <img src="https://shieldcn.dev/github/downloads/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=fab387" alt="Downloads">
-</a>
-  <a href="https://github.com/realidkroo/mochy-music/stargazers">
-    <img src="https://shieldcn.dev/github/stars/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=f9e2af" alt="Stars">
-  </a>
-  <a href="https://github.com/realidkroo/mochy-music/network/members">
-    <img src="https://shieldcn.dev/github/forks/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=89b4fa" alt="Forks">
-      <a href="https://github.com/realidkroo/mochy-music/releases">
-    <img src="https://shieldcn.dev/badge/Android-8.0%2B-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logo=android&logoColor=94e2d5" alt="Android 8.0+">
-  </a>
-  <a href="https://github.com/realidkroo/mochy-music/releases/latest">
-    <img src="https://shieldcn.dev/github/release/realidkroo/mochy-music.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=cba6f7" alt="Release">
-  </a>
-  <a href="https://www.figma.com/board/NWTElXRZ21LaaJotjuOe8D/Untitled?node-id=0-1&t=bMsq80RJXYybjXsh-1">
-    <img src="https://shieldcn.dev/badge/Roadmap-View-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logoColor=b4befe" alt="Roadmap">
-  </a>
-  <a href="https://discord.gg/4DAafDMxZb">
-  <img src="https://shieldcn.dev/badge/Discord-Join%20Server-313244.svg?mode=dark&radius=999&font=geist&split=true&height=28&fontSize=13&labelColor=1e1e2e&labelTextColor=ffffff&color=313244&valueColor=ffffff&logo=discord&logoColor=b4befe" alt="Mochy's Bar">
-</a>
-
-</a>
+  <img src="assets/screenshots/android-home.jpg" width="200" alt="REPLAY Home on Android">
+  <img src="assets/screenshots/android-player.jpg" width="200" alt="Now Playing">
+  <img src="assets/screenshots/android-lyrics.jpg" width="200" alt="Synced lyrics">
+  <img src="assets/screenshots/android-recap.jpg" width="200" alt="December Recap">
 </p>
-</div>
 
+## What REPLAY does
 
-> [!WARNING]
-> Mochy is still in beta, expect some bugs! Reporting them helps a lot.
+**Discover.** Home opens on music picked for you: *Suggested for You* (each pick says why it's there), New Releases,
+Trending, your recent listening, and mixes made from what you actually play. Super Mix brings your favourites and new
+finds together, the Daylist changes with the time of day, and genre and mood mixes cover the rest. Type a few words
+and REPLAY makes a mix from them, ranked to your taste.
 
-> [!WARNING]
-> Only download from here or [Mochy web](https://mochy.fun) if you are visiting or from [Mochy.app-inpersonator](https://mochy.app) **This is not our site!!! if you are the owner please contact me, that just blatant mispersonating.. We DONT provide Flac/Hi res sources OFFICIALLY!**
+**Keep listening.** When a queue runs out, REPLAY Intelligence keeps going with songs that fit the session you're in,
+leaving out what you said you don't want. While a song plays, Up Next shows songs recommended for it, ready to play
+now or add to the queue.
 
-**Full documentation:** [mochy.fun/wiki](https://mochy.fun/wiki/),
+**Your library.** Liked songs, playlists you can create, rename and reorder, albums and artists you save, and a full
+listening history. A December Recap tells the story of your month from your real listening.
 
----
+**Together.** *Listen Along* lets friends join what you're playing, in sync, on their own phone or PC; an invitation
+is a short code or a link. *Blend* makes one shared playlist from several people's tastes. Your Discord status shows
+what you're listening to.
 
-## Hhhh-how to install? :3
+**One account, two devices.** Sign in with an ETC Account and your likes, playlists, history and Blends follow you
+between Android and Windows. Without an account, everything still works on the device.
 
-1. On your phone, open the [latest release](https://github.com/realidkroo/mochy-music/releases/latest).
-2. Download the `.apk` that matches your phone. If you are not sure, pick **arm64**, that is almost every phone from the last 8 years. The **universal** one works everywhere but is bigger.
-3. Open the downloaded file. Android will ask you to allow installs from your browser or file manager, say yes (you can turn it off again after).
-4. Open Mochy. It walks you through a username, importing (you can skip it) and a blur check. No account needed to start listening.
+**Made for listening.** Synced lyrics that light up word by word, colours taken from the song's artwork, a steady
+two-second pause between songs so one never runs into the next, and updates that arrive inside the app.
 
-Updating works the same way: install the new apk over the old one and your library stays. Mochy also tells you inside the app when there is a new one.
+## Downloads
 
-| Build | Use it when |
-|---|---|
-| **arm64** | Almost every phone. Pick this one. |
-| **Universal** | You are not sure, or you use an emulator. Bigger. |
-| **F-Droid flavor** | You want no self-update permission and no Play Services. |
+| Platform | Version | Download |
+|---|---|---|
+| Android 7.0 or newer (64-bit) | 1.6.1 | [REPLAY-final.apk](https://github.com/etcofficials/REPLAY/releases/download/android-v1.6.1/REPLAY-final.apk) |
+| Windows 10 or 11 (64-bit) | 1.2.0 | [REPLAY-1.2.0-windows-x64-setup.exe](https://github.com/etcofficials/REPLAY/releases/download/windows-v1.2.0/REPLAY-1.2.0-windows-x64-setup.exe) |
 
-> [!TIP]
-> Only download Mochy from the releases page of this repo. A random mediafire or telegram link could be a modified app, and then your logins would not be safe, pls avoid those.
+Every file is attached to a [GitHub release](https://github.com/etcofficials/REPLAY/releases) with its SHA-256
+checksum. Once REPLAY is installed, it tells you when a new version is out and updates after you agree.
 
-> [!NOTE]
-> Mochy officially supports Android 8.0 and newer. Android 7 works unofficially.
+## Android
 
----
+1. Download `REPLAY-final.apk` on your phone.
+2. Open it. If Android asks, allow installing apps from your browser or file manager.
+3. Open REPLAY, then sign in or continue without an account.
 
-## Some Prview
+Requires Android 7.0 or newer on a 64-bit (arm64-v8a) phone, and an internet connection for streaming.
 
-<img width="1799" height="927" alt="Frame 289" src="https://github.com/user-attachments/assets/c4c122ed-b86c-44e4-a618-417f5287bc98" />
-<img width="1799" height="927" alt="Frame 287" src="https://github.com/user-attachments/assets/186be8ac-ff3e-4e2a-ab7e-ae80bc9da7e7" />
-<img width="1799" height="927" alt="Frame 290" src="https://github.com/user-attachments/assets/c394603c-7aa7-4d78-8688-38a6c6e42232" />
-<img width="1799" height="927" alt="Frame 288" src="https://github.com/user-attachments/assets/06f5c13a-b8f1-4ecf-85aa-b17d020db5c8" />
-<img width="1799" height="927" alt="Frame 331" src="https://github.com/user-attachments/assets/71c5ee7e-75c1-479f-8075-039bab4f7fe7" />
-<img width="1799" height="927" alt="Frame 332" src="https://github.com/user-attachments/assets/e8c2084f-68ec-4959-a881-03a3b93df292" />
-<img width="1799" height="927" alt="Frame 333" src="https://github.com/user-attachments/assets/50580702-6bc9-4204-8665-b7d6c6390f78" />
+<p align="center">
+  <img src="assets/screenshots/android-search.jpg" width="200" alt="Search and moods">
+  <img src="assets/screenshots/android-ai-playlists.jpg" width="200" alt="AI playlists and moods">
+  <img src="assets/screenshots/android-home-colours.jpg" width="200" alt="Home in the playing song's colours">
+  <img src="assets/screenshots/android-settings.jpg" width="200" alt="Settings">
+</p>
 
-——-
+## Windows
 
-# FAQ
+1. Download `REPLAY-1.2.0-windows-x64-setup.exe`.
+2. Run it. REPLAY installs for your Windows account only, without administrator rights.
+3. Open REPLAY from the Start menu, then sign in or continue without an account.
 
-**Q: Is it safe to log in? (read this before signing in)**
+Requires Windows 10 or 11 (64-bit) and about 400 MB of free memory while running. At rest it uses almost no CPU, even
+on older processors. Your data lives in `%APPDATA%\REPLAY` and is kept across updates.
 
-A: You never have to log in to use this thing btw. Search, play, lyrics and downloads work without an account. Signing in is only for syncing your YouTube Music library, importing playlists from Spotify / Apple Music / Tidal, and Discord status.
+<p align="center">
+  <img src="assets/screenshots/windows-home.jpg" width="820" alt="REPLAY on Windows">
+</p>
 
-**How the sign-in works**
-- Mochy opens the real login page of the service (for example accounts.google.com or open.spotify.com) inside the app. You type your password into **their** page, not into a Mochy form.
-- After you log in, the app keeps the session token or cookie that the service gives out, so you stay signed in. Your password is not what gets saved.
-- That session stays on your phone, in the app's private storage. Mochy has no account system of its own and does not run a server that collects logins.
-- The tokens are meant to be used only to talk to the service you signed in to (for example Spotify's own site to read your playlists).
-- The app is open source under GPL-3.0 so you do not have to take my word for it, you can always read exactly what it does with them :)
+## Release history
 
-**Q: Pls add liquid glass**
+| Version | Date | Highlights |
+|---|---|---|
+| Android 1.6.1 | 16 Dec 2026 | Next/Skip always starts the next song; New Releases fixed for existing accounts |
+| Android 1.6.0 | 16 Dec 2026 | Update pop-up, recommendations while you listen, Recap rebuilt as a story |
+| Windows 1.2.0 | 16 Dec 2026 | Edit playlists; saved albums and artists open their songs |
+| Windows 1.1.0 | 16 Dec 2026 | Welcome screen, automatic updates, Listen Along, suggestions, Recap |
+| Android 1.5.1 | 16 Dec 2026 | Much lighter on the battery at rest; Listen Along and Discord fixes |
+| Android 1.5.0 | 16 Dec 2026 | New Home, song colours, Create playlist, December Recap |
 
-A: Not in the app itself, but it is possible as a module. See the [Liquid Glass example](https://mochy.fun/wiki/#modules-interface-example).
+Full notes for every version are on the [releases page](https://github.com/etcofficials/REPLAY/releases).
 
-**Q: Monochrome/flac stream doesnt work**
+## Known limitations
 
-A: The server is down, it's on their side, not ours. Use other available sources, and join our discord.
+- Windows doesn't download songs for offline listening yet; Android does.
+- ETC Accounts use a username and password; there is no Google sign-in.
+- The Windows installer isn't code-signed yet, so Windows SmartScreen may ask before the first install.
+- Discord shows the *Listen with me* button in its desktop app; Discord's phone app doesn't show status buttons.
+- REPLAY streams from public music catalogues. When a catalogue has a problem, a section can be empty for a while
+  and offers *Try again*.
 
-**Q: App too laggy, how to fix?**
+## Support and community
 
-A: Turning blur off, or setting it to low, helps a lot.
-
-**Q: Animation is too slow, can you speed it up?**
-
-A: You can speed it up on the customise page.
-
-**Q: Can you add less spacing for the player?**
-
-A: You can customise it yourself.
-
-**Q: Official Desktop app?**
-
-A: Later.
-
-**Q: Can I contribute?**
-
-A: Ofc! See [Contributing](#contributing).
-
-**Q: I hate this app, I dont want to use it**
-
-A: Nobody is forcing you to use this.
-
----
-
-## How to build it yourself
-
-You only need this if you want to change the code. If you just want to use the app, use the install steps above. The same guide with more detail is in the [wiki](https://mochy.fun/wiki/#build).
-
-### What you need
-
-- A Mac, Linux or Windows computer with a screen
-- [Android Studio](https://developer.android.com/studio) (latest stable). It brings JDK 21 and the Android SDK with it
-- Android SDK 36 and NDK `27.0.12077973`. Android Studio offers to download both the first time you open the project
-- About 10 GB free disk space, the first build downloads a lottt
-- A phone with USB debugging on, or an emulator
-
-### Steps
-
-```bash
-git clone https://github.com/realidkroo/mochy-music.git
-cd mochy-music
-```
-
-1. Open the folder in Android Studio once and let it finish syncing. This also creates `local.properties` with your SDK path.
-2. Build and install on your connected phone:
-   ```bash
-   ./build.sh --debug -i
-   ```
-   First build takes a while, the next ones are much faster.
-3. Or build the apk only and install it by hand. The apk lands in `apk-generated/`:
-   ```bash
-   ./build.sh --debug
-   adb install -r apk-generated/*-debug.apk
-   ```
-
-Handy options (see `./build.sh --help` for all of them):
-
-| Command | What it does |
-|---|---|
-| `./build.sh --debug -i` | Debug build, installs and opens it on your phone |
-| `./build.sh --release -cc` | Release build for arm64 and universal |
-| `./build.sh -fd --release` | F-Droid flavor, without the self-update permission |
-| `./build.sh -n 4 --release -cc` | A nightly build (`<version>.4`) |
-| `./build.sh -k` | Stops stuck Gradle builds |
-
-Use **debug** while you are playing around, it builds much much faster. A debug build installs next to the real app, so it will not touch your normal install, but it is also a bit slower to run. Judge smoothness on a release build.
-
-### Optional keys
-
-Mochy builds fine without these, only the matching feature is switched off. Put them in `local.properties` (it is never committed):
-
-```properties
-LASTFM_API_KEY=...
-LASTFM_SECRET=...
-DISCORD_CLIENT_ID=...
-```
-
-Never commit your keys. Libre.fm works without any key.
-
-### Check your change
-
-```bash
-./gradlew :app:compileArm64FossDebugKotlin   # does it compile?
-./gradlew testDebugUnitTest                  # unit tests
-```
-
-### If the build fails
-
-- `Unresolved reference` or Hilt errors that make no sense: delete the `build/` folders and `.gradle/` and build again.
-- Stuck or weird Gradle: `./build.sh -k`, then try again.
-- Wrong Java: make sure Gradle uses JDK 21 (Android Studio → Settings → Build Tools → Gradle → Gradle JDK).
-- Still stuck? Open an [issue](https://github.com/realidkroo/mochy-music/issues) with the error text.
-
----
+- Discord: [discord.gg/dBdV8BDQQB](https://discord.gg/dBdV8BDQQB) for updates, previews, help and feedback
+- Email: [etcofficials28@gmail.com](mailto:etcofficials28@gmail.com)
+- Instagram: [@etcofficials](https://www.instagram.com/etcofficials?bqrl=MWw0N3RydTVxemR1Mw==)
+- Bugs and requests: [GitHub Issues](https://github.com/etcofficials/REPLAY/issues)
 
 ## Contributing
 
-Want to send a fix? Read [CONTRIBUTING](.github/CONTRIBUTING.md) first. The short version:
+Bug reports with your REPLAY version, device and the steps that lead to the problem help most. For code changes,
+please open an issue first so we can agree on the approach. See [CONTRIBUTING](.github/CONTRIBUTING.md).
 
-1. Fork, make a short branch, keep one fix or feature per pull request.
-2. Match the code around you, and guard newer Android APIs with `SDK_INT` (Mochy supports Android 8+).
-3. Don't trade a feature or animation for speed. Show before/after screenshots for UI changes.
-4. Test it on a device, then open the pull request.
+## License and acknowledgements
 
-> [!NOTE]
-> AI written code is fine, blind AI slop is not. Read it, run it and understand it before you send it.
+REPLAY is free software under the [GNU General Public License v3.0](LICENSE): you may use, study, share and change it
+under the terms of that license. REPLAY is not affiliated with Discord, Google or YouTube; all other names belong to
+their owners.
 
-Found a bug? Report it on [issues](https://github.com/realidkroo/mochy-music/issues) with your Mochy version, Android version, device, and what happened. Logs (`adb logcat`) and a screenshot help a lot.
-
----
-
-## Disclaimer
-
-Mochy is an independent, unofficial project made for personal and educational use. It is provided as is, without warranty of any kind.
-
-- Mochy is a fully open source project that is created purely for educational and personal use. That's why we don't sell this software or monetize it. We do not have any intent to add commercial values in the future. Thanks!
-- We deeply respect the hard work of artists, musicians and content creators. Without them there is also no Mochy: I strongly suggest that you, as a user, subscribe to Apple Music or YouTube Premium, to support the creators you listen to. I do not intend to hurt creators with this app.
-- It is **not affiliated with, endorsed by, or sponsored by** YouTube, YouTube Music, Google, Spotify, Apple, Last.fm, Shazam, Discord or any other service it can connect to. All names, logos and brands belong to their respective owners.
-- Mochy does not host, store or distribute any music. Everything is fetched from third-party services when you ask for it, and those services can change or stop working at any time.
-- You are responsible for how you use the app, including the terms of service of the accounts and services you connect and the copyright laws where you live.
-- Importing from other services (Spotify, etc.) uses your own account. Don't share your login data or tokens with anyone.
-- Importing music MAY need your own account with its password. WE'RE NEVER see your password.
-
----
+REPLAY is developed by ETC LABS from the open-source Mochy Music project by
+[realidkroo](https://github.com/realidkroo/mochy-music), also under GPL-3.0. Its copyright notices are kept in the
+source and in [NOTICE](NOTICE), and its fork notice is reproduced below as its author asks.
 
 <!-- mochy-credit:start · f208ad37 -->
 ## Forking Mochy
@@ -274,47 +146,20 @@ Forks are welcome, that's what open source is for! Just two asks:
 
 <!-- mochy-credit:end -->
 
----
+### Projects REPLAY builds on
 
-## These incredible project helped mochy a lot! check them out too :3
-
-- **Mochy Music** by [realidkroo](https://github.com/realidkroo) ([Repository](https://github.com/realidkroo/mochy-music)) -- ETC Music is forked from it, every feature here started there.
-- **ViviMusic** by [vivizzz007Z](https://github.com/vivizzz007Z) )[Their repo](https://github.com/vivizzz007/vivi-music)) -- For the base app. This app is a fork from this project.
-- **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy) ([Repository](https://github.com/mostafaalagamy/Metrolist)) -- For the base framework.
-- **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev) ([Repository](https://github.com/maxrave-dev/SimpMusic)) -- For the lyrics API provider.
-- **Archivetune** by [Rukamori](https://github.com/rukamori) ([Repository](https://github.com/rukamori/ArchiveTune)) -- For design and architectural inspiration.
-- **RiMusic / InnerTube** by [fast4x](https://github.com/fast4x) ([Repository](https://github.com/fast4x/RiMusic)) -- For YouTube Music InnerTube API service wrapper.
-- **LRCLib** by [tranxuanthang](https://github.com/tranxuanthang) ([Repository](https://github.com/tranxuanthang/lrclib) / [Website](https://lrclib.net/)) -- For synchronized LRC lyrics provider integration.
-- **Monochrome Music** by [monochrome-music](https://github.com/monochrome-music) ([Repository](https://github.com/monochrome-music/monochrome) / ([Website](https://monochrome.st)) -- Flac streams, visit their web, very cool one.
-- **Auto Eq** ([Web](https://autoeq.app)) -- The equalizer database
-- **lrc.red** ([Web](https://lrc.red)) -- Word-timed lyrics for millions of songs, free for everyone
-- **InnertubeX** by [nyxiereal](https://github.com/nyxiereal) [Their repo](https://github.com/metrolistGroup/innertubex) For The Youtube stream extration lib
-- **Kurl** by [John Shields](https://github.com/johnshields) [Their repo](https://github.com/johnshields/kurl) The default music link resolver for "Share to streaming apps", and it can be self-hosted (see [docs/notes/link-resolvers.md](docs/notes/link-resolvers.md))
-- **Redomi** by [acszo](https://github.com/acszo) [Their repo](https://github.com/acszo/Redomi) Inspiration for finding a song across streaming services
-
----
-
-## Open source APIs mochy talks to!!
-
-These are the open source apis and server we get gets its lyrics, streams and data from. They r free for everyone because of these good people, so go give them a star!
-
-- **LyricsPlus** by [Ibra Al Tabian](https://github.com/ibratabian17) ([repos](https://github.com/ibratabian17/LyricsPlus)) s
-- **Better Lyrics API** by [Boidushya](https://github.com/boidushya) ([repos](https://github.com/better-lyrics/api)) 
-- **LRCLIB** by [tranxuanthang](https://github.com/tranxuanthang) ([repos](https://github.com/tranxuanthang/lrclib) / [Website](https://lrclib.net/)) 
-- **SimpMusic Lyrics** by [maxrave-dev](https://github.com/maxrave-dev) ([repos](https://github.com/maxrave-dev/SimpMusic))
-- **Unison Lyrics** ([repos](https://github.com/better-lyrics/unison))
-
----
-## Star History
-
-<a href="https://www.star-history.com/?repos=realidkroo%2Fmochy-music&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=realidkroo/mochy-music&type=date&legend=top-left" />
- </picture>
-</a>
-
-<div align="center">
-  <sub>star the repo plssss apreciate it!!!!!</sub>
-</div>
+- **Mochy Music** by [realidkroo](https://github.com/realidkroo) ([repository](https://github.com/realidkroo/mochy-music))
+- **ViviMusic** by [vivizzz007](https://github.com/vivizzz007) ([repository](https://github.com/vivizzz007/vivi-music))
+- **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy) ([repository](https://github.com/mostafaalagamy/Metrolist))
+- **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev) ([repository](https://github.com/maxrave-dev/SimpMusic)): lyrics API
+- **ArchiveTune** by [Rukamori](https://github.com/rukamori) ([repository](https://github.com/rukamori/ArchiveTune))
+- **RiMusic / InnerTube** by [fast4x](https://github.com/fast4x) ([repository](https://github.com/fast4x/RiMusic))
+- **LRCLIB** by [tranxuanthang](https://github.com/tranxuanthang) ([repository](https://github.com/tranxuanthang/lrclib)): synced lyrics
+- **Monochrome Music** ([repository](https://github.com/monochrome-music/monochrome))
+- **AutoEq** ([autoeq.app](https://autoeq.app)): equalizer data
+- **lrc.red** ([lrc.red](https://lrc.red)): word-timed lyrics
+- **InnertubeX** by [nyxiereal](https://github.com/nyxiereal) ([repository](https://github.com/metrolistGroup/innertubex))
+- **Kurl** by [John Shields](https://github.com/johnshields) ([repository](https://github.com/johnshields/kurl)): music link resolver
+- **Redomi** by [acszo](https://github.com/acszo) ([repository](https://github.com/acszo/Redomi))
+- Lyrics services: LyricsPlus, Better Lyrics API, LRCLIB, SimpMusic Lyrics, Unison Lyrics
+- REPLAY for Windows plays music with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org)

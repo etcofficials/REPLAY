@@ -1,19 +1,25 @@
-REPLAY is a free, open source music player for Android from ETC Labs. It is forked from Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music) and keeps Mochy's features, look and module system, under the same GPL-3.0 licence.
+REPLAY by ETC LABS is a free music streaming and discovery app with no ads.
 
-A Material 3 YouTube Music client for Android
+<b>Discover</b>
+- Suggested for You, with the reason for every pick
+- New Releases, Trending, and mixes made from your own listening: Super Mix, Daylist, genre and mood mixes
+- Type a few words and REPLAY makes a mix from them
+- Recommendations for the song that's playing, right in Up Next
 
-<br><b>Features:</b>
+<b>Your library</b>
+- Liked songs, playlists you create and organise, saved albums and artists
+- Full listening history and a December Recap of your month
 
-- Play songs from YT/YT Music without ads
-- Background playback
-- Search songs, videos, albums, and playlists from YouTube Music
-- Library management
-- Cache and download songs for offline playback
-- Synchronized lyrics
-- Skip silence
-- Audio normalization
-- Dynamic theme
-- Localization
-- Android Auto support
-- Personalized quick picks
-- Material 3
+<b>Together</b>
+- Listen Along: friends join what you're playing, in sync, from a code or a link
+- Blend: one shared playlist from several people's tastes
+- Discord status shows what you're listening to
+
+<b>One account</b>
+- Sign in with an ETC Account to keep likes, playlists and history the same on Android and Windows
+
+<b>Made for listening</b>
+- Word-by-word synced lyrics, colours from the artwork, background playback, downloads for offline listening
+- A steady two-second pause between songs, and updates inside the app
+
+REPLAY is free software under GPL-3.0. Support: discord.gg/dBdV8BDQQB · etcofficials28@gmail.com

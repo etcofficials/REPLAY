@@ -1,1 +1,1 @@
-REPLAY by ETC Labs, a free music player built on Mochy Music
+Music discovery, recommendations and Listen Along, synced between Android and Windows.

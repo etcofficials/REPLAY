@@ -1,0 +1,1 @@
+Next/Skip always starts the next song, in the background too. New Releases fixed for existing accounts.
