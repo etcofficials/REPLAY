@@ -22,7 +22,7 @@ object EtcBrand {
     val sourceUrl: String? = BuildConfig.ETC_SOURCE_URL.takeIf { it.startsWith("https://") }
 
     /** the official REPLAY download page: where anyone without REPLAY lands from a Discord status */
-    const val DownloadPageUrl = "https://etcofficials.github.io/etc-lab/software/replay/"
+    const val DownloadPageUrl = "https://etcofficials.github.io/ETC-LABS/software/replay/"
 
     /** the page an "Open REPLAY" link goes to: the website, else the source, else nothing rather than a guess */
     val homeUrl: String? get() = websiteUrl ?: sourceUrl

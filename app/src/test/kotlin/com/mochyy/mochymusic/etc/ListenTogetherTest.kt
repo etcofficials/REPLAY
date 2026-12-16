@@ -103,11 +103,13 @@ class ListenTogetherTest {
     fun invitationLinksAreRecognised() {
         fun code(scheme: String, host: String, path: List<String>, c: String? = null) = ListenSync.codeFromLink(scheme, host, path) { if (it == "c") c else null }
         assertEquals("ABCDEFGHJK", code("replay", "listen", listOf("abcdefghjk")))
+        assertEquals("ABCDEFGHJK", code("https", "etcofficials.github.io", listOf("ETC-LABS", "listen"), "ABCDE-FGHJK"))
+        // links shared before the site moved from /etc-lab/ still work
         assertEquals("ABCDEFGHJK", code("https", "etcofficials.github.io", listOf("etc-lab", "listen"), "ABCDE-FGHJK"))
         assertNull(code("https", "evil.example", listOf("etc-lab", "listen"), "ABCDEFGHJK"))
         assertNull(code("https", "etcofficials.github.io", listOf("etc-lab", "software"), "ABCDEFGHJK"))
         assertNull(code("replay", "blend", listOf("ABCDEFGHJK")))
-        assertEquals("https://etcofficials.github.io/etc-lab/listen/?c=ABCDEFGHJK", ListenSync.inviteUrl("ABCDEFGHJK"))
+        assertEquals("https://etcofficials.github.io/ETC-LABS/listen/?c=ABCDEFGHJK", ListenSync.inviteUrl("ABCDEFGHJK"))
     }
 
     // ---- the Discord button only when it can really be used
@@ -136,7 +138,7 @@ class ListenTogetherTest {
             largeImage = null, largeText = null, smallImage = null, smallText = null, startMs = null, endMs = null,
             buttons = listOf(PresenceActivity.Link("Open song", "https://a.example"), PresenceActivity.Link("Get REPLAY", "https://b.example")),
         )
-        val with = base.withListenButton("https://etcofficials.github.io/etc-lab/listen/?c=ABCDEFGHJK", "Listen with me")
+        val with = base.withListenButton("https://etcofficials.github.io/ETC-LABS/listen/?c=ABCDEFGHJK", "Listen with me")
         assertEquals(listOf("Listen with me", "Open song"), with.buttons.map { it.label })
         assertEquals(base, base.withListenButton(null, "Listen with me"))
     }

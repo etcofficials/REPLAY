@@ -64,7 +64,7 @@ object ListenSync {
     }
 
     fun displayCode(code: String): String = if (code.length == 10) code.substring(0, 5) + "-" + code.substring(5) else code
-    fun inviteUrl(code: String) = "https://etcofficials.github.io/etc-lab/listen/?c=$code"
+    fun inviteUrl(code: String) = "https://etcofficials.github.io/ETC-LABS/listen/?c=$code"
 
     fun parseTime(text: String?): Long = runCatching { Instant.parse(text!!.replace(' ', 'T').let { if (it.endsWith("+00")) "$it:00" else it }).toEpochMilli() }
         .recoverCatching { java.time.OffsetDateTime.parse(text!!).toInstant().toEpochMilli() }.getOrDefault(0L)

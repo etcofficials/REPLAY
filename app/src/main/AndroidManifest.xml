@@ -241,6 +241,8 @@
 
                 <data android:scheme="https" />
                 <data android:host="etcofficials.github.io" />
+                <data android:pathPrefix="/ETC-LABS/listen" />
+                <!-- the address before the site moved (etc-lab was renamed ETC-LABS); links already shared still open REPLAY -->
                 <data android:pathPrefix="/etc-lab/listen" />
             </intent-filter>
 

@@ -114,7 +114,7 @@ object DiscordPresence {
     }
 
     /** REPLAY's logo, as published on ETC LAB, for the small picture */
-    private const val ReplayLogoUrl = "https://etcofficials.github.io/etc-lab/assets/logos/replay.png"
+    private const val ReplayLogoUrl = "https://etcofficials.github.io/ETC-LABS/assets/logos/replay.png"
 
     fun update() {
         if (!enabled) return

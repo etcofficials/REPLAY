@@ -57,6 +57,7 @@ class DesktopLogicTest {
     fun invitationCodesComeFromCodesAndLinks() {
         assertEquals("ABCDE23456", ListenSync.normalizeCode("abcde-23456"))
         assertEquals("ABCDE23456", ListenSync.normalizeCode("https://etcofficials.github.io/etc-lab/listen/?c=ABCDE23456"))
+        assertEquals("ABCDE23456", ListenSync.normalizeCode("https://etcofficials.github.io/ETC-LABS/listen/?c=ABCDE23456"))
         assertEquals("ABCDE23456", ListenSync.normalizeCode("replay://listen/ABCDE23456"))
         assertNull(ListenSync.normalizeCode("ABC"))
         assertNull(ListenSync.normalizeCode("ABCDE1O0IL"), "letters that look alike aren't in codes")

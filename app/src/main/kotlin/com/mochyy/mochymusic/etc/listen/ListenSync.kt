@@ -89,11 +89,13 @@ object ListenSync {
     /** the code in an invitation link: replay://listen/<code> or the HTTPS invitation page with ?c=<code> */
     fun codeFromLink(scheme: String?, host: String?, path: List<String>, query: (String) -> String?): String? = when {
         scheme == "replay" && host == "listen" -> path.firstOrNull()?.let(::normalizeCode)
-        scheme == "https" && host == InviteHost && path.take(2) == listOf("etc-lab", "listen") -> query("c")?.let(::normalizeCode)
+        // the site's current address (/ETC-LABS/) and the one before it was renamed (/etc-lab/), so links already shared still work
+        scheme == "https" && host == InviteHost && path.size >= 2 && path[1] == "listen" && path[0] in SitePaths -> query("c")?.let(::normalizeCode)
         else -> null
     }
 
     const val InviteHost = "etcofficials.github.io"
-    const val InvitePage = "https://$InviteHost/etc-lab/listen/"
+    const val InvitePage = "https://$InviteHost/ETC-LABS/listen/"
+    private val SitePaths = setOf("ETC-LABS", "etc-lab")
     private const val CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 }
