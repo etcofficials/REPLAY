@@ -448,8 +448,13 @@ open class BridgedModule private constructor(private val bridge: ModuleBridge, a
     override suspend fun moodAndGenres(): List<MoodAndGenres> =
         Wire.decodeOrDefault(call("moodAndGenres"), emptyList())
 
-    override suspend fun newReleaseAlbums(): List<AlbumItem> =
-        Wire.decodeOrDefault(call("newReleaseAlbums"), emptyList())
+    // REPLAY: an answer that came back but couldn't be read is a failure of the source, not "no new releases"; only a real
+    // empty answer (or none at all) is empty, so the home can tell the two apart and offer Try again
+    override suspend fun newReleaseAlbums(): List<AlbumItem> {
+        val answer = call("newReleaseAlbums")
+        if (answer is kotlinx.serialization.json.JsonNull) return emptyList()
+        return Wire.decodeOrNull<List<AlbumItem>>(answer) ?: throw IllegalStateException("The pack's new releases answer couldn't be read")
+    }
 
     override suspend fun browse(browseId: String, params: String?): BrowseResult =
         Wire.decodeOrDefault(call("browse", buildJsonObject { put("browseId", browseId); put("params", params) }), BrowseResult())

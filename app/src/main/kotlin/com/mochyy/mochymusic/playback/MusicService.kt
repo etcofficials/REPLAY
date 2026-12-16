@@ -469,6 +469,8 @@ class MusicService :
     private var gapResuming = false
     /** when the next song is due; counts time asleep too (elapsedRealtime), unlike a coroutine delay */
     private val gapGate = GapGate()
+    // the gap's own pauses and resumes, recognised even when their events arrive late (see GapSelfChanges)
+    private val gapSelf = GapSelfChanges()
     /** keeps the CPU awake through the silence: the player is paused then, so its own wake lock is let go */
     private var gapWakeLock: android.os.PowerManager.WakeLock? = null
     private var crossfadeDuration = 5000f
@@ -3707,6 +3709,8 @@ class MusicService :
         // REPLAY: the silence between songs (TrackGap)
         if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
             onSongEnded()
+        } else if (gapSelf.consume(playWhenReady)) {
+            // our own pause or resume for the gap, reported late when it was made inside a player callback: not the listener
         } else if (!playWhenReady && !gapPausing && !pausingForFocus && !gapResuming) {
             // the listener paused: nothing starts by itself afterwards
             cancelTrackGap()
@@ -5677,6 +5681,7 @@ class MusicService :
         if (next == C.INDEX_UNSET) {
             // the last song: the player finishes the queue as before (its end state, autoplay and the rest follow)
             player.pauseAtEndOfMediaItems = false
+            gapSelf.expectResume(player.playWhenReady)
             gapResuming = true
             try { player.play() } finally { gapResuming = false }
             return
@@ -5702,6 +5707,7 @@ class MusicService :
         if (castConnectionHandler?.isCasting?.value == true) return
         val hold = TrackGap.holdMs(System.currentTimeMillis(), player.currentMediaItem?.mediaId, lastHeardSong, lastHeardEndMs)
         if (hold <= 0L) return
+        gapSelf.expectPause(player.playWhenReady)
         gapPausing = true
         try { player.pause() } finally { gapPausing = false }
         scheduleGapPlay(hold)
@@ -5740,6 +5746,7 @@ class MusicService :
         gapGate.startIfDue(android.os.SystemClock.elapsedRealtime(), generation) {
             if (player.mediaItemCount == 0) return@startIfDue
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            gapSelf.expectResume(player.playWhenReady)
             gapResuming = true
             try { player.play() } finally { gapResuming = false }
         }

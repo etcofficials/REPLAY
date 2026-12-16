@@ -128,6 +128,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -381,8 +382,36 @@ object CatalogCache {
      */
     suspend fun newReleasesResult(refresh: Boolean = false): Fetched<List<AlbumItem>> = withContext(Dispatchers.IO) {
         if (!refresh) releases?.let { (at, list) -> if (System.currentTimeMillis() - at < 6 * 3_600_000L) return@withContext Fetched.Ok(list) }
-        val got = firstReleases(
-            listOf(
+        var got = releaseSources(refresh)
+        // REPLAY: accounts signed in to the music source browse it as themselves, and for some (typically older accounts
+        // carried over with a saved sign-in) the new-releases pages come back empty or unreadable while Home still fills.
+        // New releases aren't personal, so once, the same sources are asked as a guest; offline isn't retried
+        if (got is Fetched.Problem && got.why != LoadProblem.Offline && CatalogBackend.useLoginForBrowse && !CatalogBackend.cookie.isNullOrBlank()) {
+            val guest = guestBrowse { releaseSources(refresh, includeHome = false) }
+            if (guest is Fetched.Ok) got = guest
+            else timber.log.Timber.tag("CatalogCache").w("new releases: none as a guest either (%s)", (guest as Fetched.Problem).why)
+        }
+        if (got is Fetched.Ok) releases = System.currentTimeMillis() to got.value
+        else timber.log.Timber.tag("CatalogCache").w("new releases: none from any source (%s)", (got as Fetched.Problem).why)
+        // a source that is down for a moment must not blank a section that loaded earlier: the last good list (however
+        // old, still real catalogue data) stays until a fresh one arrives
+        if (got is Fetched.Problem && got.why != LoadProblem.Empty) releases?.let { (_, list) -> return@withContext Fetched.Ok(list) }
+        got
+    }
+
+    private val guestLock = kotlinx.coroutines.sync.Mutex()
+
+    /** runs [block] with signed-in browsing switched off, and always switches it back (one at a time) */
+    private suspend fun <T> guestBrowse(block: suspend () -> T): T = guestLock.withLock {
+        val was = CatalogBackend.useLoginForBrowse
+        CatalogBackend.useLoginForBrowse = false
+        try { block() } finally { CatalogBackend.useLoginForBrowse = was }
+    }
+
+    // [includeHome] false leaves out the home feed (a guest read must never replace the person's own cached home)
+    private suspend fun releaseSources(refresh: Boolean, includeHome: Boolean = true): Fetched<List<AlbumItem>> {
+        return firstReleases(
+            listOfNotNull(
                 { CatalogBackend.newReleaseAlbums() },
                 { CatalogBackend.explore().map { it.newReleaseAlbums } },
                 // the catalogue's new-releases page itself, read by its general page reader
@@ -394,7 +423,7 @@ object CatalogCache {
                             .flatMap { it.items.filterIsInstance<AlbumItem>() }
                     }
                 },
-                {
+                if (!includeHome) null else suspend {
                     runCatching {
                         home(refresh)?.sections.orEmpty()
                             .filter { section -> section.title.lowercase().let { "release" in it || "new album" in it || "new music" in it } }
@@ -404,12 +433,6 @@ object CatalogCache {
             ),
             onError = { timber.log.Timber.tag("CatalogCache").w(it, "a new-releases source failed") },
         )
-        if (got is Fetched.Ok) releases = System.currentTimeMillis() to got.value
-        else timber.log.Timber.tag("CatalogCache").w("new releases: none from any source (%s)", (got as Fetched.Problem).why)
-        // a source that is down for a moment must not blank a section that loaded earlier: the last good list (however
-        // old, still real catalogue data) stays until a fresh one arrives
-        if (got is Fetched.Problem && got.why != LoadProblem.Empty) releases?.let { (_, list) -> return@withContext Fetched.Ok(list) }
-        got
     }
 }
 

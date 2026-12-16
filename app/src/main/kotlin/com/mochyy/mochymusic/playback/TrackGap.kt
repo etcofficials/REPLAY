@@ -119,3 +119,42 @@ class GapWakeLockOwnership {
         return true
     }
 }
+
+/**
+ * The pauses and resumes REPLAY makes itself for the gap, so their play-when-ready events aren't taken for the
+ * listener's. A change made inside a player callback is reported only after that callback returns (the player defers
+ * nested events), when a flag set around the call has already been cleared: the gap's own pause after a skip then looked
+ * like the listener pausing, cancelled the timer, and the next song never started. So each change the engine makes is
+ * counted when it really changes something, and the next event of that kind is recognised as ours whenever it arrives.
+ */
+class GapSelfChanges {
+    private var pauses = 0
+    private var resumes = 0
+
+    /** call before pausing; [wasPlaying] is the player's play-when-ready right before (no change, no event, nothing counted) */
+    @Synchronized
+    fun expectPause(wasPlaying: Boolean) {
+        if (wasPlaying) pauses++
+    }
+
+    /** call before resuming; [wasPlaying] is the player's play-when-ready right before */
+    @Synchronized
+    fun expectResume(wasPlaying: Boolean) {
+        if (!wasPlaying) resumes++
+    }
+
+    /** a play-when-ready event arrived: true when it's one of ours (and it's used up), false when it came from the listener */
+    @Synchronized
+    fun consume(playWhenReady: Boolean): Boolean = if (playWhenReady) {
+        if (resumes > 0) { resumes--; true } else false
+    } else {
+        if (pauses > 0) { pauses--; true } else false
+    }
+
+    /** a new queue or a stop: nothing of ours is still on its way */
+    @Synchronized
+    fun reset() {
+        pauses = 0
+        resumes = 0
+    }
+}
