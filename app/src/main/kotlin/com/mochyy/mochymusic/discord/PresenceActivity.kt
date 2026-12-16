@@ -108,7 +108,8 @@ data class PresenceActivity(
                 // the name is the one line Discord insists on
                 name = PresenceText.line(nameTemplate, track) ?: PresenceText.AppName,
                 details = PresenceText.line(settings.details, track),
-                detailsUrl = if (chosen.showSong) PresenceButtonTarget.YOUTUBE_MUSIC.linkFor(track)?.takeIf { track.isYouTube } else null,
+                // the song title never links to YouTube Music; only a live Listen with me invitation gives it a link
+                detailsUrl = null,
                 state = PresenceText.line(settings.state, track),
                 largeImage = PresenceImages.pick(settings.largeImage, track, nowMs, settings.spin, settings.largeCustomImage, settings.canvasFps, settings.canvasSize) ?: PresencePicture.Logo,
                 largeText = PresenceText.line(settings.largeText, track),
@@ -150,6 +151,6 @@ fun PresenceButtonTarget.linkFor(track: NowPlaying): String? {
         PresenceButtonTarget.SPOTIFY -> "https://open.spotify.com/search/$query"
         PresenceButtonTarget.APPLE_MUSIC -> "https://music.apple.com/search?term=$query"
         PresenceButtonTarget.TIDAL -> "https://listen.tidal.com/search?q=$query"
-        PresenceButtonTarget.MOCHY -> EtcBrand.homeUrl
+        PresenceButtonTarget.MOCHY -> EtcBrand.DownloadPageUrl
     }
 }

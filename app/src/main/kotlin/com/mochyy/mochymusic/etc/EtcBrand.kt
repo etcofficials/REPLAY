@@ -21,6 +21,9 @@ object EtcBrand {
     /** where REPLAY's own source lives (GPL-3.0 asks for it next to every binary), or null until ETC_SOURCE_URL is set */
     val sourceUrl: String? = BuildConfig.ETC_SOURCE_URL.takeIf { it.startsWith("https://") }
 
+    /** the official REPLAY download page: where anyone without REPLAY lands from a Discord status */
+    const val DownloadPageUrl = "https://etcofficials.github.io/etc-lab/software/replay/"
+
     /** the page an "Open REPLAY" link goes to: the website, else the source, else nothing rather than a guess */
     val homeUrl: String? get() = websiteUrl ?: sourceUrl
 

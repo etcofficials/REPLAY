@@ -186,7 +186,7 @@ internal fun FallbackModuleChromeGlass(
         // wakes this bar's canvas whenever glassRoot records a new frame so the blur stays live during scrolls and animations
         val onBackdropDrawn: () -> Unit = {
             val hidden = obscured.value || currentObscuredOverride?.invoke() == true
-            if (!holder.released && !hidden && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && holder.lastDrawGen != state.drawGeneration) {
+            if (!holder.released && !hidden && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && holder.lastDrawGen != state.backdropGen) {
                 scheduleTick()
             }
         }
@@ -307,7 +307,7 @@ internal fun FallbackModuleChromeGlass(
             val pillShown = lit?.shown ?: 0f
             val pillLift = lit?.lift ?: 0f
 
-            val backdropChanged = holder.lastDrawGen != state.drawGeneration ||
+            val backdropChanged = holder.lastDrawGen != state.backdropGen ||
                 holder.lastRelX != relX || holder.lastRelY != relY ||
                 holder.lastBarW != size.width || holder.lastBarH != size.height ||
                 holder.lastMargin != marginPx || holder.lastWashArgb != washArgb ||
@@ -326,7 +326,7 @@ internal fun FallbackModuleChromeGlass(
             val capW = (outW + scaledMargin * 2).coerceAtLeast(1)
             val capH = (outH + scaledMargin * 2).coerceAtLeast(1)
 
-            holder.lastDrawGen = state.drawGeneration
+            holder.lastDrawGen = state.backdropGen
             holder.lastRelX = relX; holder.lastRelY = relY
             holder.lastBarW = size.width; holder.lastBarH = size.height
             holder.lastMargin = marginPx; holder.lastWashArgb = washArgb
@@ -498,7 +498,7 @@ internal fun FallbackGlassBlur(
         // wakes this glass canvas whenever glassRoot records a new frame so android 10-11 blur updates live
         val onBackdropDrawn: () -> Unit = {
             val hidden = obscured.value || currentObscuredOverride?.invoke() == true
-            if (!holder.released && !hidden && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && holder.lastDrawGen != state.drawGeneration) {
+            if (!holder.released && !hidden && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && holder.lastDrawGen != state.backdropGen) {
                 scheduleTick()
             }
         }
@@ -619,7 +619,7 @@ internal fun FallbackGlassBlur(
                 null -> 0
             }
 
-            val backdropChanged = holder.lastDrawGen != state.drawGeneration ||
+            val backdropChanged = holder.lastDrawGen != state.backdropGen ||
                 holder.lastRelX != relX || holder.lastRelY != relY ||
                 holder.lastBarW != size.width || holder.lastBarH != size.height ||
                 holder.lastBlurPx != blurPx || holder.lastFoundation != foundationArgb ||
@@ -633,7 +633,7 @@ internal fun FallbackGlassBlur(
             val (outW, outH) = clampedFallbackSize(size.width, size.height, scale, MaxBlurEdge)
             val actualScale = if (size.width > 0f) outW.toFloat() / size.width else scale
 
-            holder.lastDrawGen = state.drawGeneration
+            holder.lastDrawGen = state.backdropGen
             holder.lastRelX = relX; holder.lastRelY = relY
             holder.lastBarW = size.width; holder.lastBarH = size.height
             holder.lastBlurPx = blurPx; holder.lastFoundation = foundationArgb

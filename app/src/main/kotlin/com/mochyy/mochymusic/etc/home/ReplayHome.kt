@@ -125,6 +125,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -274,8 +275,12 @@ class ReplayHomeViewModel @Inject constructor(
         }
     }
 
+    private var releasesAutoRetried = false
+
     private suspend fun loadNewReleases(refresh: Boolean = false) {
-        _newReleases.value = Load.Loading
+        // keep what is on screen while a refresh runs; the skeleton is only for the very first load
+        if (_newReleases.value !is Load.Ready) _newReleases.value = Load.Loading
+        if (refresh) releasesAutoRetried = false
         _newReleases.value = when (val got = CatalogCache.newReleasesResult(refresh)) {
             is Fetched.Ok -> Load.Ready(got.value.take(16))
             is Fetched.Problem -> Load.Failed(got.why)
@@ -284,6 +289,13 @@ class ReplayHomeViewModel @Inject constructor(
             CatalogCache.trendingSongs(refresh).map { it.toMediaItem() }
         } else {
             emptyList()
+        }
+        // a source that fails for a moment usually recovers: one more try after half a minute, once, never a loop
+        val failed = _newReleases.value as? Load.Failed
+        if (failed != null && failed.why == LoadProblem.SourceError && !releasesAutoRetried) {
+            releasesAutoRetried = true
+            delay(30_000L)
+            if (_newReleases.value is Load.Failed) loadNewReleases(refresh = false)
         }
     }
 
@@ -388,6 +400,9 @@ object CatalogCache {
         )
         if (got is Fetched.Ok) releases = System.currentTimeMillis() to got.value
         else timber.log.Timber.tag("CatalogCache").w("new releases: none from any source (%s)", (got as Fetched.Problem).why)
+        // a source that is down for a moment must not blank a section that loaded earlier: the last good list (however
+        // old, still real catalogue data) stays until a fresh one arrives
+        if (got is Fetched.Problem && got.why != LoadProblem.Empty) releases?.let { (_, list) -> return@withContext Fetched.Ok(list) }
         got
     }
 }

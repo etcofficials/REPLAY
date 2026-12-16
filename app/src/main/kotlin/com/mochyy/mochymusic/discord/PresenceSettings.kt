@@ -89,8 +89,8 @@ data class PresenceSettings(
     val smallText: String = "{app}",
     val largeImage: PresenceImage = PresenceImage.ARTWORK,
     val smallImage: PresenceImage = PresenceImage.APP_LOGO,
-    val button1: PresenceButton = PresenceButton("See on YouTube Music", PresenceButtonTarget.YOUTUBE_MUSIC),
-    val button2: PresenceButton = PresenceButton("Open REPLAY", PresenceButtonTarget.MOCHY),
+    val button1: PresenceButton = PresenceButton("Get REPLAY", PresenceButtonTarget.MOCHY),
+    val button2: PresenceButton = PresenceButton("See on YouTube Music", PresenceButtonTarget.YOUTUBE_MUSIC),
     /** how long one full turn of the rotating artwork takes */
     val spinSeconds: Int = DefaultSpinSeconds,
     /** frames per second of the rotating artwork's GIF, one of [SpinFpsSteps] */

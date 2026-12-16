@@ -97,6 +97,9 @@ class ListenTogether @Inject constructor(
         set(value) {
             prefs.edit().putBoolean(KeyAllow, value).apply()
             if (!value) (mode.value as? ListenMode.Hosting)?.let { scope.launch { setInvitationsOpen(false) } }
+            // turning it on while a song is already playing opens the session now; waiting for the next playback
+            // change meant the Discord status carried no "Listen with me" until the following song
+            else { userEnded = false; startIfPlaying() }
         }
     var requireApproval: Boolean
         get() = prefs.getBoolean(KeyApproval, false)
@@ -218,18 +221,22 @@ class ListenTogether @Inject constructor(
             // the Allow switch is the host's explicit choice: with it on, a song playing opens the session, so the
             // Discord status carries "Listen with me" (before, a second manual step was needed, and without it the
             // only link on the status was YouTube Music)
-            ListenMode.Off -> if (allowInvitations && !userEnded && !autoStarting && signedIn && available) {
-                autoStarting = true
-                scope.launch {
-                    try {
-                        val playing = withContext(Dispatchers.Main) { player?.current()?.playing == true && (player as? ListenTrackSource)?.currentTrack() != null }
-                        if (playing && mode.value == ListenMode.Off) startHosting()
-                    } finally {
-                        autoStarting = false
-                    }
-                }
-            }
+            ListenMode.Off -> startIfPlaying()
             else -> Unit
+        }
+    }
+
+    /** starts a session when invitations are allowed and a shareable song is playing; otherwise does nothing */
+    private fun startIfPlaying() {
+        if (!allowInvitations || userEnded || autoStarting || !signedIn || !available || mode.value != ListenMode.Off) return
+        autoStarting = true
+        scope.launch {
+            try {
+                val playing = withContext(Dispatchers.Main) { player?.current()?.playing == true && (player as? ListenTrackSource)?.currentTrack() != null }
+                if (playing && mode.value == ListenMode.Off) startHosting()
+            } finally {
+                autoStarting = false
+            }
         }
     }
 

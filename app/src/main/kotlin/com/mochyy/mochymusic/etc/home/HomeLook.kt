@@ -60,7 +60,7 @@ import kotlin.math.sin
 @Composable
 fun HomeAurora(modifier: Modifier = Modifier) {
     val theme = LocalSongTheme.current
-    val clock = rememberSwayClock(periodMs = 40_000, fps = 20)
+    val clock = rememberSwayClock(periodMs = 40_000, fps = 10)
     Canvas(modifier.graphicsLayer { }) {
         val t = theme.value
         val phase = (clock?.value ?: 0.25f) * 2f * PI.toFloat()
@@ -205,7 +205,7 @@ private fun rememberSweepProgress(intervalMs: Long, sweepMs: Long, offsetMs: Lon
 }
 
 /**
- * One clock for all the slow edge lights (search bar, tiles, profile ring): 0..1 over sixteen seconds at twenty steps a
+ * One clock for all the slow edge lights (search bar, tiles, profile ring): 0..1 over sixteen seconds at about twelve steps a
  * second. It only runs while something on screen is reading it, and rests when the app is in the background.
  */
 private object LightClock {
@@ -221,7 +221,7 @@ private object LightClock {
         job = scope.launch {
             while (true) {
                 phase.floatValue = (android.os.SystemClock.uptimeMillis() % PeriodMs) / PeriodMs.toFloat()
-                delay(50L)
+                delay(80L)
             }
         }
     }
