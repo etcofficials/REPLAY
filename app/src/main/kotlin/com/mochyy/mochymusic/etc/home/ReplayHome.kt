@@ -3,6 +3,8 @@
 
 package com.mochyy.mochymusic.etc.home
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -214,6 +216,9 @@ class ReplayHomeViewModel @Inject constructor(
     private val _newReleases = MutableStateFlow<Load<List<AlbumItem>>>(Load.Loading)
     val newReleases: StateFlow<Load<List<AlbumItem>>> = _newReleases.asStateFlow()
     /** trending catalogue songs, only when New Releases has none to show (and labelled so) */
+    // what is trending in the catalogue now (its own trending/top charts, read once for three hours), for a row of its own
+    private val _trending = MutableStateFlow<List<MediaItem>>(emptyList())
+    val trending: StateFlow<List<MediaItem>> = _trending.asStateFlow()
     private val _releasesInstead = MutableStateFlow<List<MediaItem>>(emptyList())
     val releasesInstead: StateFlow<List<MediaItem>> = _releasesInstead.asStateFlow()
     private val _madeForYou = MutableStateFlow<List<ReplayMix>>(emptyList())
@@ -256,6 +261,7 @@ class ReplayHomeViewModel @Inject constructor(
             loadSuggestions()
         }
         viewModelScope.launch { loadNewReleases() }
+        viewModelScope.launch { _trending.value = runCatching { CatalogCache.trendingSongs().map { it.toMediaItem() } }.getOrDefault(emptyList()) }
         viewModelScope.launch {
             // the library mixes REPLAY Intelligence can make from this phone's own listening; each on its own
             val kinds = listOf(MixKind.SuperMix, MixKind.Familiar, MixKind.Discoveries, MixKind.Daylist)
@@ -478,6 +484,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val releasesInstead by viewModel.releasesInstead.collectAsStateWithLifecycle()
+    val trending by viewModel.trending.collectAsStateWithLifecycle()
     val newReleases by viewModel.newReleases.collectAsStateWithLifecycle()
     val madeForYou by viewModel.madeForYou.collectAsStateWithLifecycle()
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
@@ -551,12 +558,15 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         Column(Modifier.weight(1f).homeStaged(opening, 1f)) {
-                            ReplayWordmark(Modifier.height(22.dp).logoLightSweep(), lit = accent)
+                            ReplayWordmark(Modifier.height(22.dp).revealWipe(opening, 1f).logoLightSweep(), lit = accent)
                             val songTheme = com.mochyy.mochymusic.etc.theme.LocalSongTheme.current
                             Text(
                                 stringResource(R.string.etc_by_etc_labs), color = InkSoft, fontSize = 10.sp, letterSpacing = 3.sp,
                                 modifier = Modifier
                                     .padding(top = 5.dp)
+                                    .revealWipe(opening, 1.8f)
+                                    // its light follows the wordmark's a moment later, the same burst, nothing in between
+                                    .lightSweep(intervalMs = 7_000L, sweepMs = 1_300L, offsetMs = 900L, strength = 0.6f)
                                     .drawBehind {
                                         // a soft light under the unchanged lettering
                                         drawRect(Brush.horizontalGradient(listOf(songTheme.value.primary.copy(alpha = 0.16f), Color.Transparent)), topLeft = Offset(-8.dp.toPx(), size.height * 0.1f), size = androidx.compose.ui.geometry.Size(size.width + 40.dp.toPx(), size.height * 0.9f))
@@ -594,14 +604,17 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                     name.ifBlank { stringResource(R.string.etc_home_listener) },
                                     color = Ink, fontSize = 38.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.lightSweep(intervalMs = 9_000L, sweepMs = 1_800L, offsetMs = 3_500L, strength = 0.5f),
+                                    modifier = Modifier.revealWipe(opening, 3.3f).lightSweep(intervalMs = 9_000L, sweepMs = 1_800L, offsetMs = 3_500L, strength = 0.5f),
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
                             // the little sound mark rises once with the greeting, then rests
                             SoundMark(accent, opening)
                         }
-                        Text(stringResource(R.string.etc_about_tagline_short), color = InkSoft, fontSize = 15.sp)
+                        Text(
+                            stringResource(R.string.etc_about_tagline_short), color = InkSoft, fontSize = 15.sp,
+                            modifier = Modifier.lightSweep(intervalMs = 12_000L, sweepMs = 1_600L, offsetMs = 6_000L, strength = 0.35f),
+                        )
                     }
                 }
             }
@@ -645,6 +658,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
             // REPLAY in-app updates: a quiet card while one waits (never a full-screen prompt)
             item("update", contentType = "update") {
                 com.mochyy.mochymusic.etc.update.UpdateAvailableCard { navController.navigate(com.mochyy.mochymusic.etc.update.UpdateRoute) }
+                com.mochyy.mochymusic.etc.update.UpdatePrompt { navController.navigate(com.mochyy.mochymusic.etc.update.UpdateRoute) }
             }
 
             // the December recap, only when this phone's listening makes a real one
@@ -776,6 +790,35 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                         parallax = { parallax("n" + album.browseId) },
                                     ) { navController.navigate("album/${album.browseId}") }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6b. Trending now: the catalogue's own charts, a row only when it has songs and New Releases isn't already showing them
+            if (trending.isNotEmpty() && releasesInstead.isEmpty()) {
+                item("trending_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_trending), accent) }
+                item("trending", contentType = "album_row") {
+                    Reveal("trending", revealed, motion) {
+                        val rowState = rememberLazyListState()
+                        val parallax = rememberParallax(rowState)
+                        LazyRow(
+                            state = rowState,
+                            flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            itemsIndexed(trending, key = { _, it -> "tr" + it.mediaId }) { i, item ->
+                                val key = "tr" + item.mediaId
+                                SongCard(
+                                    item = item, reason = null, accent = accent, motion = motion,
+                                    playing = item.mediaId == playingId && isPlaying,
+                                    current = item.mediaId == playingId,
+                                    liked = item.mediaId in liked,
+                                    onLike = { viewModel.toggleLike(item) },
+                                    parallax = { parallax(key) },
+                                ) { play(trending, i, "") }
                             }
                         }
                     }
@@ -1005,6 +1048,20 @@ private fun yourMixTitle(kind: MixKind): Int = when (kind) {
 
 /** how far an element at [index] in the opening is through its entrance, given the opening's progress */
 private fun homeStage(p: Float, index: Float, length: Float = 0.32f): Float = ((p - index * 0.075f) / length).coerceIn(0f, 1f)
+
+/**
+ * Draws an element in from left to right at its turn in the opening, like ink being written: only a clip on what is
+ * already drawn (the lettering itself is untouched), read in the draw phase, and it costs nothing once the opening is done.
+ */
+private fun Modifier.revealWipe(opening: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, index: Float): Modifier = drawWithContent {
+    val t = homeStage(opening.value, index, length = 0.42f)
+    if (t >= 1f) {
+        drawContent()
+    } else if (t > 0f) {
+        val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+        clipRect(right = size.width * eased) { this@drawWithContent.drawContent() }
+    }
+}
 
 /** fades and lifts an element in at its turn in the opening; read in the draw phase, so nothing recomposes */
 private fun Modifier.homeStaged(opening: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, index: Float, scaleFrom: Float = 1f): Modifier = graphicsLayer {
@@ -1302,6 +1359,7 @@ private fun NowPlayingBars(playing: Boolean, accent: Color, motion: MotionLevel,
     val t = if (animate) com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 900, fps = 20) else null
     androidx.compose.foundation.Canvas(
         modifier
+            .graphicsLayer { }
             .size(26.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(Color.Black.copy(alpha = 0.45f))

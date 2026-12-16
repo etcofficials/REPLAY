@@ -45,6 +45,8 @@ data class ReplayRelease(
     /** SHA-256 of the signing certificate, lower-case hex */
     val signingCertSha256: String,
     val tag: String,
+    /** set by the release metadata when the update matters for security or compatibility; it is only ever explained, never forced */
+    val critical: Boolean = false,
 )
 
 /** why a release in the metadata can't be offered (each is a reason, never a crash) */
@@ -140,6 +142,7 @@ object ReplayUpdates {
             packageName = j.getString("packageName"),
             signingCertSha256 = j.getString("signingCertSha256").lowercase(),
             tag = tag,
+            critical = j.optBoolean("critical", false),
         )
     }.getOrNull()
 
@@ -197,6 +200,19 @@ object ReplayUpdates {
     }
 
     // ---- remind me later
+
+    /** the pop-up has been offered once in this run of the app; "Remind me later" and a dismissal both set it */
+    @Volatile var promptedThisSession = false
+
+    /** "Remind me later": the pop-up and the Home mark wait a day (24 hours), and the pop-up doesn't return this session */
+    fun remindLater(context: Context, release: ReplayRelease) {
+        promptedThisSession = true
+        snooze(context, release, days = 1)
+    }
+
+    /** whether the pop-up should appear now: a real newer release, not offered yet this session, not waiting on a reminder */
+    fun shouldPrompt(context: Context, release: ReplayRelease): Boolean =
+        !promptedThisSession && release.versionCode > BuildConfig.VERSION_CODE && !isSnoozed(context, release)
 
     fun snooze(context: Context, release: ReplayRelease, days: Int = 3) {
         context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).edit()
@@ -393,7 +409,7 @@ object ReplayUpdates {
     private fun toJson(r: ReplayRelease) = JSONObject()
         .put("versionCode", r.versionCode).put("versionName", r.versionName).put("channel", r.channel).put("title", r.title)
         .put("notes", r.notes).put("minSdk", r.minSdk).put("publishedAt", r.publishedAt).put("packageName", r.packageName)
-        .put("signingCertSha256", r.signingCertSha256).put("tag", r.tag)
+        .put("signingCertSha256", r.signingCertSha256).put("tag", r.tag).put("critical", r.critical)
         .put("apk", JSONObject().put("name", r.apkName).put("url", r.apkUrl).put("size", r.apkSize).put("sha256", r.sha256))
         .toString()
 

@@ -255,9 +255,20 @@ internal fun ReplayUpNext(
                     .padding(bottom = 6.dp)
                     .graphicsLayer { alpha = ((progress.floatValue - 0.1f) / 0.4f).coerceIn(0f, 1f) },
             )
+            // recommendations for the song playing, looked up only while the panel is open and again only when the song changes
+            val seed = remember(current?.uid) { connection.player.currentMediaItem }
+            val recs by rememberRecommendations(seed, open)
+            val (likedIds, onLike) = rememberLikes()
+            val queuedIds = remember(current?.uid, upcoming) { (listOfNotNull(current) + upcoming).map { it.mediaId }.toSet() }
             QueueList(
                 current = current,
                 upcoming = upcoming,
+                recs = recs,
+                connection = connection,
+                likedIds = likedIds.value,
+                queuedIds = queuedIds,
+                onLike = onLike,
+                onOpenArtist = { id -> actions.onOpenRoute("artist/$id") },
                 palette = palette,
                 progress = { progress.floatValue },
                 onPull = { delta -> progress.floatValue = (progress.floatValue - delta / range).coerceIn(0f, 1f) },
@@ -280,6 +291,12 @@ internal fun ReplayUpNext(
 private fun QueueList(
     current: QueueItemData?,
     upcoming: List<QueueItemData>,
+    recs: RecState,
+    connection: com.mochyy.mochymusic.playback.PlayerConnection?,
+    likedIds: Set<String>,
+    queuedIds: Set<String>,
+    onLike: (androidx.media3.common.MediaItem) -> Unit,
+    onOpenArtist: (String) -> Unit,
     palette: () -> ReplayPalette,
     progress: () -> Float,
     onPull: (Float) -> Unit,
@@ -359,6 +376,7 @@ private fun QueueList(
                 QueueRow(item = current, palette = palette, playing = true, onClick = onPlayCurrent, handle = null)
             }
         }
+        recommendationItems(recs, connection, Ink, InkSoft, palette().accent, likedIds, queuedIds, onLike, onOpenArtist)
         items(rows, key = { it.uid }) { item ->
             ReorderableItem(reorderState, key = item.uid) { dragging ->
                 QueueRow(

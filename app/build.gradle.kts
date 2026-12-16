@@ -43,8 +43,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.etclabs.replay"
         minSdk = 24
         targetSdk = 37
-        versionCode = 87
-        versionName = "1.5.1"
+        versionCode = 88
+        versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

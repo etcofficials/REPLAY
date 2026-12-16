@@ -448,6 +448,8 @@ private fun AvatarRing(picture: String, onEditPhoto: () -> Unit) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(188.dp)
+                // its own layer: the turning arc redraws only the ring, not the page under the glass bars
+                .graphicsLayer { }
                 .drawBehind {
                     val turn = (clock?.value ?: 0f) * 360f
                     drawCircle(Copper.copy(alpha = 0.18f), radius = size.minDimension / 2f, style = Stroke(2.dp.toPx()))

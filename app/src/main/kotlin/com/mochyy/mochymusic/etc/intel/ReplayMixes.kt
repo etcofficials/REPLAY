@@ -469,6 +469,29 @@ class ReplayMixes @Inject constructor(
             .also { intel.recordRadio(seed, it) }
     }.distinctBy { it.mediaId }
 
+    private val relatedCache = object : LinkedHashMap<String, Pair<Long, List<MediaItem>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<MediaItem>>>?) = size > 12
+    }
+
+    /**
+     * Songs that belong with [seed] for the Now Playing panel: the catalogue's radio for the song, without what's disliked,
+     * without the song itself or anything already queued, re-ranked by REPLAY Intelligence for this person's taste and the
+     * session, no more than two per artist. Made once per song for half an hour (the panel asks only while it is open), and
+     * never invented: when the catalogue gives nothing the list is empty.
+     */
+    suspend fun related(seed: MediaItem, queued: Set<String>, limit: Int = 12): List<MediaItem> = withContext(Dispatchers.IO) {
+        val id = seed.mediaId
+        if (id.isBlank() || id.startsWith("LOCAL_")) return@withContext emptyList()
+        val cached = synchronized(relatedCache) { relatedCache[id]?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000L }?.second }
+        val pool = cached ?: runCatching {
+            YouTubeQueue(WatchEndpoint(videoId = id, playlistId = "RDAMVM$id")).getInitialStatus().items
+        }.getOrDefault(emptyList()).distinctBy { it.mediaId }.also { fresh ->
+            if (fresh.isNotEmpty()) synchronized(relatedCache) { relatedCache[id] = System.currentTimeMillis() to fresh }
+        }
+        val fresh = pool.filter { it.mediaId != id && it.mediaId !in queued }.filterDisliked()
+        spreadArtists(intel.rerank(fresh) { null }, perArtist = 2).take(limit)
+    }
+
     private suspend fun List<MediaItem>.filterDisliked(): List<MediaItem> {
         val taste = intel.taste()
         return filter { item -> item.mediaId !in taste.dislikedSongs && intel.signalOf(item).artistKeys.none { it in taste.dislikedArtists } }

@@ -3,6 +3,8 @@
 
 package com.mochyy.mochymusic.etc.library
 
+import com.mochyy.mochymusic.etc.home.logoLightSweep
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -126,6 +128,13 @@ fun ReplayLibraryHome(navController: NavController, viewModel: ReplayLibraryView
         label = "libraryAccent",
     )
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // the page rises in piece by piece the first time it opens in a run of the app (as Home and Settings do), then just appears
+    val motion = com.mochyy.mochymusic.etc.perf.rememberMotionLevel()
+    val opening = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (libraryEntered || motion == com.mochyy.mochymusic.etc.perf.MotionLevel.Minimal) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (opening.value < 1f) opening.animateTo(1f, tween(if (motion == com.mochyy.mochymusic.etc.perf.MotionLevel.Full) 1_000 else 500, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        libraryEntered = true
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -133,9 +142,9 @@ fun ReplayLibraryHome(navController: NavController, viewModel: ReplayLibraryView
             .verticalScroll(rememberScrollState())
             .padding(top = top + 8.dp, bottom = 180.dp, start = 18.dp, end = 18.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().libStaged(opening, 0)) {
             Spacer(Modifier.size(46.dp))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ReplayWordmark(Modifier.height(22.dp), lit = accent) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ReplayWordmark(Modifier.height(22.dp).logoLightSweep(), lit = accent) }
             AsyncImage(
                 model = picture.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" },
                 contentDescription = stringResource(R.string.etc_home_profile),
@@ -146,14 +155,14 @@ fun ReplayLibraryHome(navController: NavController, viewModel: ReplayLibraryView
             )
         }
         Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.libStaged(opening, 1)) {
             Spacer(Modifier.size(width = 5.dp, height = 30.dp).clip(RoundedCornerShape(3.dp)).background(accent))
             Spacer(Modifier.width(12.dp))
             Text(stringResource(R.string.etc_lib_title), color = Ink, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         }
-        Text(stringResource(R.string.etc_lib_subtitle), color = InkSoft, fontSize = 15.sp, modifier = Modifier.padding(start = 17.dp, top = 2.dp))
+        Text(stringResource(R.string.etc_lib_subtitle), color = InkSoft, fontSize = 15.sp, modifier = Modifier.padding(start = 17.dp, top = 2.dp).libStaged(opening, 1))
         Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.libStaged(opening, 2)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -178,6 +187,7 @@ fun ReplayLibraryHome(navController: NavController, viewModel: ReplayLibraryView
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .libStaged(opening, 3)
                 .clip(RoundedCornerShape(26.dp))
                 .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.35f), CardBg)))
                 .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(26.dp))
@@ -201,21 +211,33 @@ fun ReplayLibraryHome(navController: NavController, viewModel: ReplayLibraryView
             }
         }
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.libStaged(opening, 4)) {
             CountCard(R.drawable.music_note, stringResource(R.string.etc_lib_songs), counts.songs, Color(0xFFFF5A6E), Modifier.weight(1f)) { navController.navigate("library/songs") }
             CountCard(R.drawable.queue_music, stringResource(R.string.etc_home_playlists), counts.playlists, Color(0xFFA07BFF), Modifier.weight(1f)) { navController.navigate("library/playlists") }
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.libStaged(opening, 5)) {
             CountCard(R.drawable.album, stringResource(R.string.etc_lib_albums), counts.albums, Color(0xFFFFA24A), Modifier.weight(1f)) { navController.navigate("library/albums") }
             CountCard(R.drawable.person, stringResource(R.string.etc_lib_artists), counts.artists, Color(0xFF5EE3A1), Modifier.weight(1f)) { navController.navigate("library/artists") }
         }
         Spacer(Modifier.height(12.dp))
-        RowCard(R.drawable.add, stringResource(R.string.etc_lib_recent), stringResource(R.string.etc_home_songs, counts.recent), accent, counts.recentCovers) { navController.navigate("library/added") }
+        Box(Modifier.libStaged(opening, 6)) { RowCard(R.drawable.add, stringResource(R.string.etc_lib_recent), stringResource(R.string.etc_home_songs, counts.recent), accent, counts.recentCovers) { navController.navigate("library/added") } }
         Spacer(Modifier.height(12.dp))
-        RowCard(R.drawable.favorite_border, stringResource(R.string.etc_profile_liked), stringResource(R.string.etc_home_songs, counts.liked), accent, emptyList()) { navController.navigate("auto_playlist/liked") }
+        Box(Modifier.libStaged(opening, 7)) { RowCard(R.drawable.favorite_border, stringResource(R.string.etc_profile_liked), stringResource(R.string.etc_home_songs, counts.liked), accent, emptyList()) { navController.navigate("auto_playlist/liked") } }
     }
 }
+
+/** the Library's opening has played in this run of the app */
+private var libraryEntered = false
+
+/** fades and lifts a piece in at its turn; read in the draw phase, so nothing recomposes, and nothing runs once it's done */
+private fun Modifier.libStaged(opening: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, index: Int): Modifier =
+    graphicsLayer {
+        val p = ((opening.value - index * 0.08f) / 0.4f).coerceIn(0f, 1f)
+        val eased = 1f - (1f - p) * (1f - p) * (1f - p)
+        alpha = eased
+        translationY = (1f - eased) * 20.dp.toPx()
+    }
 
 @Composable
 private fun CountCard(icon: Int, label: String, value: Int, tint: Color, modifier: Modifier, onClick: () -> Unit) {

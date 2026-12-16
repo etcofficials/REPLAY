@@ -315,9 +315,10 @@ fun ReplaySettingsScreen(navController: NavController) {
  */
 @Composable
 private fun NightWorkspace(modifier: Modifier) {
-    val clock = rememberSwayClock(periodMs = 9_000)
+    val clock = rememberSwayClock(periodMs = 9_000, fps = 12)
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
+        // its own layer: the moon's slow breathing redraws only the scene, not the settings page around it
+        Canvas(Modifier.fillMaxSize().graphicsLayer { }) {
             val w = size.width
             val h = size.height
             // the warm lamp light, low on the right
