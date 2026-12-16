@@ -1,6 +1,43 @@
 # REPLAY progress (resume point)
 
-Last updated: 13 Dec 2026, phase 6, autonomous run.
+Last updated: 16 Dec 2026, evening.
+
+## Current state (16 Dec 2026)
+
+### Published
+- **Android 1.6.0 (88)**, GitHub `android-v1.6.0` (latest), ETC LAB page and in-app update metadata, verified live
+  (download SHA-256 `2341c4a7…d9d6` matches). Signed with the persistent debug key (same cert as every REPLAY APK,
+  `5f191730…078f`); published on the owner's explicit instruction. No production keystore exists yet.
+- Android 1.5.1 (87) and 1.5.0 (86) before it, same key.
+- **Windows 1.1.0**: `windows-v1.1.0` being published (not marked latest, so Android stays "latest" for the site and the
+  `releases/latest/download` links). Metadata asset `replay-windows-update.json` (platform "windows").
+
+### Android 1.5.1 / 1.6.0 changes
+- Glass redraw loop fixed (GlassKit: read-free generation bump; GL fallback bars follow plain `backdropGen`):
+  Library idle render thread 67–79% → 0 on OPPO CPH2179. Home 30–70% (its own animated lights).
+- Listen with me: allow switch starts a session at once; title no longer links to YouTube Music; default buttons
+  "Get REPLAY" (download page) + labelled YouTube Music.
+- New Releases keeps last good list, one retry after 30 s. Upstream ports 3de10db5, bbbd733a.
+- 1.6.0: update pop-up (24 h reminder, once per session, critical flag), Now Playing recommendations row
+  (ReplayMixes.related), Recap story rebuild with picture sharing, Trending row, reveal wipes/light sweeps, Library
+  entrance, looping visuals in own layers.
+- Tested on OPPO: earlier 1.6.0 candidate (endings screen on/off, idle). The final 1.6.0 build was published without a
+  device pass on the owner's instruction. Unit tests: 66/66 pass.
+
+### Windows 1.1.0 changes (desktop/)
+- Welcome screen, Updates.kt + UpdateDialog.kt (pop-up, resumable checked download, silent install + relaunch),
+  Listen.kt + ListenPage.kt (Listen Together, same RPCs/realtime as Android), Recommend.kt (Home rows), Recap.kt +
+  RecapPage.kt. Desktop tests 7/7. Smoke test on this PC: idle 0% CPU, ~384 MB.
+- Build: `.\gradlew.bat -p desktop test createDistributable`, then `ISCC.exe /DAppVersion=x.y.z desktop\packagingeplay.iss`
+  (`G:\DevTools\InnoSetup6\ISCC.exe`). Scripts in build-output/run-desktop-*.ps1.
+
+### Still open
+- Production signing key (Android) and code-signing (Windows).
+- Not device-verified: update pop-up (needs a newer release), Recap story (test account not eligible), recommendations
+  row actions, Discord/Listen with two devices, Windows update install path, Windows Listen Together.
+- Home idle load 30–70% render thread (animated lights × glass re-blur on Android 10 GL fallback).
+- Upstream audit report document; wake-lock/polling audit; battery/heat measurement (phone always on USB power).
+- Google sign-in: not supported by the ETC Account backend (username/password only).
 
 ## Rules that always apply
 
