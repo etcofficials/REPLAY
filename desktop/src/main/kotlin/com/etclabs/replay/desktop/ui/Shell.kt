@@ -77,6 +77,8 @@ class AppState {
     var pendingCodes by mutableStateOf<List<String>>(emptyList())
     /** chose "Continue without an account" on the welcome screen in this run */
     var guestChosen by mutableStateOf(false)
+    /** a search to run as soon as the Search page opens (a saved album or artist was clicked) */
+    var pendingSearch by mutableStateOf<String?>(null)
     private val back = ArrayDeque<Page>()
 
     fun go(p: Page) {
@@ -103,8 +105,8 @@ fun AppShell(state: AppState) {
                         Page.Liked -> LikedPage(state)
                         Page.Playlists -> PlaylistsPage(state)
                         Page.PlaylistDetail -> PlaylistDetailPage(state)
-                        Page.Albums -> SavedPage("Albums", albums = true)
-                        Page.Artists -> SavedPage("Artists", albums = false)
+                        Page.Albums -> SavedPage("Albums", albums = true, state = state)
+                        Page.Artists -> SavedPage("Artists", albums = false, state = state)
                         Page.Recent -> RecentPage()
                         Page.Downloads -> NotYetPage("Downloads", "Downloading for offline listening isn't in REPLAY for Windows yet. Songs stream while you listen; on Android, downloads work as before.")
                         Page.ListenTogether -> ListenPage(state)
@@ -123,6 +125,7 @@ fun AppShell(state: AppState) {
         }
         PlayerBar(state)
     }
+    PlaylistDialogs(state)
 }
 
 @Composable

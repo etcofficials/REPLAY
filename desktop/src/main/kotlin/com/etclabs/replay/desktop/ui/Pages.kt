@@ -64,6 +64,7 @@ import com.etclabs.replay.desktop.data.Cloud
 import com.etclabs.replay.desktop.data.Library
 import com.etclabs.replay.desktop.data.Settings
 import com.etclabs.replay.desktop.data.Song
+import com.etclabs.replay.desktop.data.Playlist
 import com.etclabs.replay.desktop.media.DiscordPresence
 import com.etclabs.replay.desktop.media.Player
 import com.etclabs.replay.desktop.media.Search
@@ -94,6 +95,7 @@ fun songMenu(song: Song): List<Pair<String, () -> Unit>> {
         "Play next" to { Player.playNext(song) },
         "Add to queue" to { Player.addToQueue(song) },
         (if (liked) "Remove from Liked Songs" else "Add to Liked Songs") to { scope.launch { Library.setLiked(song, !liked) } },
+        "Add to playlist…" to { PlaylistPicker.song = song },
     )
 }
 
@@ -250,6 +252,10 @@ fun SearchPage(state: AppState) {
         searching = true; searched = true
         scope.launch { results = Search.songs(query); searching = false }
     }
+    // opened from a saved album or artist: their songs are searched straight away
+    LaunchedEffect(state.pendingSearch) {
+        state.pendingSearch?.let { q -> query = q; state.pendingSearch = null; go() }
+    }
     PageColumn {
         PageTitle("Search")
         Spacer(Modifier.height(14.dp))
@@ -383,6 +389,8 @@ fun PlaylistsPage(state: AppState) {
     val playlists by Library.playlists.collectAsState()
     PageColumn {
         PageTitle("Playlists", "${playlists.size} playlists")
+        Spacer(Modifier.height(10.dp))
+        Pill("New playlist") { PlaylistPicker.creating = true }
         Spacer(Modifier.height(16.dp))
         if (playlists.isEmpty()) EmptyNote("No playlists yet. Playlists you make in REPLAY on Android appear here once you're signed in.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -403,23 +411,57 @@ fun PlaylistDetailPage(state: AppState) {
                 PageTitle(p.name, "${p.songs.size} songs")
                 Spacer(Modifier.height(12.dp))
                 Row { Pill("Play", enabled = p.songs.isNotEmpty()) { Player.play(p.songs) }; Spacer(Modifier.width(8.dp)); Pill("Shuffle", primary = false) { Player.setShuffle(true); Player.play(p.songs.shuffled()) } }
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    Pill("Rename", primary = false) { PlaylistPicker.renaming = p }
+                    Spacer(Modifier.width(8.dp))
+                    Pill("Delete", primary = false) { PlaylistPicker.deleting = p }
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
-        SongList(p.songs, p.name)
+        PlaylistSongs(state, p)
+    }
+}
+
+/** a playlist's songs with their own menu: play, remove, move up or down (saved to REPLAY Cloud, newest change wins) */
+@Composable
+private fun PlaylistSongs(state: AppState, p: Playlist) {
+    val scope = rememberCoroutineScope()
+    val index by Player.index.collectAsState()
+    val queue by Player.queue.collectAsState()
+    val liked by Library.liked.collectAsState()
+    val currentId = queue.getOrNull(index)?.id
+    fun save(songs: List<Song>) {
+        val updated = p.copy(songs = songs, thumbnail = p.thumbnail ?: songs.firstOrNull()?.thumbnail)
+        state.openPlaylist = updated
+        scope.launch { Library.savePlaylist(p.id, p.name, songs) }
+    }
+    if (p.songs.isEmpty()) EmptyNote("No songs yet. Right-click any song and choose Add to playlist.")
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        p.songs.forEachIndexed { i, s ->
+            val base = songMenu(s)
+            val ops = buildList {
+                addAll(base)
+                add("Remove from this playlist" to { save(p.songs.filterIndexed { j, _ -> j != i }) })
+                if (i > 0) add("Move up" to { save(p.songs.toMutableList().apply { add(i - 1, removeAt(i)) }) })
+                if (i < p.songs.lastIndex) add("Move down" to { save(p.songs.toMutableList().apply { add(i + 1, removeAt(i)) }) })
+            }
+            SongRow(s, i, s.id == currentId, liked.any { it.id == s.id }, onPlay = { Player.play(p.songs, i) }, menu = ops)
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SavedPage(title: String, albums: Boolean) {
+fun SavedPage(title: String, albums: Boolean, state: AppState) {
     val list by (if (albums) Library.albums else Library.artists).collectAsState()
     PageColumn {
         PageTitle(title, "${list.size} saved")
         Spacer(Modifier.height(16.dp))
         if (list.isEmpty()) EmptyNote("Nothing saved yet. ${title} you save in REPLAY on Android appear here.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            list.forEach { s -> TileCard(s.title, s.subtitle, s.thumbnail) { } }
+            list.forEach { s -> TileCard(s.title, s.subtitle, s.thumbnail) { state.pendingSearch = if (albums) "${s.title} ${s.subtitle}".trim() else s.title; state.go(Page.Search) } }
         }
     }
 }

@@ -226,6 +226,17 @@ object Library {
         return pid
     }
 
+    /** deletes a playlist here and in REPLAY Cloud (marked deleted, as Android does, so every device drops it on its next sync) */
+    suspend fun deletePlaylist(id: String) {
+        val gone = _playlists.value.firstOrNull { it.id == id } ?: return
+        _playlists.value = _playlists.value.filter { it.id != id }
+        persist()
+        val token = Account.token() ?: return
+        val now = Instant.now().toString()
+        val p = JSONObject().put("playlist_id", id).put("name", gone.name).put("updated_at", now).put("deleted_at", now).put("origin_device", deviceId)
+        runCatching { Cloud.call("POST", "/rest/v1/rpc/etc_put_playlist", token, JSONObject().put("p", p).put("tracks", JSONArray()).toString()) }
+    }
+
     /** the most-played songs at this time of day over the last 60 days: the Daylist, only when there's enough history */
     fun daylist(hour: Int): List<Song> {
         val since = System.currentTimeMillis() - 60L * 86_400_000L
