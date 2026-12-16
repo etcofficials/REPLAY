@@ -8,7 +8,7 @@
 
 Your music. Your moment.
 
-[Download for Android](https://github.com/etcofficials/REPLAY/releases/download/android-v1.6.1/REPLAY-final.apk) ·
+[Download for Android](https://github.com/etcofficials/REPLAY/releases/download/android-v1.6.2/REPLAY-final.apk) ·
 [Download for Windows](https://github.com/etcofficials/REPLAY/releases/download/windows-v1.2.0/REPLAY-1.2.0-windows-x64-setup.exe) ·
 [Product page](https://etcofficials.github.io/ETC-LABS/software/replay/) ·
 [Discord](https://discord.gg/dBdV8BDQQB)
@@ -58,7 +58,7 @@ two-second pause between songs so one never runs into the next, and updates that
 
 | Platform | Version | Download |
 |---|---|---|
-| Android 7.0 or newer (64-bit) | 1.6.1 | [REPLAY-final.apk](https://github.com/etcofficials/REPLAY/releases/download/android-v1.6.1/REPLAY-final.apk) |
+| Android 7.0 or newer (64-bit) | 1.6.2 | [REPLAY-final.apk](https://github.com/etcofficials/REPLAY/releases/download/android-v1.6.2/REPLAY-final.apk) |
 | Windows 10 or 11 (64-bit) | 1.2.0 | [REPLAY-1.2.0-windows-x64-setup.exe](https://github.com/etcofficials/REPLAY/releases/download/windows-v1.2.0/REPLAY-1.2.0-windows-x64-setup.exe) |
 
 Every file is attached to a [GitHub release](https://github.com/etcofficials/REPLAY/releases) with its SHA-256
@@ -96,12 +96,12 @@ on older processors. Your data lives in `%APPDATA%\REPLAY` and is kept across up
 
 | Version | Date | Highlights |
 |---|---|---|
+| Android 1.6.2 | 17 Dec 2026 | Songs play to their real end with the two-second gap; update check every time REPLAY opens |
 | Android 1.6.1 | 16 Dec 2026 | Next/Skip always starts the next song; New Releases fixed for existing accounts |
 | Android 1.6.0 | 16 Dec 2026 | Update pop-up, recommendations while you listen, Recap rebuilt as a story |
 | Windows 1.2.0 | 16 Dec 2026 | Edit playlists; saved albums and artists open their songs |
 | Windows 1.1.0 | 16 Dec 2026 | Welcome screen, automatic updates, Listen Along, suggestions, Recap |
 | Android 1.5.1 | 16 Dec 2026 | Much lighter on the battery at rest; Listen Along and Discord fixes |
-| Android 1.5.0 | 16 Dec 2026 | New Home, song colours, Create playlist, December Recap |
 
 Full notes for every version are on the [releases page](https://github.com/etcofficials/REPLAY/releases).
 
