@@ -2,7 +2,7 @@
 """REPLAY for Android on a clean emulator, driven by the taps a person would make.
    emu.py update <from apk> <new version> <new code>   the whole update, from the pop-up to the installed new version
    emu.py package <old apk> <new apk> <new version> <new code>   the new file itself: fresh start, then installed over the old one"""
-import hashlib, os, re, subprocess, sys, time
+import csv, hashlib, io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as E
 
 PKG = 'com.etclabs.replay'; OUT = 'out'; os.makedirs(OUT, exist_ok=True)
@@ -22,16 +22,37 @@ def shot(name):
     global shots; shots += 1
     with open(f'{OUT}/{shots:02d}-{name}.png', 'wb') as f:
         f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=90).stdout)
+slow = 0   # how often the accessibility reader gave up because the app never stops moving
+def ocr():
+    """the same as nodes(), read from a picture of the screen: works while the app is animating"""
+    from PIL import Image, ImageOps
+    raw = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=90).stdout; im = Image.open(io.BytesIO(raw)).convert('L'); out = []
+    for pic in (im, ImageOps.invert(im)):
+        ImageOps.autocontrast(pic).save('o.png'); tsv = subprocess.run(['tesseract', 'o.png', '-', '--psm', '11', 'tsv'], capture_output=True, timeout=90).stdout.decode('utf8', 'replace'); rows = {}
+        for w in csv.DictReader(io.StringIO(tsv), delimiter='\t', quoting=csv.QUOTE_NONE):
+            if (w.get('text') or '').strip() and float(w['conf']) > 40: rows.setdefault((w['block_num'], w['par_num'], w['line_num']), []).append((w['text'], *(int(w[k]) for k in ('left', 'top', 'width', 'height'))))
+        for ws in rows.values():
+            part = [ws[0]]
+            for w in ws[1:] + [None]:
+                if w and w[1] - (part[-1][1] + part[-1][3]) < 1.6 * max(w[4], part[-1][4]): part.append(w); continue
+                out.append(E.Element('node', text=' '.join(x[0] for x in part), bounds=f'[{part[0][1]},{min(x[2] for x in part)}][{part[-1][1]+part[-1][3]},{max(x[2]+x[4] for x in part)}]')); part = [w]
+    return out
 def nodes():
-    for _ in range(5):
-        if 'dumped to' in sh('uiautomator dump /sdcard/u.xml', 45):
-            raw = subprocess.run(['adb', 'exec-out', 'cat', '/sdcard/u.xml'], capture_output=True, timeout=45).stdout
-            try: ns = list(E.fromstring(raw.decode('utf8', 'replace')).iter('node'))
-            except E.ParseError: ns = []
-            w = find(ns, r'wait') if find(ns, r".*isn.t responding.*") else None
-            if w is not None: log('the emulator is slow, chose Wait'); tap(w); time.sleep(3); continue
-            if ns: return ns
-        time.sleep(1.5)
+    global slow
+    for k in range(3):
+        if slow >= 2: ns = ocr()
+        else:
+            t = time.time(); ns = []; o = sh('uiautomator dump /sdcard/u.xml', 30)
+            if 'dumped to' in o:
+                raw = subprocess.run(['adb', 'exec-out', 'cat', '/sdcard/u.xml'], capture_output=True, timeout=45).stdout
+                try: ns = list(E.fromstring(raw.decode('utf8', 'replace')).iter('node'))
+                except E.ParseError: pass
+            else:
+                slow += 1; log('  the screen reader needed', round(time.time() - t), 's and said', o.strip()[:80], '- reading the picture instead'); ns = ocr()
+        w = find(ns, r'wait') if find(ns, r".*isn.t responding.*") is not None else None
+        if w is not None: log('the emulator is slow, chose Wait'); tap(w); time.sleep(3); continue
+        if ns: return ns
+        time.sleep(1)
     return []
 def label(n): return (n.get('text') or n.get('content-desc') or '').strip()
 def labels(ns): return [label(n) for n in ns if label(n)]
@@ -141,6 +162,10 @@ def afterwards(new):
     if lib is not None: tap(lib); time.sleep(6); ns = nodes(); shot('library'); log('library:', labels(ns)[:24]); check('the playlist shows in the library', any(KEPT in t for t in labels(ns)))
     log('installed file sha256', apk_sha())
 
+def look(apk):
+    """installs one file on a clean Android and photographs every step of the first start (about 4 minutes)"""
+    check('it installs', install(apk)); log(info()); launch(); time.sleep(8); shot('launched'); t = time.time(); ns = walk(r'(your mixes|browse by mood|quick picks|new releases.*|suggested for you|trending.*)', 200)
+    log('first start took', round(time.time() - t), 's'); shot('home'); check('it reaches Home', ns, labels(nodes())[:20]); check('it is running', alive())
 def package(old, new, version, code):
     want = hashlib.sha256(open(new, 'rb').read()).hexdigest(); check('the new file installs on a clean Android', install(new)); check('Android reads the right version', info()[:2] == (code, version), info())
     launch(); walk(r'(your mixes|browse by mood|quick picks|new releases.*)', 200); time.sleep(10); shot('home'); log('home:', labels(nodes())[:20])
@@ -152,5 +177,6 @@ for s in ('window_animation_scale', 'transition_animation_scale', 'animator_dura
 log('Android', sh('getprop ro.build.version.release').strip(), 'abis', sh('getprop ro.product.cpu.abilist').strip()); a = sys.argv[1:]
 try:
     if a[0] == 'update': update(a[1], a[2], int(a[3]))
+    elif a[0] == 'look': look(a[1])
     else: package(a[1], a[2], a[3], int(a[4]))
 finally: finish()
