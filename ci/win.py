@@ -70,8 +70,25 @@ def see(phrase, secs, name=None, step=2):
         time.sleep(step)
     if name: grab(name + '-missing')
     log('  waited for', phrase, 'but saw:', text(ls)[:500]); return None
+U.WindowFromPoint.argtypes = [wt.POINT]; U.WindowFromPoint.restype = wt.HWND; U.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]; U.GetForegroundWindow.restype = wt.HWND
+U.ScreenToClient.argtypes = [wt.HWND, ctypes.POINTER(wt.POINT)]; U.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.UINT]
+class MI(ctypes.Structure): _fields_ = [('dx', wt.LONG), ('dy', wt.LONG), ('data', wt.DWORD), ('flags', wt.DWORD), ('time', wt.DWORD), ('extra', ctypes.c_size_t)]
+class INPUT(ctypes.Structure): _fields_ = [('type', wt.DWORD), ('mi', MI)]
+def what(h):
+    c = ctypes.create_unicode_buffer(200); U.GetClassNameW(h, c, 200); t = ctypes.create_unicode_buffer(200); U.GetWindowTextW(h, t, 200); return f'{h} {c.value!r} {t.value!r}'
+def send(flags, x=0, y=0):
+    i = INPUT(0, MI(x * 65536 // U.GetSystemMetrics(0) + 1, y * 65536 // U.GetSystemMetrics(1) + 1, 0, flags, 0, 0)); return U.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT))
+def changed(before): 
+    a, b = before.convert('L').resize((160, 100)), grab().convert('L').resize((160, 100)); return sum(abs(x - y) > 12 for x, y in zip(a.getdata(), b.getdata())) > 60
 def click(p):
-    U.SetCursorPos(*p); time.sleep(.3); U.mouse_event(2, 0, 0, 0, 0); time.sleep(.08); U.mouse_event(4, 0, 0, 0, 0); time.sleep(.5)
+    """a real mouse click; if this machine doesn't pass mouse input on, the same click handed to the window under the pointer"""
+    before = grab(); moved = U.SetCursorPos(*p); c = wt.POINT(); U.GetCursorPos(ctypes.byref(c)); under = U.WindowFromPoint(wt.POINT(*p))
+    log('  click', p, 'cursor', (c.x, c.y), 'moved', moved, 'under it:', what(under), '| front:', what(U.GetForegroundWindow()))
+    n = send(0x8001, *p); time.sleep(.3); n += send(0x0002); time.sleep(.08); n += send(0x0004); time.sleep(1.5)
+    if changed(before): log('  the mouse click worked, sent', n); return
+    q = wt.POINT(*p); U.ScreenToClient(under, ctypes.byref(q)); lp = (q.y << 16) | (q.x & 0xffff)
+    for m, w in ((0x200, 0), (0x201, 1), (0x202, 0)): U.PostMessageW(under, m, w, lp); time.sleep(.12)
+    time.sleep(1.5); log('  the mouse click did nothing (sent', n, '); handed to the window:', 'worked' if changed(before) else 'did nothing either')
 
 def start(): subprocess.Popen([EXE], cwd=APP, creationflags=0x8 | 0x200); return wait_window(90)
 def running(): return ps("@(Get-Process REPLAY -ErrorAction SilentlyContinue).Count") not in ('', '0')
@@ -136,7 +153,7 @@ def package(old_setup, old, new_setup, new):
     u = glob.glob(APP + '/unins*.exe'); subprocess.run([u[0], '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], timeout=200); time.sleep(12); check("uninstalling removes the app and keeps the listener's data", not os.path.exists(EXE) and not installed() and files() == keep, os.listdir(APP) if os.path.exists(APP) else 'folder gone')
     os.rename(DATA, DATA + '-aside'); check('the new setup installs on a clean PC', setup(new_setup)); check('it opens for the first time', start()); time.sleep(12); ls = lines(grab('first-start')); log('first start:', text(ls)[:600]); check('it greets a new listener', spot(ls, 'Continue without an account') or spot(ls, 'Sign in') or 'REPLAY' in text(ls))
     p = spot(ls, 'Continue without an account'); 
-    if p: click(p); time.sleep(25); ls = lines(grab('first-home')); log('home:', text(ls)[:700])
+    if p: click(p); time.sleep(20); ls = lines(grab('first-home')); log('home:', text(ls)[:700])
     check('it reaches Home without an account', running() and spot(ls, 'Home'))
 
 log('screen', U.GetSystemMetrics(0), 'x', U.GetSystemMetrics(1)); a = sys.argv[1:]
