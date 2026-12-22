@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""REPLAY for Android on a clean emulator, driven by the taps a person would make.
+   emu.py update <from apk> <new version> <new code>   the whole update, from the pop-up to the installed new version
+   emu.py package <old apk> <new apk> <new version> <new code>   the new file itself: fresh start, then installed over the old one"""
+import hashlib, os, re, subprocess, sys, time
+import xml.etree.ElementTree as E
+
+PKG = 'com.etclabs.replay'; OUT = 'out'; os.makedirs(OUT, exist_ok=True)
+shots = 0; results = []
+
+def run(*a, t=90):
+    try:
+        r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
+        return (r.stdout + r.stderr).decode('utf8', 'replace')
+    except subprocess.TimeoutExpired:
+        return 'TIMEOUT'
+def sh(c, t=90): return run('shell', c, t=t)
+def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
+def check(name, ok, detail=''):
+    results.append((bool(ok), name)); log('PASS' if ok else 'FAIL', name, '|', str(detail)[:300]); return bool(ok)
+def shot(name):
+    global shots; shots += 1
+    with open(f'{OUT}/{shots:02d}-{name}.png', 'wb') as f:
+        f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=90).stdout)
+def nodes():
+    for _ in range(5):
+        if 'dumped to' in sh('uiautomator dump /sdcard/u.xml', 45):
+            raw = subprocess.run(['adb', 'exec-out', 'cat', '/sdcard/u.xml'], capture_output=True, timeout=45).stdout
+            try: ns = list(E.fromstring(raw.decode('utf8', 'replace')).iter('node'))
+            except E.ParseError: ns = []
+            w = find(ns, r'wait') if find(ns, r".*isn.t responding.*") else None
+            if w is not None: log('the emulator is slow, chose Wait'); tap(w); time.sleep(3); continue
+            if ns: return ns
+        time.sleep(1.5)
+    return []
+def label(n): return (n.get('text') or n.get('content-desc') or '').strip()
+def labels(ns): return [label(n) for n in ns if label(n)]
+def find(ns, rx):
+    r = re.compile(rx, re.I | re.S); return next((n for n in ns if r.fullmatch(label(n))), None)
+def tap(n):
+    a = list(map(int, re.findall(r'-?\d+', n.get('bounds')))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}')
+def wait(rx, secs, step=2):
+    end = time.time() + secs
+    while time.time() < end:
+        ns = nodes()
+        if find(ns, rx) is not None: return ns
+        time.sleep(step)
+    return None
+def launch(): sh(f'monkey -p {PKG} -c android.intent.category.LAUNCHER 1')
+def info():
+    d = sh(f'dumpsys package {PKG}'); g = lambda r: (re.search(r, d) or [None, ''])[1]
+    return int(g(r'versionCode=(\d+)') or 0), g(r'versionName=(\S+)'), g(r'firstInstallTime=([^\n]+)').strip()
+def alive(): return sh(f'pidof {PKG}').strip()
+def crashes(): return [l for l in sh('logcat -d -b crash', 60).splitlines() if 'FATAL' in l or 'Process: ' + PKG in l]
+def su(c, t=60): return sh("su 0 sh -c '" + c.replace("'", "'\\''") + "'", t)
+
+GO = [r"let.s start listening!?", r"use replay without an account", r"continue as guest", r"continue without importing", r"get started",
+      r"tap anywhere to continue", r"skip( for now)?", r"not now", r"maybe later", r"while using the app", r"allow", r"next", r"continue", r"done", r"finish"]
+def walk(until, secs):
+    """through the first-start screens until something matching [until] is on screen"""
+    end = time.time() + secs; last = None
+    while time.time() < end:
+        ns = nodes(); ts = labels(ns)
+        if ts != last: log('screen:', ' | '.join(t.replace('\n', ' ')[:48] for t in ts[:12])); last = ts; shot('start')
+        if find(ns, until) is not None: return ns
+        for g in GO:
+            n = find(ns, g)
+            if n is not None: log('  tap', label(n)); tap(n); time.sleep(3); break
+        else: time.sleep(3)
+    return None
+
+DB = f'/data/data/{PKG}/databases/mochy.db'; KEPT = 'Kept through the update'
+def seed():
+    """a playlist of the listener's own, put into the old version's database while it is closed"""
+    sh(f'am force-stop {PKG}'); time.sleep(1); now = int(time.time() * 1000)
+    known = dict(id='LPupdatetest', name=KEPT, createdAt=now, lastUpdateTime=now, isEditable=1, bookmarkedAt=now, isLocal=1)
+    cols = [l.split('|') for l in su(f'sqlite3 {DB} "PRAGMA table_info(playlist)"').splitlines() if l.count('|') >= 5]
+    use = [(c[1], known.get(c[1], 0 if 'INT' in c[2].upper() else '')) for c in cols if c[1] in known or (c[3] == '1' and not c[4])]
+    sql = f"INSERT OR REPLACE INTO playlist({','.join(k for k, _ in use)}) VALUES({','.join(str(v) if isinstance(v, int) else chr(39)+v+chr(39) for _, v in use)})"
+    open('seed.sql', 'w').write(sql + ';\n'); run('push', 'seed.sql', '/data/local/tmp/seed.sql')
+    o = su(f'sqlite3 {DB} < /data/local/tmp/seed.sql; U=$(stat -c %u /data/data/{PKG}); chown -R $U:$U /data/data/{PKG}/databases; restorecon -R /data/data/{PKG}/databases')
+    log('seed', o.strip()[:200], kept())
+def kept(): return su(f'sqlite3 {DB} "SELECT name FROM playlist WHERE id=\\"LPupdatetest\\""').strip()
+def songs(): return su(f'sqlite3 {DB} "SELECT count(*) FROM sqlite_master WHERE type=\\"table\\""').strip()
+def apk_sha():
+    p = sh(f'pm path {PKG}').strip().split('package:')[-1].split()[0]; return sh(f'sha256sum {p}').split()[0]
+def finish():
+    crash = crashes(); check('no crash of REPLAY during the whole test', not any(PKG in c for c in crash), crash[:3])
+    bad = [n for ok, n in results if not ok]; s = f'RESULT {len(results)-len(bad)} passed, {len(bad)} failed' + (': ' + '; '.join(bad) if bad else '')
+    log(s); open(f'{OUT}/results.txt', 'w').write('\n'.join(('PASS ' if ok else 'FAIL ') + n for ok, n in results) + '\n' + s + '\n')
+    open(f'{OUT}/logcat.txt', 'w', encoding='utf8').write(sh('logcat -d -t 4000', 60)); sys.exit(1 if bad else 0)
+def install(apk, *f): o = run('install', *f, apk, t=300); log('install', os.path.basename(apk), o.strip()[-120:]); return 'Success' in o
+def net(on):
+    for s in ('wifi', 'data'): sh(f'svc {s} {"enable" if on else "disable"}')
+    if on:
+        for _ in range(30):
+            if '1 received' in sh('ping -c 1 -W 3 api.github.com', 10): return
+            time.sleep(2)
+    else: time.sleep(4)
+
+def update(old, new, code):
+    check('the old version installs', install(old)); before = info(); log('installed', before)
+    launch(); ns = walk(r'remind me later', 300); shot('popup')
+    if not check('the update pop-up appears by itself', ns): return
+    ts = labels(ns); log('POPUP', ' / '.join(ts))
+    check(f'it names REPLAY {new}', any(f'REPLAY {new} is available' in t for t in ts))
+    check('it names the installed and the new version', any(before[1] in t and new in t and 'You have' in t for t in ts))
+    check("it lists what's new", any(t.startswith('•') for t in ts)); check('it offers Update now', find(ns, 'update now') is not None)
+    tap(find(ns, 'remind me later')); time.sleep(4); ns = nodes(); shot('later')
+    check('Remind me later closes it', find(ns, 'remind me later') is None and alive())
+    sh('input keyevent HOME'); time.sleep(3); launch(); time.sleep(12)
+    check("it doesn't come back while REPLAY stays open", find(nodes(), 'remind me later') is None); seed()
+    launch(); ns = wait('remind me later', 90); check('it is offered again the next time REPLAY starts', ns); shot('popup-again')
+    if not ns: return
+    net(False); tap(find(ns, 'update now')); ns = wait(r'.*(download stopped|couldn.t reach|connection).*', 150); shot('offline')
+    check('without internet it says so, and nothing breaks', ns and alive(), [t for t in labels(ns or []) if len(t) > 20][:3])
+    net(True); ns = nodes(); again = find(ns, r'(try again|retry|update now)'); log('after reconnecting:', labels(ns)[:12])
+    if again is not None: tap(again)
+    time.sleep(3); shot('downloading'); ns = wait('install update', 420); shot('ready')
+    if ns is None: n2 = nodes(); log('stuck at', labels(n2)); b = find(n2, r'(try again|retry|update now)'); ns = (tap(b), wait('install update', 300))[1] if b is not None else None
+    if not check('it downloads and passes the SHA-256 and signature checks', ns and any('Downloaded and checked' in t for t in labels(ns)), [t for t in labels(ns or []) if 'checked' in t]): return
+    tap(find(ns, 'install update')); time.sleep(5); ns = nodes(); shot('android-asks'); log('Android:', labels(ns))
+    s = find(ns, 'settings')
+    if s is not None:
+        tap(s); time.sleep(4); ns = nodes(); a = find(ns, r'allow from this source|allow.*'); log('source page', labels(ns))
+        if a is not None: tap(a)
+        time.sleep(2); shot('allowed'); sh('input keyevent BACK'); time.sleep(4); ns = nodes()
+        if find(ns, r'(update|install)( anyway)?') is None and find(ns, 'install update') is not None: tap(find(ns, 'install update')); time.sleep(5); ns = nodes()
+    ns = wait(r'(update|install)( anyway)?', 40) or nodes(); shot('confirm'); b = find(ns, r'(update|install)( anyway)?'); log('confirm', labels(ns))
+    if b is not None: tap(b)
+    end = time.time() + 150
+    while time.time() < end and info()[0] != code: time.sleep(3)
+    after = info(); shot('installed'); check(f'Android installs {new}', after[0] == code and after[1] == new, after)
+    check('it was an update, not a new install', after[2] == before[2], (before[2], after[2])); afterwards(new)
+
+def afterwards(new):
+    sh('input keyevent HOME'); time.sleep(2); launch(); time.sleep(30); ns = nodes(); shot('new-version'); log('screen:', labels(ns)[:16])
+    check(f'REPLAY {new} opens', alive()); check("it doesn't ask you to set up again", all(find(ns, g) is None for g in GO[:4]))
+    check('it no longer offers an update', find(ns, 'remind me later') is None); check('the playlist is still there', kept() == KEPT, kept())
+    lib = find(ns, 'library')
+    if lib is not None: tap(lib); time.sleep(6); ns = nodes(); shot('library'); log('library:', labels(ns)[:24]); check('the playlist shows in the library', any(KEPT in t for t in labels(ns)))
+    log('installed file sha256', apk_sha())
+
+def package(old, new, version, code):
+    want = hashlib.sha256(open(new, 'rb').read()).hexdigest(); check('the new file installs on a clean Android', install(new)); check('Android reads the right version', info()[:2] == (code, version), info())
+    launch(); walk(r'(your mixes|browse by mood|quick picks|new releases.*)', 200); time.sleep(10); shot('home'); log('home:', labels(nodes())[:20])
+    check('a first start reaches Home', alive() and find(nodes(), r'library') is not None); run('uninstall', PKG)
+    install(old); launch(); walk('library', 240); time.sleep(5); before = info(); seed(); check('the new file installs over the old version', install(new, '-r')); after = info()
+    check('it replaced the old version and kept its data', after[0] == code and after[2] == before[2], (before, after)); check('the installed file is exactly the release file', apk_sha() == want); afterwards(version)
+
+for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
+log('Android', sh('getprop ro.build.version.release').strip(), 'abis', sh('getprop ro.product.cpu.abilist').strip()); a = sys.argv[1:]
+try:
+    if a[0] == 'update': update(a[1], a[2], int(a[3]))
+    else: package(a[1], a[2], a[3], int(a[4]))
+finally: finish()
