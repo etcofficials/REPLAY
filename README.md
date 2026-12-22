@@ -89,7 +89,7 @@ Requires Android 7.0 or newer on a 64-bit (arm64-v8a) phone, and an internet con
 2. Run it. REPLAY installs for your Windows account only, without administrator rights.
 3. Open REPLAY from the Start menu, then sign in or continue without an account.
 
-Requires Windows 10 or 11 (64-bit), about 450 MB of disk space and about 400 MB of free memory while running. Your data
+Requires Windows 10 or 11 (64-bit), about 310 MB of disk space and about 400 MB of free memory while running. Your data
 lives in `%APPDATA%\REPLAY` and is kept across updates.
 
 <p align="center">

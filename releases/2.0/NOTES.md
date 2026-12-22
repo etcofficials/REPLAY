@@ -24,7 +24,7 @@ REPLAY 2.0 is out for Android and Windows, with the same new design on both and 
 | | File | Needs |
 |---|---|---|
 | **Android** | `REPLAY-2.0-android-arm64.apk` | Android 7.0 or newer, 64-bit (arm64) phone |
-| **Windows** | `REPLAY-2.0-windows-x64-setup.exe` | Windows 10 or 11, 64-bit, about 450 MB of disk space |
+| **Windows** | `REPLAY-2.0-windows-x64-setup.exe` | Windows 10 or 11, 64-bit, about 310 MB of disk space |
 
 **Android:** download the APK on your phone and open it. If Android asks, allow installing apps from your browser or file manager.
 
