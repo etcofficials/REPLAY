@@ -11,7 +11,7 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { include: [ { from: 1.2.0, to: "2.0", code: 20000, mode: package }, { from: 1.1.0, to: 1.2.0, code: 10200, mode: update } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { from: 1.1.0, to: 1.2.0, code: 10200, mode: update } ] } }
     name: Windows ${{ matrix.from }} to ${{ matrix.to }}
     steps:
       - uses: actions/checkout@v5

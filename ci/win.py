@@ -54,12 +54,13 @@ def lines(im):
     return list(rows.values())
 def text(ls): return ' / '.join(' '.join(w[0] for w in l) for l in ls)
 def spot(ls, phrase):
-    """the middle of [phrase] on screen, or None"""
-    want = phrase.lower().split()
+    """the middle of [phrase] on screen, or None; the lowest one when it's there twice, as buttons sit below the text"""
+    want = phrase.lower().split(); at = []
     for l in ls:
         ws = [w[0].lower().strip('.,:…') for w in l]
         for i in range(len(ws) - len(want) + 1):
-            if ws[i:i + len(want)] == want: a, b = l[i], l[i + len(want) - 1]; return (a[1] + b[1] + b[3]) // 2, a[2] + a[4] // 2
+            if ws[i:i + len(want)] == want: a, b = l[i], l[i + len(want) - 1]; at.append(((a[1] + b[1] + b[3]) // 2, a[2] + a[4] // 2))
+    return max(at, key=lambda q: q[1]) if at else None
 def see(phrase, secs, name=None, step=2):
     end = time.time() + secs; ls = []
     while time.time() < end:
