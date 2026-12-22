@@ -165,7 +165,8 @@ class TabOwnership(private val navigationItems: List<Screens>) {
 }
 
 /** The bar itself, a stadium the mini player's 64dp matches. */
-internal val NavBarHeight = 64.dp
+// REPLAY 2.0: a touch more compact (was 64 dp); every tab keeps a 48 dp touch target
+internal val NavBarHeight = 56.dp
 internal val NavBarShape by squarable { RoundedCornerShape(50) }
 
 /** How bright an unlit tab's icon is. */
@@ -208,6 +209,11 @@ fun AppNavigationBar(
         return
     }
     val glassState = LocalGlassState.current ?: remember { GlassState() }
+    // REPLAY 2.0: the lit tab and its pill follow the playing song's colour, eased over a second when the song changes
+    val songTheme = com.mochyy.mochymusic.etc.theme.LocalSongTheme.current
+    val navAccent = androidx.compose.animation.animateColorAsState(
+        androidx.compose.ui.graphics.lerp(songTheme.value.primary, Color.White, 0.35f), tween(1_000), label = "navAccent",
+    )
     val accentWash = rememberChromeAccentWash()
     val selectedIndex = navigationItems.indexOfFirst { it.route == selectedTabRoute }
     val tabCount = navigationItems.size
@@ -224,15 +230,15 @@ fun AppNavigationBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp)
                 .align(Alignment.TopCenter)
                 .height(NavBarHeight)
-                .press3D(maxTilt = 4f, pressedScale = 0.985f)
                 .then(if (moduleGlass?.shadow == false) Modifier else Modifier.dropShadow(NavBarShape, ChromeShadow))
                 .clip(NavBarShape)
                 .drawWithContent {
                     drawContent()
-                    if (moduleGlass?.outline != false) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                    // REPLAY 2.0: no hairline round the bar unless a look asks for one
+                    if (moduleGlass?.outline == true) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
                 }
         ) {
             FrostedChromeGlass(
@@ -248,7 +254,7 @@ fun AppNavigationBar(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = NavRowPadding)
-                    .navHighlight(pill, tabCount) { moduleGlass?.drawsPill != true }
+                    .navHighlight(pill, tabCount, drawn = { moduleGlass?.drawsPill != true }, tint = { navAccent.value })
                     .navPillDrag(pill, tabCount, selectedIndex) { index ->
                         navigationItems.getOrNull(index)?.let { onItemClick(it, index == selectedIndex) }
                     },
@@ -261,6 +267,7 @@ fun AppNavigationBar(
                         isSelected = screen.route == selectedTabRoute,
                         onItemClick = onItemClick,
                         onDoubleTap = onSearchDoubleTap.takeIf { screen == Screens.Search },
+                        accent = { navAccent.value },
                     )
                 }
             }
@@ -287,13 +294,14 @@ internal fun RowScope.NavTab(
     isSelected: Boolean,
     onItemClick: (Screens, Boolean) -> Unit,
     onDoubleTap: (() -> Unit)?,
+    accent: (() -> Color)? = null,
 ) {
     val viewConfiguration = LocalViewConfiguration.current
     val interactionSource = remember { MutableInteractionSource() }
     val lastTap = remember { longArrayOf(0L) }
     val lit = animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
-        animationSpec = tween(200),
+        animationSpec = tween(240),
         label = "nav_tab_lit"
     )
 
@@ -306,7 +314,7 @@ internal fun RowScope.NavTab(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .pressBounce(interactionSource, pressedScale = 0.85f)
+            .pressBounce(interactionSource, pressedScale = 0.94f)
             .clickable(
                 interactionSource = interactionSource,
                 indication = RemoteFocus,
@@ -319,9 +327,9 @@ internal fun RowScope.NavTab(
         contentAlignment = Alignment.Center
     ) {
         if (screen == Screens.Library) {
-            LibraryDownloadIcon { TabIcons(screen, unlitIcon, litIcon, iconSize) { lit.value } }
+            LibraryDownloadIcon { TabIcons(screen, unlitIcon, litIcon, iconSize, accent) { lit.value } }
         } else {
-            TabIcons(screen, unlitIcon, litIcon, iconSize) { lit.value }
+            TabIcons(screen, unlitIcon, litIcon, iconSize, accent) { lit.value }
         }
     }
 }
@@ -333,9 +341,11 @@ private fun TabIcons(
     unlitIcon: androidx.compose.ui.graphics.painter.Painter,
     litIcon: androidx.compose.ui.graphics.painter.Painter,
     iconSize: androidx.compose.ui.unit.Dp,
+    accent: (() -> Color)? = null,
     lit: () -> Float,
 ) {
-    Box(contentAlignment = Alignment.Center) {
+    // REPLAY 2.0: the lit icon grows to 108% and takes the song's colour; both read while drawing, so nothing recomposes
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.graphicsLayer { val s = 1f + 0.08f * lit(); scaleX = s; scaleY = s }) {
         Icon(
             painter = unlitIcon,
             contentDescription = stringResource(screen.titleId),
@@ -350,7 +360,7 @@ private fun TabIcons(
         Icon(
             painter = litIcon,
             contentDescription = null,
-            tint = Color.White,
+            tint = accent?.invoke() ?: Color.White,
             modifier = Modifier
                 .size(iconSize)
                 .graphicsLayer {

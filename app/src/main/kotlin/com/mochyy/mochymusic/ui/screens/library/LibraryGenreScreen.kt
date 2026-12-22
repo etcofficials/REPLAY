@@ -69,6 +69,8 @@ fun LibraryGenreScreen(navController: NavController) {
 
     fun play(start: Song?, shuffle: Boolean) {
         if (songs.isEmpty()) return
+        // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+        if (start != null && !shuffle) { playerConnection.playSongRadio(start.toMediaItem()); return }
         val ordered = if (shuffle) songs.shuffled() else songs
         playerConnection.playQueue(
             ListQueue(

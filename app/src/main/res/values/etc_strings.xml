@@ -532,6 +532,25 @@
     <string name="etc_home_artists">Artists</string>
     <string name="etc_home_suggested">Suggested for You</string>
     <string name="etc_home_recent">Recently Played</string>
+    <string name="etc_home_play_section">Play %1$s</string>
+    <string name="etc_mixes_title">Your Mixes</string>
+    <string name="etc_mixes_sub">Super Mix and eight mixes made from your listening, new every day</string>
+    <string name="etc_mixes_refresh">Refresh</string>
+    <string name="etc_mixes_making">Making your mixes…</string>
+    <string name="etc_collection_making">Finding songs for you…</string>
+    <string name="etc_collection_count">%1$d songs</string>
+    <string name="etc_mixes_failed">Your mixes couldn\'t be made right now. Check your connection and try again.</string>
+    <string name="etc_mix_detail_sub">%1$s · %2$d songs</string>
+    <string name="etc_mix_shuffle">Shuffle</string>
+    <string name="etc_mix_empty">Nothing here yet. Listen to a few more songs and REPLAY will fill it.</string>
+    <string name="etc_mix_count_today">%1$d songs · updated today</string>
+    <string name="etc_mix_count_starter">%1$d songs · a starter, it learns as you listen</string>
+    <string name="etc_discover_title">Discover</string>
+    <string name="etc_discover_sub">New songs and artists close to your taste</string>
+    <string name="etc_gems_title">Forgotten Gems</string>
+    <string name="etc_gems_sub">Songs you loved and haven\'t played in a while</string>
+    <string name="etc_mood_sub">This mood, in the languages you listen to</string>
+    <string name="etc_home_all_mixes">All mixes</string>
     <string name="etc_home_new_releases">New Releases</string>
     <string name="etc_home_made_for_you">Made for You</string>
     <string name="etc_home_your_mixes">Your Mixes</string>
@@ -898,4 +917,33 @@
     </plurals>
     <string name="etc_recap_share_failed">Could not make the picture. Try again.</string>
     <string name="etc_home_trending">Trending now</string>
+    <!-- REPLAY 2.0 Home (cherry-blossom design) -->
+    <string name="etc_mood_energy2">Energy</string>
+    <string name="etc_mood_late">Late Night</string>
+    <string name="etc_mood_rainy">Rainy</string>
+    <string name="etc_mood_mix">Mix</string>
+    <string name="etc_home_view_all">View All</string>
+    <string name="etc_home_play_all">Play all</string>
+    <!-- REPLAY 2.0 Home, second design -->
+    <string name="etc_home_listen_again">Listen Again</string>
+    <string name="etc_home_listen_again_sub">Songs you keep coming back to</string>
+    <string name="etc_home_maybe">Maybe You Like This</string>
+    <string name="etc_home_suggested_sub">Songs picked from what you listen to</string>
+    <string name="etc_home_releases_sub">Out in the last few weeks, in your languages</string>
+    <string name="etc_home_trending_sub">Popular right now, artists you play first</string>
+    <string name="etc_home_fav_artists">Your Favourite Artists</string>
+    <string name="etc_home_rediscover">Rediscover</string>
+    <string name="etc_home_new_artists">New Artists for You</string>
+    <string name="etc_home_refresh">New picks</string>
+    <string name="etc_mood_happy2">Happy</string>
+    <string name="etc_mood_workout2">Workout</string>
+    <string name="search_recent_title">Recent searches</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_trending_title">Trending searches</string>
+    <string name="search_explore_language">Explore by Language</string>
+    <string name="etc_credit_data">Recommendations use music data from ListenBrainz and MusicBrainz (MetaBrainz Foundation, CC0), Deezer and JioSaavn. Lyrics from LRCLIB. Search photo: Chureito Pagoda and Mount Fuji by Olivier Bruchez (CC BY-SA 2.0, Wikimedia Commons).</string>
+    <string name="etc_home_pick_languages">Your languages</string>
+    <string name="etc_home_pick_languages_sub">Optional: pick a few and REPLAY starts there. It learns from what you play either way.</string>
+    <string name="etc_home_popular_artists">Popular Artists</string>
+    <string name="etc_credit_photo">Search photo: Chureito Pagoda and Mount Fuji by Olivier Bruchez, CC BY-SA 2.0 (Wikimedia Commons).</string>
 </resources>

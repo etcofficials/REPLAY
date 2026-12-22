@@ -152,7 +152,8 @@ fun HistoryScreen(
                         isPlaying = active && isPlaying,
                         modifier = Modifier.revealOnAppear(key = "event_${eventWithSong.event.id}", seenState = revealSeen),
                         onClick = {
-                            if (song.id == mediaMetadata?.id) playerConnection.togglePlayPause() else playFrom(song)
+                            // REPLAY 2.0: one song picked plays its own radio; the Play button above plays the whole history
+                            if (song.id == mediaMetadata?.id) playerConnection.togglePlayPause() else playerConnection.playSongRadio(song.toMediaItem())
                         },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

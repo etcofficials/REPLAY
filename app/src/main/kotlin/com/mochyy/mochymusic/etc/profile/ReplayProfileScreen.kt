@@ -117,6 +117,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -164,7 +165,9 @@ class ProfileStatsViewModel @Inject constructor(private val database: MusicDatab
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val topArtists: StateFlow<List<Artist>> = range
-        .flatMapLatest { database.mostPlayedArtists(fromTimeStamp = since(it), limit = 5) }
+        .flatMapLatest { database.mostPlayedArtists(fromTimeStamp = since(it), limit = 15) }
+        // the catalogue can give one artist more than one id (a channel and an artist page): each artist once, at its top place
+        .map { list -> list.distinctBy { com.etclabs.replay.intel.Languages.keyOf(it.artist.name) }.take(5) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private fun since(r: StatsRange): Long = r.days?.let { LocalDateTime.now().minusDays(it).toInstant(ZoneOffset.UTC).toEpochMilli() } ?: 0L

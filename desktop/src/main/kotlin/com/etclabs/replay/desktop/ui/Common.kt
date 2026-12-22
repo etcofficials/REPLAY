@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -67,20 +69,61 @@ import okhttp3.Request
 
 /** artwork from the web, decoded off the UI thread and kept in a small LRU cache (about 120 images) */
 object Images {
+    // REPLAY 2.0: artwork is decoded at most 512 px on its long side (YouTube sends up to 1280 x 720, 3.7 MB each once
+    // decoded, and a long list held hundreds of them: 2 GB after browsing), and at most 160 are kept
+    private const val MaxSide = 512
     private val cache = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 120
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 160
+    }
+
+    private fun decode(bytes: ByteArray): ImageBitmap {
+        val img = org.jetbrains.skia.Image.makeFromEncoded(bytes)
+        val scale = minOf(1f, MaxSide.toFloat() / maxOf(img.width, img.height))
+        // immutable: Skia keeps an immutable picture on the graphics card; a mutable one is uploaded again on every frame
+        // the window draws (with petals falling, dozens of covers a frame, which kept the PC busy while idle)
+        if (scale >= 1f) return org.jetbrains.skia.Bitmap.makeFromImage(img).also { img.close(); it.setImmutable() }.asComposeImageBitmap()
+        val bmp = org.jetbrains.skia.Bitmap()
+        bmp.allocN32Pixels((img.width * scale).toInt().coerceAtLeast(1), (img.height * scale).toInt().coerceAtLeast(1))
+        img.scalePixels(bmp.peekPixels()!!, org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.NONE), false)
+        img.close()
+        bmp.setImmutable()
+        return bmp.asComposeImageBitmap()
     }
 
     fun cached(url: String): ImageBitmap? = synchronized(cache) { cache[url] }
+
+    /** [image] scaled down to [side] px on its long side (for the soft colour field behind Home and Search) */
+    fun shrink(image: ImageBitmap, side: Int): ImageBitmap {
+        val src = org.jetbrains.skia.Image.makeFromBitmap(image.asSkiaBitmap())
+        val scale = side.toFloat() / maxOf(src.width, src.height)
+        val bmp = org.jetbrains.skia.Bitmap()
+        bmp.allocN32Pixels((src.width * scale).toInt().coerceAtLeast(1), (src.height * scale).toInt().coerceAtLeast(1))
+        src.scalePixels(bmp.peekPixels()!!, org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.NONE), false)
+        src.close()
+        bmp.setImmutable()
+        return bmp.asComposeImageBitmap()
+    }
 
     suspend fun load(url: String): ImageBitmap? = cached(url) ?: withContext(Dispatchers.IO) {
         runCatching {
             Cloud.http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 val bytes = r.body!!.bytes()
-                org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
+                decode(bytes)
             }
         }.getOrNull()?.also { synchronized(cache) { cache[url] = it } }
+    }
+}
+
+/**
+ * The playing song's artwork shrunk to 24 px and stretched over its box: a soft field of the song's own colours (a
+ * natural blur that costs nothing), fading in when the song changes.
+ */
+@Composable
+fun TinyArtwork(url: String) {
+    androidx.compose.animation.Crossfade(url, animationSpec = androidx.compose.animation.core.tween(1_100), label = "tinyArt") { u ->
+        val tiny by androidx.compose.runtime.produceState<ImageBitmap?>(null, u) { value = Images.load(u)?.let { Images.shrink(it, 12) } }
+        tiny?.let { Image(it, null, contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low, modifier = Modifier.fillMaxSize()) }
     }
 }
 
@@ -204,6 +247,8 @@ fun SongRow(song: Song, index: Int?, playing: Boolean, liked: Boolean, onPlay: (
     val t = LocalTokens.current
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
+    // resting the pointer on a song for a moment looks up its stream in the background, so a click plays at once
+    androidx.compose.runtime.LaunchedEffect(hovered) { if (hovered) { kotlinx.coroutines.delay(600); com.etclabs.replay.desktop.media.Player.warm(listOf(song)) } }
     ContextMenuArea(items = { menu.map { (label, action) -> ContextMenuItem(label, action) } }) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -214,7 +259,8 @@ fun SongRow(song: Song, index: Int?, playing: Boolean, liked: Boolean, onPlay: (
             NetImage(song.thumbnail, Modifier.size(42.dp), RoundedCornerShape(8.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(song.title, color = if (playing) t.accent else t.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.title, color = if (playing) t.accent else t.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand).clickable { SongDetails.open(song) })
                 Text(song.artist, color = t.inkSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (liked) Text("♥", color = t.accent, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))

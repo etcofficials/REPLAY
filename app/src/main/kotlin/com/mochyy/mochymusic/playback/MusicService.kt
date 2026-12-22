@@ -333,6 +333,9 @@ class MusicService :
     lateinit var replayIntelligence: com.mochyy.mochymusic.etc.intel.ReplayIntelligence
 
     @Inject
+    lateinit var mixBook: com.mochyy.mochymusic.etc.intel.ReplayMixBook
+
+    @Inject
     lateinit var lyricsHelper: LyricsHelper
 
     @Inject
@@ -2547,6 +2550,25 @@ class MusicService :
         return status
     }
 
+    // a song radio's songs in the language of the song it grew from (ReplayIntelligence.sameLanguageAs); other queues as they are
+    private suspend fun radioInSeedLanguage(queue: Queue, status: Queue.Status): Queue.Status {
+        val seed = queue.preloadItem ?: return status
+        if (!queue.isSongRadio) return status
+        if (status.items.isEmpty()) return status
+        // REPLAY's shared song radio (the same as REPLAY for Windows): the song's own language, the listener's taste,
+        // no song twice, never one artist twice in a row; nothing already in the queue comes back
+        val queued = withContext(Dispatchers.Main.immediate) { (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toHashSet() }
+        val fresh = status.items.filter { it.mediaId != seed.id && it.mediaId !in queued }
+        val radio = runCatching { mixBook.songRadio(seed, fresh) }.getOrNull()?.filter { it.mediaId !in queued }
+        if (radio.isNullOrEmpty()) {
+            val artist = seed.artists.firstOrNull()?.name ?: return status
+            val seedIndex = status.items.indexOfFirst { it.mediaId == seed.id }
+            val keepFirst = if (seedIndex >= 0) seedIndex + 1 else 0
+            return status.copy(items = runCatching { replayIntelligence.sameLanguageAs(seed.title, artist, status.items, keepFirst) }.getOrDefault(status.items))
+        }
+        return status.copy(items = radio, mediaItemIndex = 0)
+    }
+
     // a queue's songs, with the ones the listener hides already taken out unless that would leave the queue empty
     private suspend fun readQueue(queue: Queue): Queue.Status =
         withContext(Dispatchers.IO) {
@@ -2611,7 +2633,9 @@ class MusicService :
         manual: List<MediaItem> = emptyList(),
     ) {
         // read once only: a youtube queue moves on to its next page if it's asked twice
-        val initialStatus = read ?: readQueue(queue)
+        val readStatus = read ?: readQueue(queue)
+        // REPLAY 2.0: a radio started from one song keeps to that song's language; the song itself is already playing
+        val initialStatus = radioInSeedLanguage(queue, readStatus)
         if (generation != queueGeneration) return
 
         val preloadId = queue.preloadItem?.id
@@ -2897,7 +2921,9 @@ class MusicService :
                 .onFailure { Timber.tag(TAG).w(it, "Failed to load next queue page") }
                 .getOrDefault(emptyList())
                 .filterExplicit(hideExplicit)
-            val page = rawPage.filterVideoSongs(hideVideos).ifEmpty { rawPage }
+            val shown = rawPage.filterVideoSongs(hideVideos).ifEmpty { rawPage }
+            // REPLAY 2.0: a song radio's later pages keep to its seed song's language too
+            val page = radioInSeedLanguage(queue, Queue.Status(null, shown, 0)).items
             if (page.isNotEmpty()) return page to false
         }
 

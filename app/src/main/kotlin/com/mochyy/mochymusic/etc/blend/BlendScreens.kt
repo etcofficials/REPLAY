@@ -593,7 +593,8 @@ fun BlendScreen(navController: NavController, viewModel: BlendDetailViewModel = 
                                 Note(stringResource(if (state.members.size < 2) R.string.etc_blend_need_friend else R.string.etc_blend_waiting))
                             } else state.tracks.forEachIndexed { i, track ->
                                 TrackRow(track) {
-                                    connection?.playQueue(ListQueue(title = blend?.name, items = state.tracks.map { it.toMediaItem() }, startIndex = i))
+                                    // REPLAY 2.0: one song picked on its own plays first, then its own radio
+                                    connection?.playSongRadio(track.toMediaItem())
                                 }
                             }
                             BlendTab.Match -> MatchView(blend?.compatibility)

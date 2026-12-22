@@ -75,7 +75,7 @@ fun UpdatePrompt(onInstallNow: () -> Unit) {
         title = { Text("REPLAY ${r.versionName} is available", color = t.ink, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(Modifier.width(460.dp).heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-                Text("You have ${BuildConfig.VERSION}. The new version is ${r.versionName}.  ·  Download size: $mb", color = t.inkSoft, fontSize = 13.sp)
+                Text("You have ${Updates.installedName}. The new version is ${r.versionName}.  ·  Download size: $mb", color = t.inkSoft, fontSize = 13.sp)
                 if (r.critical) Text(
                     "This update matters for security or compatibility. It's still your choice when to install it.",
                     color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp),
@@ -120,7 +120,7 @@ fun UpdateSettings() {
     val scope = rememberCoroutineScope()
     val state by Updates.state.collectAsState()
     var beta by remember { mutableStateOf(com.etclabs.replay.desktop.data.Settings.getBool("upd_beta", false)) }
-    Text("Installed: REPLAY for Windows ${BuildConfig.VERSION}", color = t.ink, fontSize = 14.sp)
+    Text("Installed: REPLAY for Windows ${Updates.installedName}", color = t.ink, fontSize = 14.sp)
     val line = when (val s = state) {
         Updates.State.Idle -> "Not checked yet in this run."
         Updates.State.Checking -> "Checking for a new version…"

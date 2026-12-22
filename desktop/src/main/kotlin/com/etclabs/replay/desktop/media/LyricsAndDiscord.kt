@@ -75,6 +75,41 @@ object DiscordPresence {
         if (on) update() else clear()
     }
 
+    // REPLAY 2.0, the same defaults as Android: both buttons open REPLAY. The labels can be changed; Discord allows
+    // 32 characters, and an empty label leaves that button off
+    const val DefaultButton1 = "Replay"
+    const val DefaultButton2 = "Open REPLAY"
+    /** REPLAY's page, where both buttons lead (the same address as on Android) */
+    const val ReplayPageUrl = "https://etcofficials.github.io/ETC-LABS/software/replay/"
+    val button1: String get() = Settings.get("discordButton1", DefaultButton1)
+    val button2: String get() = Settings.get("discordButton2", DefaultButton2)
+    /** "listening" (Listening to REPLAY) or "playing" (Playing REPLAY) */
+    val kind: String get() = Settings.get("discordKind", "listening")
+    // what reaches Discord, all on by default; a part switched off is never sent
+    val showSong: Boolean get() = Settings.getBool("discordShowSong", true)
+    val showArtist: Boolean get() = Settings.getBool("discordShowArtist", true)
+    val showArtwork: Boolean get() = Settings.getBool("discordShowArtwork", true)
+    val showTime: Boolean get() = Settings.getBool("discordShowTime", true)
+    val showButtons: Boolean get() = Settings.getBool("discordShowButtons", true)
+
+    /** the Discord options, as saved in Settings (or given, in a test) */
+    data class Options(
+        val button1: String = DefaultButton1, val button2: String = DefaultButton2, val kind: String = "listening",
+        val showSong: Boolean = true, val showArtist: Boolean = true, val showArtwork: Boolean = true, val showTime: Boolean = true, val showButtons: Boolean = true,
+    ) {
+        companion object {
+            fun saved() = Options(DiscordPresence.button1, DiscordPresence.button2, DiscordPresence.kind, DiscordPresence.showSong, DiscordPresence.showArtist, DiscordPresence.showArtwork, DiscordPresence.showTime, DiscordPresence.showButtons)
+        }
+    }
+
+    /** a Discord option changed: the status is sent again with it */
+    fun optionsChanged() {
+        // a moment after the last change (typing a label sends it once, not per letter)
+        optionsJob?.cancel()
+        optionsJob = scope.launch { delay(700); lastSent = ""; update() }
+    }
+    private var optionsJob: kotlinx.coroutines.Job? = null
+
     private fun connect(): Boolean {
         if (pipe != null) return true
         for (i in 0..9) {
@@ -116,29 +151,45 @@ object DiscordPresence {
     /** REPLAY's logo, as published on ETC LAB, for the small picture */
     private const val ReplayLogoUrl = "https://etcofficials.github.io/ETC-LABS/assets/logos/replay.png"
 
+
+    /** what Discord is sent for [song], [positionMs] into it at [now]: the status with the options in Settings */
+    fun activityFor(song: Song, positionMs: Long, now: Long, o: Options = Options.saved()): JSONObject {
+        val start = now - positionMs
+        return JSONObject()
+                    .put("type", if (o.kind == "playing") 0 else 2)
+                    .apply {
+                        // Discord needs at least two characters in a line it shows
+                        if (o.showSong && song.title.length >= 2) put("details", song.title.take(128))
+                        if (o.showArtist && song.artist.length >= 2) put("state", song.artist.take(128))
+                        if (o.showTime) put("timestamps", JSONObject().put("start", start).apply { if (song.duration > 0) put("end", start + song.duration * 1000L) })
+                    }
+                    // the cover large (or REPLAY's logo when artwork is off), REPLAY's logo small
+                    .put(
+                        "assets",
+                        JSONObject()
+                            .put("large_image", (if (o.showArtwork) song.thumbnail else null) ?: ReplayLogoUrl)
+                            .put("large_text", (if (o.showSong) song.albumName else null) ?: "REPLAY by ETC LABS")
+                            .put("small_image", ReplayLogoUrl)
+                            .put("small_text", "REPLAY"),
+                    )
+                    .apply {
+                        // REPLAY 2.0: REPLAY's own buttons, never another music service's: "Replay" and "Open REPLAY",
+                        // both opening REPLAY. Hosting a Listen Together session, the first one is the invitation instead
+                        if (!o.showButtons) return@apply
+                        val buttons = org.json.JSONArray()
+                        val invite = (com.etclabs.replay.desktop.data.ListenTogether.mode.value as? com.etclabs.replay.desktop.data.ListenTogether.Mode.Hosting)?.invite
+                        if (invite != null) buttons.put(JSONObject().put("label", "Listen with me").put("url", com.etclabs.replay.desktop.data.ListenSync.inviteUrl(invite.code)))
+                        else o.button1.trim().take(32).takeIf { it.isNotEmpty() }?.let { buttons.put(JSONObject().put("label", it).put("url", ReplayPageUrl)) }
+                        o.button2.trim().take(32).takeIf { it.isNotEmpty() }?.let { buttons.put(JSONObject().put("label", it).put("url", ReplayPageUrl)) }
+                        if (buttons.length() > 0) put("buttons", buttons)
+                    }
+    }
+
     fun update() {
         if (!enabled) return
         scope.launch {
             val song = Player.current
-            val activity = if (song != null && Player.playing.value) {
-                val now = System.currentTimeMillis()
-                val start = now - Player.positionMs.value
-                JSONObject()
-                    .put("type", 2)
-                    .put("details", song.title.take(128))
-                    .put("state", song.artist.take(128).ifBlank { "REPLAY" })
-                    .put("timestamps", JSONObject().put("start", start).apply { if (song.duration > 0) put("end", start + song.duration * 1000L) })
-                    // the cover large, REPLAY's logo small (both https addresses Discord fetches itself)
-                    .put(
-                        "assets",
-                        JSONObject()
-                            .put("large_image", song.thumbnail ?: ReplayLogoUrl)
-                            .put("large_text", song.albumName ?: "REPLAY by ETC Labs")
-                            .put("small_image", ReplayLogoUrl)
-                            .put("small_text", "REPLAY"),
-                    )
-                    .put("buttons", org.json.JSONArray().put(JSONObject().put("label", "Listen on YouTube Music").put("url", "https://music.youtube.com/watch?v=${song.id}")))
-            } else null
+            val activity = if (song != null && Player.playing.value) activityFor(song, Player.positionMs.value, System.currentTimeMillis()) else null
             val key = activity?.toString()?.replace(Regex("\"start\":\\d+"), "") ?: "none"
             if (key == lastSent && pipe != null) return@launch
             if (!connect()) { scheduleRetry(); return@launch }

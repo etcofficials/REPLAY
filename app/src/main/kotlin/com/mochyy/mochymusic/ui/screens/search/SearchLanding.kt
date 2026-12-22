@@ -3,6 +3,7 @@
 
 package com.mochyy.mochymusic.ui.screens.search
 
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -84,9 +85,6 @@ import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.etc.art.Leaf
-import com.mochyy.mochymusic.etc.art.LeafCluster
-import com.mochyy.mochymusic.etc.art.LeafKind
-import com.mochyy.mochymusic.etc.art.OrganicBackdrop
 import com.mochyy.mochymusic.etc.intel.MixKind
 import com.mochyy.mochymusic.etc.intel.MoodsRoute
 import com.mochyy.mochymusic.etc.intel.mixRoute
@@ -102,16 +100,9 @@ import com.mochyy.mochymusic.viewmodels.coverKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val Green = Color(0xFF5EE3A1)
-private val GreenDeep = Color(0xFF1FBF7A)
-
-/** the ginkgo leaves at the top right of the search page, and a smaller sprig lower on the right edge */
-private val HeaderLeaves = listOf(
-    Leaf(0.83f, 0.30f, 74.dp, -38f, LeafKind.Ginkgo, Color(0xFF9BE7B0), Color(0xFF1E6B45), phase = 0.00f, sway = 5f),
-    Leaf(0.90f, 0.42f, 58.dp, 12f, LeafKind.Ginkgo, Color(0xFF7FD69A), Color(0xFF175A3A), phase = 0.31f, sway = 6f),
-    Leaf(0.72f, 0.40f, 52.dp, -70f, LeafKind.Ginkgo, Color(0xFF6CC98B), Color(0xFF134D32), phase = 0.58f, sway = 4f),
-    Leaf(0.97f, 0.20f, 64.dp, -12f, LeafKind.Ginkgo, Color(0xFF8BDCA3), Color(0xFF1A6240), phase = 0.77f, sway = 5f),
-)
+// REPLAY 2.0: blossom pink (the names stay so the rest of the page needs no change)
+private val Green = Color(0xFFF2A7C3)
+private val GreenDeep = Color(0xFFD96F9A)
 
 /** a moment: its name and the words REPLAY Intelligence makes its mix from */
 private data class Moment(val label: Int, val query: String)
@@ -159,131 +150,94 @@ internal fun SearchLanding(
     val motion = rememberMotionLevel()
     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    // the opening sequence, 0 → 1 over about a second, once per visit to this page
     val opening = remember { Animatable(if (entered || motion == MotionLevel.Minimal) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (opening.value < 1f) opening.animateTo(1f, tween(if (motion == MotionLevel.Full) 1_100 else 600, easing = FastOutSlowInEasing))
+        if (opening.value < 1f) opening.animateTo(1f, tween(if (motion == MotionLevel.Full) 900 else 500, easing = FastOutSlowInEasing))
         onEntered()
     }
-    val density = LocalDensity.current
-    // the leaves belong to the header: they fade out over the first 220 dp of scrolling
-    val leafAlpha by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 0f
-            else 1f - (listState.firstVisibleItemScrollOffset / with(density) { 220.dp.toPx() }).coerceIn(0f, 1f)
-        }
-    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val connection = com.mochyy.mochymusic.LocalPlayerConnection.current
+    val current = connection?.mediaMetadata?.collectAsState()?.value
+    // the playing song's colours lead the page, as on Home
+    val song = com.mochyy.mochymusic.etc.theme.LocalSongTheme.current.value
+    val colours = remember(song, current != null) { if (current == null) com.etclabs.replay.design.SongColours.Replay else com.etclabs.replay.design.SongColours(song.primary, song.secondary, song.deep) }
+    // Search keeps its own Japanese evening colours; the playing song only leans the accent a little toward its colour
+    val page = com.etclabs.replay.design.JapanPalette.page
+    val accent by androidx.compose.animation.animateColorAsState(if (current == null) com.etclabs.replay.design.JapanPalette.accent else androidx.compose.ui.graphics.lerp(com.etclabs.replay.design.JapanPalette.accent, colours.accent, 0.3f), tween(1_400), label = "searchAccent")
+    val look = com.etclabs.replay.design.Look(accent = accent, page = page)
+    // just the mix book (Home's feed model would load all of Home's rows again every time Search opens)
+    val feed: com.mochyy.mochymusic.etc.home.SearchFeedViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    val recentSearches by com.mochyy.mochymusic.ui.screens.search.RecentSearches.items(context).collectAsState()
+    val trendingSearches by androidx.compose.runtime.produceState<List<String>>(emptyList()) { value = runCatching { feed.book.library.topSearches() }.getOrDefault(emptyList()) }
 
     val groups = sections.orEmpty()
     val moods = remember(groups) { pick(groupLike(groups, "mood") ?: groups.getOrNull(1), PreferredMoods) }
     val genres = remember(groups) { pick(groupLike(groups, "genre") ?: groups.getOrNull(2), PreferredGenres) }
     var allGenres by rememberSaveable { mutableStateOf(false) }
+    val sceneH = top + 360.dp
+    val sceneGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 3 } }
 
-    Box(Modifier.fillMaxSize()) {
-        // the page: deep emerald with soft organic bands and a green light from the top right, fading in first
-        OrganicBackdrop(
-            base = SearchColors.page(false),
-            bands = listOf(Color(0xFF0C2A1E), Color(0xFF0A2219), Color(0xFF081B14)),
-            light = Green.copy(alpha = 0.16f),
-            lightAt = Offset(0.9f, 0.02f),
-            modifier = Modifier.graphicsLayer { alpha = stage(opening.value, 0, 0.25f) },
-        )
-        LeafCluster(
-            HeaderLeaves,
-            Modifier
-                .fillMaxWidth()
-                .height(top + 230.dp)
-                .graphicsLayer {
-                    val p = stage(opening.value, 1, 0.45f)
-                    translationX = (1f - p) * 30.dp.toPx()
-                    translationY = (1f - p) * -20.dp.toPx()
-                },
-            alpha = { leafAlpha * stage(opening.value, 1, 0.45f) },
-        )
-
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = top + 12.dp, bottom = bottom + 28.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item("brand", contentType = "brand") {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).staged(opening, 1)) {
-                    ReplayWordmark(Modifier.align(Alignment.Center).height(22.dp), lit = Green)
-                    AsyncImage(
-                        model = profilePicture?.let { if (it.contains("://")) it else "file://$it" },
-                        contentDescription = stringResource(R.string.etc_home_profile),
-                        contentScale = ContentScale.Crop,
-                        placeholder = painterResource(R.drawable.person),
-                        error = painterResource(R.drawable.person),
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .border(1.5.dp, Green.copy(alpha = 0.7f), CircleShape)
-                            .clickable(onClick = onProfile),
-                    )
-                }
-            }
-            item("heading", contentType = "heading") {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp).staged(opening, 2)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.size(width = 5.dp, height = 40.dp).clip(RoundedCornerShape(3.dp)).background(Green))
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.search), color = SearchColors.Primary, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text(stringResource(R.string.search_landing_subtitle), color = SearchColors.Secondary, fontSize = 16.sp, modifier = Modifier.padding(start = 17.dp, top = 6.dp))
-                }
-            }
-            item("field", contentType = "field") {
-                SearchPill(placeholder, onOpenField, onVoice, Modifier.padding(horizontal = 20.dp, vertical = 22.dp).staged(opening, 3, scaleFrom = 0.96f))
-            }
-
-            // Explore by Mood
-            item("moods_h", contentType = "header") {
-                SectionTitle(R.drawable.music_note, stringResource(R.string.search_explore_mood), Modifier.staged(opening, 4)) { navController.navigate(MoodsRoute) }
-            }
-            item("moods", contentType = "row") {
-                BoxWithConstraints(Modifier.fillMaxWidth().staged(opening, 4)) {
-                    val card = cardWidth(maxWidth)
-                    if (moods.isEmpty()) SkeletonCards(card, 104.dp)
-                    else LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(moods, key = { "mood" + it.title }) { item ->
-                            CategoryCard(item, viewModel, card, 104.dp, motion) { openCategory(navController, item) }
-                        }
-                    }
-                }
-            }
-
-            // Explore by Genre: two rows across, More Genres at the end opens every genre below
-            item("genres_h", contentType = "header") {
-                SectionTitle(R.drawable.graphic_eq, stringResource(R.string.search_explore_genre), Modifier.staged(opening, 5)) { allGenres = !allGenres }
-            }
-            item("genres", contentType = "grid") {
-                BoxWithConstraints(Modifier.fillMaxWidth().staged(opening, 5)) {
-                    val card = cardWidth(maxWidth)
-                    if (genres.isEmpty()) SkeletonCards(card, 104.dp)
-                    else LazyHorizontalGrid(
-                        rows = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.height(218.dp),
+    Box(Modifier.fillMaxSize().background(page)) {
+        // the song-coloured atmosphere: its artwork as a soft field, a lone snowy peak in haze, petals; it moves up with
+        // the page as it scrolls (a layer offset, nothing repainted) and rests once it's gone
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = bottom + 28.dp), modifier = Modifier.fillMaxSize()) {
+            // the top of the page: Mount Fuji, the Chureito Pagoda and cherry trees (Olivier Bruchez, CC BY-SA 2.0), graded
+            // to a pink evening, the same every time (the playing song only tints the light). It is part of the list, so it
+            // moves up exactly as far as the page scrolls; inside it the photo drifts a little slower (depth)
+            item("hero", contentType = "hero") {
+                Box(Modifier.fillMaxWidth().height(sceneH)) {
+                    com.etclabs.replay.design.JapanVista(
+                        songTint = if (current == null) null else song.primary, animate = motion != MotionLevel.Minimal && !sceneGone,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            alpha = stage(opening.value, 0, 0.4f)
+                            if (listState.firstVisibleItemIndex == 0) translationY = listState.firstVisibleItemScrollOffset * 0.35f
+                        },
                     ) {
-                        items(genres.take(11), key = { "genre" + it.title }) { item ->
-                            CategoryCard(item, viewModel, card, 104.dp, motion) { openCategory(navController, item) }
+                        androidx.compose.foundation.Image(
+                            painterResource(R.drawable.etc_search_fuji), contentDescription = null, contentScale = ContentScale.Crop,
+                            alignment = androidx.compose.ui.BiasAlignment(-0.35f, -0.2f), modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Column(Modifier.fillMaxSize().padding(top = top + 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).staged(opening, 1)) {
+                            Column(Modifier.weight(1f)) { ReplayWordmark(Modifier.height(22.dp), color = Color.White, lit = accent) }
+                            AsyncImage(
+                                model = profilePicture?.let { if (it.contains("://")) it else "file://$it" },
+                                contentDescription = stringResource(R.string.etc_home_profile), contentScale = ContentScale.Crop,
+                                placeholder = painterResource(R.drawable.person), error = painterResource(R.drawable.person),
+                                modifier = Modifier.size(42.dp).clip(CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.5f), CircleShape).clickable(onClick = onProfile),
+                            )
                         }
-                        item("more") { MoreCard(card, allGenres) { allGenres = !allGenres } }
+                        Spacer(Modifier.weight(1f))
+                        Column(Modifier.padding(horizontal = 20.dp).staged(opening, 2)) {
+                            Text(stringResource(R.string.search), color = Color.White, fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+                            Text(stringResource(R.string.search_landing_subtitle), color = Color.White.copy(alpha = 0.82f), fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        // the search field a little higher than before, like Home's
+                        com.etclabs.replay.design.GlassSearchBar(placeholder, look, modifier = Modifier.padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 64.dp).staged(opening, 3, scaleFrom = 0.97f), onClick = onOpenField) {
+                            com.etclabs.replay.design.GlassIconButton(com.etclabs.replay.design.Glyph.Mic, look, 40.dp, tint = Color.White, onClick = onVoice)
+                        }
                     }
                 }
             }
-            item("all_genres", contentType = "all") {
-                AnimatedVisibility(allGenres, enter = expandVertically(tween(320)) + fadeIn(tween(320)), exit = shrinkVertically(tween(240)) + fadeOut(tween(200))) {
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        val card = cardWidth(maxWidth)
-                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            genres.drop(11).chunked(3).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    row.forEach { item -> CategoryCard(item, viewModel, card, 88.dp, motion) { openCategory(navController, item) } }
+
+            // recent searches: tap to open again
+            recentSearches?.takeIf { it.isNotEmpty() }?.let { recents ->
+                item("recent_h", contentType = "header") { com.etclabs.replay.design.SectionTitle(stringResource(R.string.search_recent_title), look, onAction = { com.mochyy.mochymusic.ui.screens.search.RecentSearches.clear(context) }, action = stringResource(R.string.search_clear)) }
+                item("recent", contentType = "row") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(recents.take(15), key = { "rs" + it.id }) { r ->
+                            com.etclabs.replay.design.CoverCard(r.title, r.byline.orEmpty(), look, width = 120.dp, artwork = {
+                                AsyncImage(model = r.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            }) {
+                                when (r.kind) {
+                                    com.mochyy.mochymusic.ui.screens.search.RecentSearch.Kind.Song -> connection?.playSongRadio(
+                                        feed.book.mediaItems(listOf(com.etclabs.replay.intel.Track(r.id, r.title, listOfNotNull(r.byline), 0, r.thumbnailUrl))).first(),
+                                    )
+                                    com.mochyy.mochymusic.ui.screens.search.RecentSearch.Kind.Album -> navController.navigate("album/${r.id}")
+                                    com.mochyy.mochymusic.ui.screens.search.RecentSearch.Kind.Artist -> navController.navigate("artist/${r.id}")
+                                    com.mochyy.mochymusic.ui.screens.search.RecentSearch.Kind.Playlist -> navController.navigate("online_playlist/${r.id}")
                                 }
                             }
                         }
@@ -291,23 +245,108 @@ internal fun SearchLanding(
                 }
             }
 
-            // Moods & Moments: taller cards for the times of day and situations, each a REPLAY Intelligence mix
-            item("moments_h", contentType = "header") {
-                SectionTitle(R.drawable.queue_music, stringResource(R.string.search_moods_moments), Modifier.staged(opening, 6)) { navController.navigate(MoodsRoute) }
+            // what people are searching for now (JioSaavn's own list)
+            if (trendingSearches.isNotEmpty()) {
+                item("trend_h", contentType = "header") { com.etclabs.replay.design.SectionTitle(stringResource(R.string.search_trending_title), look, glyph = com.etclabs.replay.design.Glyph.Sparkle) }
+                item("trend", contentType = "row") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(trendingSearches.take(12), key = { "ts$it" }) { q ->
+                            Text(q, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.09f)).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                                    .clickable { navController.navigate(searchRoute(q)) }.padding(horizontal = 14.dp, vertical = 9.dp))
+                        }
+                    }
+                }
             }
-            item("moments", contentType = "row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.staged(opening, 6),
+
+            // Explore by Mood: the catalogue's moods with covers from their own playlists; the moods REPLAY can make
+            // personal open the listener's own mood mix
+            item("moods_h", contentType = "header") {
+                com.etclabs.replay.design.SectionTitle(stringResource(R.string.search_explore_mood), look, Modifier.staged(opening, 4), onAction = { navController.navigate(MoodsRoute) })
+            }
+            item("moods", contentType = "row") {
+                if (moods.isEmpty()) SkeletonCards(150.dp, 96.dp)
+                else LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.staged(opening, 4)) {
+                    items(moods, key = { "mood" + it.title }) { item -> CategoryTile(item, viewModel, 150.dp, 96.dp) { openMood(navController, item) } }
+                }
+            }
+
+            // Explore by Language: what's popular in each, artists the listener plays first
+            item("lang_h", contentType = "header") { com.etclabs.replay.design.SectionTitle(stringResource(R.string.search_explore_language), look) }
+            item("lang", contentType = "row") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(SearchLanguages, key = { "l" + it.first }) { (lang, color) ->
+                        val cover by androidx.compose.runtime.produceState<String?>(null, lang) { value = runCatching { feed.book.library.trending(lang).firstOrNull()?.artwork }.getOrNull() }
+                        com.etclabs.replay.design.CategoryCover(com.mochyy.mochymusic.etc.intel.languageShelfTitle(lang), Color(color), width = 150.dp, height = 96.dp, artwork = cover?.let { url -> {
+                            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } }) { navController.navigate(com.mochyy.mochymusic.etc.intel.feedRoute("trend:$lang")) }
+                    }
+                }
+            }
+
+            // Explore by Genre: two rows across; See all opens every genre below
+            item("genres_h", contentType = "header") {
+                com.etclabs.replay.design.SectionTitle(stringResource(R.string.search_explore_genre), look, Modifier.staged(opening, 5), onAction = { allGenres = !allGenres })
+            }
+            item("genres", contentType = "grid") {
+                if (genres.isEmpty()) SkeletonCards(150.dp, 96.dp)
+                else LazyHorizontalGrid(
+                    rows = GridCells.Fixed(2), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(204.dp).staged(opening, 5),
                 ) {
-                    items(Moments, key = { "moment" + it.query }) { moment ->
-                        MomentCard(stringResource(moment.label), moment.query, motion) { navController.navigate(mixRoute(MixKind.Query, moment.query)) }
+                    items(genres.take(14), key = { "genre" + it.title }) { item -> CategoryTile(item, viewModel, 150.dp, 96.dp) { openCategory(navController, item) } }
+                }
+            }
+            item("all_genres", contentType = "all") {
+                AnimatedVisibility(allGenres, enter = expandVertically(tween(320)) + fadeIn(tween(320)), exit = shrinkVertically(tween(240)) + fadeOut(tween(200))) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        val card = cardWidth(maxWidth)
+                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            genres.drop(14).chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { item -> CategoryTile(item, viewModel, card, 84.dp) { openCategory(navController, item) } } }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** the languages Explore by Language offers, each with its colour */
+private val SearchLanguages = listOf(
+    "punjabi" to 0xFFD9963F, "hindi" to 0xFFD9576B, "english" to 0xFF4F7FD9, "haryanvi" to 0xFF6FA35A,
+    "bhojpuri" to 0xFFB86BD9, "tamil" to 0xFFD97A4F, "telugu" to 0xFF4FB5B0, "marathi" to 0xFFC9A24A,
+)
+
+/** a catalogue category: a cover from its own playlists under a wash of its colour, its name at the bottom */
+@Composable
+private fun CategoryTile(item: MoodAndGenres.Item, viewModel: MoodAndGenresViewModel, width: Dp, height: Dp, onClick: () -> Unit) {
+    LaunchedEffect(item.endpoint.browseId, item.endpoint.params) { viewModel.requestCovers(item.endpoint.browseId, item.endpoint.params) }
+    val cover = viewModel.covers[coverKey(item.endpoint.browseId, item.endpoint.params)]?.firstOrNull()
+    com.etclabs.replay.design.CategoryCover(item.title, Color(item.stripeColor.toInt()), width = width, height = height, artwork = cover?.let { url -> {
+        AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    } }, onClick = onClick)
+}
+
+/** a catalogue mood REPLAY can make personal (Chill, Focus, Workout, Romance, Sad, Party…) opens the listener's own */
+private fun openMood(navController: NavController, item: MoodAndGenres.Item) {
+    val t = item.title.lowercase()
+    val mood = when {
+        "chill" in t || "relax" in t -> com.etclabs.replay.intel.Mood.Chill
+        "focus" in t || "study" in t -> com.etclabs.replay.intel.Mood.Focus
+        "workout" in t -> com.etclabs.replay.intel.Mood.Workout
+        "energy" in t -> com.etclabs.replay.intel.Mood.Energy
+        "romance" in t || "romantic" in t || "love" in t -> com.etclabs.replay.intel.Mood.Romantic
+        "sad" in t || "heartbreak" in t -> com.etclabs.replay.intel.Mood.Sad
+        "party" in t -> com.etclabs.replay.intel.Mood.Party
+        "feel good" in t || "happy" in t -> com.etclabs.replay.intel.Mood.Happy
+        "sleep" in t || "commute" in t -> com.etclabs.replay.intel.Mood.Relaxing
+        "rain" in t -> com.etclabs.replay.intel.Mood.Rainy
+        "night" in t -> com.etclabs.replay.intel.Mood.LateNight
+        else -> null
+    }
+    if (mood != null) navController.navigate(com.mochyy.mochymusic.etc.intel.moodRoute(mood)) else openCategory(navController, item)
 }
 
 // ---- the opening sequence ------------------------------------------------------------------------------

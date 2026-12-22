@@ -817,7 +817,12 @@ fun LocalPlaylistScreen(
                             ) {
                                 playerConnection.togglePlayPause()
                             } else {
-                                play(songs, startIndex = songs.indexOfFirst { it.map.id == song.map.id })
+                                if (mixItEnabled) {
+                                    play(songs, startIndex = songs.indexOfFirst { it.map.id == song.map.id })
+                                } else {
+                                    // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+                                    playerConnection.playSongRadio(song.song.toMediaItem())
+                                }
                             }
                         },
                         onLongClick = {

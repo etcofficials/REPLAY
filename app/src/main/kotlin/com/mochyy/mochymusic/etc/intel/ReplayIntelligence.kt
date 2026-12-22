@@ -161,7 +161,16 @@ class ReplayIntelligence @Inject constructor(
         // own picks (a Tamil song in a Punjabi session); songs by the session's artists always fit (SessionCoherence)
         val sessionArtists = (session.anchors + session.accepted).flatMap { it.artistKeys }.toSet()
         val sessionScript = SessionCoherence.sessionScript(session.anchors)
-        val signals = items.map { signalOf(it, analysis) }.filter { SessionCoherence.fits(it, sessionScript, sessionArtists) }
+        // REPLAY 2.0: and nothing in another language than the session's picks, when JioSaavn knows both (ArtistLanguages)
+        val anchorSongs = session.anchors.takeLast(8).map { it.title to it.artists.firstOrNull().orEmpty() }
+        val all = items.map { signalOf(it, analysis) }
+        val languages = ArtistLanguages.resolve(context, anchorSongs + all.map { it.title to it.artists.firstOrNull().orEmpty() })
+        val sessionLanguage = ArtistLanguages.sessionLanguage(anchorSongs.map { languages[ArtistLanguages.keyOf(it.second)] })
+        val signals = all.filter {
+            SessionCoherence.fits(it, sessionScript, sessionArtists) &&
+                (it.artistKeys.any { a -> a in sessionArtists } ||
+                    ArtistLanguages.fits(languages[ArtistLanguages.keyOf(it.artists.firstOrNull().orEmpty())], sessionLanguage))
+        }
         val taste = taste()
         var ranked = Intelligence.rerank(signals, session, taste, continuity, diversity)
         if (ranked.isEmpty()) {
@@ -176,6 +185,28 @@ class ReplayIntelligence @Inject constructor(
         }
         Timber.tag(Tag).d("autoplay %d -> %d (%s)", items.size, ranked.size, continuity)
         return ranked.mapNotNull { byId[it.track.id] }
+    }
+
+    /**
+     * A song radio's songs ([items], from the catalogue's radio for [seedTitle] by [seedArtist]) without the ones in
+     * another language than the song it was started from, when JioSaavn knows both: tapping a Punjabi song plays a
+     * Punjabi radio even when the catalogue's radio drifts into Hindi or English. Songs by the seed's artist always
+     * stay, an unknown language never keeps a song out, and if too little would be left the radio stays as it was.
+     */
+    suspend fun sameLanguageAs(seedTitle: String, seedArtist: String, items: List<MediaItem>, keepFirst: Int = 0): List<MediaItem> {
+        if (!enabled || items.size <= keepFirst || seedArtist.isBlank()) return items
+        val head = items.take(keepFirst)
+        val rest = items.drop(keepFirst)
+        val pairs = rest.map { signalOf(it) }.map { it.title to it.artists.firstOrNull().orEmpty() }
+        val languages = ArtistLanguages.resolve(context, listOf(seedTitle to seedArtist) + pairs)
+        val seedKey = ArtistLanguages.keyOf(seedArtist)
+        val seedLanguage = languages[seedKey] ?: return items
+        val kept = rest.filterIndexed { i, _ ->
+            val artist = ArtistLanguages.keyOf(pairs[i].second)
+            artist == seedKey || ArtistLanguages.fits(languages[artist], seedLanguage)
+        }
+        Timber.tag(Tag).d("radio language %s: %d -> %d", seedLanguage, rest.size, kept.size)
+        return if (kept.size >= minOf(5, rest.size)) head + kept else items
     }
 
     // ---- taste --------------------------------------------------------------------------------------

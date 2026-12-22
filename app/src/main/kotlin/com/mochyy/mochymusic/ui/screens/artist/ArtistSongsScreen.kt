@@ -141,7 +141,7 @@ fun ArtistSongsScreen(
                     isPlaying = active && isPlaying,
                     modifier = Modifier.revealOnAppear(key = "song_${song.id}", seenState = revealSeen, delayMillis = minOf(index, 8) * 28),
                     onClick = {
-                        if (song.id == mediaMetadata?.id) playerConnection.togglePlayPause() else play(startIndex = index)
+                        if (song.id == mediaMetadata?.id) playerConnection.togglePlayPause() else playerConnection.playSongRadio(song.toMediaItem()) // REPLAY 2.0: the song, then its radio
                     },
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

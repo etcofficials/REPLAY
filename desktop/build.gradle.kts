@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "com.etclabs.replay"
-version = "1.2.0"
+version = "2.0.0"
 
 dependencies {
     implementation(compose.desktop.currentOs)
@@ -53,6 +53,10 @@ val generateConfig by tasks.registering {
     }
 }
 kotlin.sourceSets.main { kotlin.srcDir(generatedDir) }
+// REPLAY 2.0: the recommendation rules both apps share (mixes, taste, languages), compiled into each app; their tests run here
+kotlin.sourceSets.main { kotlin.srcDir("../shared/intel/src/main/kotlin") }
+kotlin.sourceSets.main { kotlin.srcDir("../shared/design/src/main/kotlin") }
+kotlin.sourceSets.test { kotlin.srcDir("../shared/intel/src/test/kotlin") }
 tasks.named("compileKotlin") { dependsOn(generateConfig) }
 
 compose.desktop {

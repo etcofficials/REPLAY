@@ -601,7 +601,7 @@ fun HomeScreen(
     // REPLAY: its own home (Daylist, mixes, moods, your music) unless the classic one was chosen in Settings
     val chosenHome by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.REPLAY)
     if (chosenHome == HomeStyle.REPLAY) {
-        com.mochyy.mochymusic.etc.home.ReplayHome(navController = navController)
+        com.mochyy.mochymusic.etc.home.ReplayHome2(navController = navController)
         return
     }
     val menuState = LocalMenuState.current

@@ -203,7 +203,9 @@ internal fun rememberStyleShowing(): () -> Boolean {
     LocalStyleShowing.current?.let { return it }
     val sheet = LocalPlayerBottomSheetState.current
     val covered = LocalStyleCovered.current
-    return remember(sheet, covered) { { (sheet == null || sheet.progress > 0f) && !covered() } }
+    // the same threshold the player's own effects use: a closed sheet can sit a hair above 0, which kept the full-screen
+    // backdrop redrawing behind every page (Home, Library, Search) while nothing on screen moved
+    return remember(sheet, covered) { { (sheet == null || sheet.progress > 0.02f) && !covered() } }
 }
 
 /** when a layout can be seen, for one that isn't the open player (a module's mini player shows while the player is closed) */

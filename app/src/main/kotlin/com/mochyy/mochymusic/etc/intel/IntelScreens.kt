@@ -380,7 +380,7 @@ fun MixScreen(navController: NavController, kindName: String?, mood: String?, vi
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { connection?.playQueue(ListQueue(title = current.title, items = current.songs, startIndex = index)) }
+                            .clickable { connection?.playSongRadio(current.songs[index]) } // REPLAY 2.0: the song, then its own radio
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                     ) {
                         AsyncImage(

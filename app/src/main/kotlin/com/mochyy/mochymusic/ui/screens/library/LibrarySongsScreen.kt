@@ -126,6 +126,8 @@ fun LibrarySongsScreen(
 
     fun play(ordered: List<Song>, start: Song?, shuffle: Boolean) {
         if (ordered.isEmpty()) return
+        // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+        if (start != null && !shuffle) { playerConnection.playSongRadio(start.toMediaItem()); return }
         val queue = if (shuffle) ordered.shuffled() else ordered
         playerConnection.playQueue(
             ListQueue(

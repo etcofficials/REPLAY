@@ -11,6 +11,8 @@ val EtcDiscordShowArtistKey = booleanPreferencesKey("etc_discord_show_artist")
 val EtcDiscordShowArtworkKey = booleanPreferencesKey("etc_discord_show_artwork")
 val EtcDiscordShowProgressKey = booleanPreferencesKey("etc_discord_show_progress")
 val EtcDiscordShowButtonsKey = booleanPreferencesKey("etc_discord_show_buttons")
+/** REPLAY 2.0: the Discord buttons were moved to REPLAY once (see PresenceSettings.migrateButtons) */
+val EtcDiscordButtonsMigratedKey = androidx.datastore.preferences.core.booleanPreferencesKey("etcDiscordButtonsMigrated20")
 
 // Performance & Battery: whether the player's waveform line moves with the music (it never moves while paused or hidden)
 val EtcWaveformMotionKey = booleanPreferencesKey("etc_waveform_motion")

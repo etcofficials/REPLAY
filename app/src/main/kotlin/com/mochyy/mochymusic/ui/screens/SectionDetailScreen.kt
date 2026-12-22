@@ -159,6 +159,13 @@ fun SectionDetailScreen(
     val isThisQueue = queueTitle == title
 
     fun playAll(startItem: Any? = null, shuffled: Boolean = false) {
+        // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+        if (!shuffled) {
+            when (startItem) {
+                is Song -> { playerConnection.playSongRadio(startItem.toMediaItem()); return }
+                is SongItem -> { playerConnection.playSongRadio(startItem.toMediaItem()); return }
+            }
+        }
         if (localSongs.isNotEmpty()) {
             val list = if (shuffled) localSongs.shuffled() else localSongs
             playerConnection.playQueue(

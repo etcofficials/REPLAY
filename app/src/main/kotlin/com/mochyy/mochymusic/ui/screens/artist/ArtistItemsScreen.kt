@@ -168,6 +168,8 @@ fun ArtistItemsScreen(
 
     fun playSongs(start: SongItem? = null, shuffled: Boolean = false) {
         if (songs.isEmpty()) return
+        // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+        if (start != null && !shuffled) { playerConnection.playSongRadio(start.toMediaItem()); return }
         val list = if (shuffled) songs.shuffled() else songs
         playerConnection.playQueue(
             ListQueue(
@@ -202,7 +204,7 @@ fun ArtistItemsScreen(
             } else if (kind == ItemsKind.Songs) {
                 playSongs(start = item)
             } else {
-                playerConnection.playQueue(YouTubeQueue(item.endpoint ?: WatchEndpoint(videoId = item.id), item.toMediaMetadata()))
+                playerConnection.playQueue(YouTubeQueue.radio(item.toMediaMetadata())) // REPLAY 2.0: the song, then its own radio
             }
             is AlbumItem -> navController.navigate("album/${item.id}")
             is ArtistItem -> navController.navigate("artist/${item.id}")

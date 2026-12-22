@@ -69,6 +69,10 @@ object Updates {
 
     val installedCode: Int get() = codeOf(BuildConfig.VERSION)
 
+    /** the version as people see it, the same as on Android and the website: "2.0", not the package's "2.0.0" */
+    fun shownVersion(version: String): String = if (version.count { it == '.' } == 2) version.removeSuffix(".0") else version
+    val installedName: String get() = shownVersion(BuildConfig.VERSION)
+
     fun isOfficialDownload(url: String): Boolean = url.startsWith(DownloadPrefix) && !url.contains("..")
 
     /** a release's metadata, or null when it's malformed or isn't for Windows */

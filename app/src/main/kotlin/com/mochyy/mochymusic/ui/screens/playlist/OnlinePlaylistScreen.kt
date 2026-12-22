@@ -341,15 +341,8 @@ fun OnlinePlaylistScreen(
                         } else if (songItem.id == mediaMetadata?.id) {
                             playerConnection.togglePlayPause()
                         } else {
-                            playerConnection.playQueue(
-                                YouTubePlaylistQueue(
-                                    playlistId = currentPlaylist.id,
-                                    playlistTitle = currentPlaylist.title,
-                                    initialSongs = filteredSongs.map { it.second },
-                                    initialContinuation = viewModel.continuation,
-                                    startIndex = position
-                                )
-                            )
+                            // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+                            playerConnection.playSongRadio(songItem.toMediaItem())
                         }
                     },
                     onLongClick = {

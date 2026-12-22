@@ -89,6 +89,9 @@ private data class CreditEntry(
     val url: String,
 )
 
+/** a credit's picture: their GitHub avatar, or none (the row's own placeholder) for someone without a GitHub account */
+private fun avatarOf(credit: CreditEntry): String = if (credit.githubUser.isBlank()) "" else githubAvatarUrl(credit.githubUser)
+
 @Immutable
 private data class LicenseEntry(
     val tag: String,
@@ -211,6 +214,13 @@ private val MoreCredits =
             subtitle = "Tryptify · mixer, FX chain, decay graph & USB DAC inspiration",
             githubUser = "tryptz",
             url = "https://github.com/tryptz/Tryptify",
+        ),
+        // REPLAY's beta tester
+        CreditEntry(
+            name = "@ur.kurox",
+            subtitle = "Beta Tester",
+            githubUser = "",
+            url = "https://www.instagram.com/ur.kurox?jplx=MWc4N252bWR1M3U2Yg==",
         ),
     )
 
@@ -588,6 +598,11 @@ private fun ColumnScope.AboutSheetContent(
                     text = stringResource(R.string.etc_credit_upstream),
                     onClick = { context.openUrl(com.mochyy.mochymusic.etc.EtcBrand.UpstreamUrl) },
                 )
+                // REPLAY 2.0: the music data its recommendations draw on, credited as their terms ask
+                androidx.compose.material3.Text(
+                    stringResource(R.string.etc_credit_data), fontSize = 12.sp,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp),
+                )
                 // REPLAY's own documents, readable any time
                 var legalDoc by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.mochyy.mochymusic.etc.legal.LegalDoc?>(null) }
                 AboutPillRow(text = stringResource(R.string.etc_legal_terms), onClick = { legalDoc = com.mochyy.mochymusic.etc.legal.LegalDoc.Terms })
@@ -733,7 +748,7 @@ private fun ColumnScope.CreditsSheetContent() {
                 PersonRow(
                     name = credit.name,
                     subtitle = credit.subtitle,
-                    avatarUrl = githubAvatarUrl(credit.githubUser),
+                    avatarUrl = avatarOf(credit),
                     showArrow = true,
                     onClick = { context.openUrl(credit.url) },
                 )

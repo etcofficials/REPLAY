@@ -205,6 +205,8 @@ object Library {
     /** a finished play: kept locally, and in REPLAY Cloud's history when signed in (Android shows it too) */
     suspend fun recordPlay(song: Song, playMs: Long) {
         if (playMs < 30_000) return
+        // the test run never adds to anyone's listening history
+        if (com.etclabs.replay.desktop.Autopilot.on) return
         val at = System.currentTimeMillis()
         _history.value = listOf(Play(song, at, playMs)) + _history.value.take(799)
         persist()

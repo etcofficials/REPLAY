@@ -322,6 +322,28 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.etc.home.NewReleasesScreen(navController = navController)
     }
 
+    // REPLAY 2.0: Super Mix and the eight mixes, each mix, Discover, Forgotten Gems and the mood collections
+    composable(com.mochyy.mochymusic.etc.intel.MixesRoute) {
+        com.mochyy.mochymusic.etc.intel.MixesScreen(navController = navController)
+    }
+    composable("replay_mix/{id}") { entry ->
+        val id = java.net.URLDecoder.decode(entry.arguments?.getString("id").orEmpty(), "UTF-8")
+        com.mochyy.mochymusic.etc.intel.MixScreen(navController = navController, id = id)
+    }
+    composable(com.mochyy.mochymusic.etc.intel.DiscoverRoute) {
+        com.mochyy.mochymusic.etc.intel.BookListScreen(navController = navController, kind = "discover")
+    }
+    composable(com.mochyy.mochymusic.etc.intel.GemsRoute) {
+        com.mochyy.mochymusic.etc.intel.BookListScreen(navController = navController, kind = "gems")
+    }
+    composable("replay_feed/{kind}") { entry ->
+        val kind = java.net.URLDecoder.decode(entry.arguments?.getString("kind").orEmpty(), "UTF-8")
+        com.mochyy.mochymusic.etc.intel.BookListScreen(navController = navController, kind = kind)
+    }
+    composable("replay_mood/{mood}") { entry ->
+        com.mochyy.mochymusic.etc.intel.BookListScreen(navController = navController, kind = "mood:" + entry.arguments?.getString("mood").orEmpty())
+    }
+
     coverSourceComposable("history") {
         HistoryScreen(navController = navController)
     }

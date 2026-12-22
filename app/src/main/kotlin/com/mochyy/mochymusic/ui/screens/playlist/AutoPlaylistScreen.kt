@@ -526,7 +526,8 @@ fun AutoPlaylistScreen(
                         } else if (song.song.id == mediaMetadata?.id) {
                             playerConnection.togglePlayPause()
                         } else {
-                            playAll(current, startIndex = current.indexOfFirst { it.id == song.id })
+                            // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+                            playerConnection.playSongRadio(song.toMediaItem())
                         }
                     },
                     onLongClick = {

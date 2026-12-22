@@ -120,6 +120,17 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         applicationScope.launch(Dispatchers.IO) {
+            // REPLAY 2.0: Discord's buttons open REPLAY (once, keeping anything the listener wrote themselves)
+            try {
+                if (dataStore.data.first()[com.mochyy.mochymusic.etc.EtcDiscordButtonsMigratedKey] != true) {
+                    dataStore.edit { prefs -> com.mochyy.mochymusic.discord.PresenceSettings.migrateButtons(prefs) }
+                }
+            } catch (e: Exception) {
+                reportException(e)
+            }
+        }
+
+        applicationScope.launch(Dispatchers.IO) {
             // the plain 5 s crossfade used to be the default and onboarding's pick, and it never mixed a thing: anyone left on it moves to crossmix once
             try {
                 if (dataStore.data.first()[CrossmixDefaultMovedKey] != true) {

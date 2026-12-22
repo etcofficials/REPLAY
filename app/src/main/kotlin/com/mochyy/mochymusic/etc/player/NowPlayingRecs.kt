@@ -50,6 +50,7 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.etc.intel.ReplayMixes
 import com.mochyy.mochymusic.extensions.metadata
+import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.playback.PlayerConnection
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -63,6 +64,7 @@ import kotlinx.coroutines.launch
 @InstallIn(SingletonComponent::class)
 internal interface NowPlayingEntryPoint {
     fun mixes(): ReplayMixes
+    fun mixBook(): com.mochyy.mochymusic.etc.intel.ReplayMixBook
     fun database(): MusicDatabase
     fun syncUtils(): com.mochyy.mochymusic.utils.SyncUtils
 }
@@ -91,8 +93,15 @@ internal fun rememberRecommendations(seed: MediaItem?, active: Boolean): State<R
         }
         if (value !is RecState.Ready) value = RecState.Loading
         val queued = connection?.player?.let { p -> (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId }.toSet() }.orEmpty()
-        // a failed lookup is "nothing to recommend", never a spinner that stays
-        val items = runCatching { entry.mixes().related(seed, queued) }.getOrDefault(emptyList())
+        // REPLAY's shared song radio for this song (its language, the listener's taste, no repeats); the older lookup
+        // only if that finds nothing. A failure is logged, and shows as "nothing to recommend", never a spinner that stays
+        val items = runCatching {
+            val meta = seed.metadata ?: error("no song details")
+            val first = com.mochyy.mochymusic.backend.CatalogBackend.next(com.mochyy.mochymusic.module.catalog.WatchEndpoint(videoId = seed.mediaId, playlistId = "RDAMVM" + seed.mediaId))
+                .getOrNull()?.items.orEmpty().filterIsInstance<com.mochyy.mochymusic.module.catalog.SongItem>().map { it.toMediaItem() }
+            entry.mixBook().songRadio(meta, first).filter { it.mediaId !in queued && it.mediaId != seed.mediaId }.take(20)
+        }.onFailure { android.util.Log.w("REPLAY-intel", "song page recommendations failed", it) }.getOrDefault(emptyList())
+            .ifEmpty { runCatching { entry.mixes().related(seed, queued) }.getOrDefault(emptyList()) }
         value = if (items.isEmpty()) RecState.Empty else RecState.Ready(items)
     }
 }

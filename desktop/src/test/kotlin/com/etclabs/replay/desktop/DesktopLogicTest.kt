@@ -29,6 +29,11 @@ class DesktopLogicTest {
         assertEquals(10100, Updates.codeOf("1.1.0"))
         assertTrue(Updates.codeOf("1.10.0") > Updates.codeOf("1.9.9"))
         assertEquals(0, Updates.codeOf("nonsense"))
+        // 2.0 is newer than every published 1.x, and its two spellings are the same version
+        assertTrue(Updates.codeOf("2.0") > Updates.codeOf("1.2.0"))
+        assertEquals(Updates.codeOf("2.0.0"), Updates.codeOf("2.0"))
+        assertEquals("2.0", Updates.shownVersion("2.0.0"))
+        assertEquals("2.0.1", Updates.shownVersion("2.0.1"))
     }
 
     @Test
@@ -51,6 +56,18 @@ class DesktopLogicTest {
         assertEquals(20000, r.versionCode)
         assertTrue(r.critical)
         assertEquals("b", r.sha256)
+    }
+
+    @Test
+    fun thePublishedTwoPointZeroIsOfferedToEveryEarlierVersion() {
+        // the file published for Windows, read by the app's own update rules
+        var dir: java.io.File? = java.io.File("").absoluteFile
+        while (dir != null && !java.io.File(dir, "releases/2.0/replay-windows-update.json").isFile) dir = dir.parentFile
+        val r = assertNotNull(Updates.parse(java.io.File(assertNotNull(dir), "releases/2.0/replay-windows-update.json").readText(), "windows-v2.0"))
+        for (old in listOf("1.0.0", "1.1.0", "1.2.0")) assertEquals("2.0", Updates.pick(listOf(r), Updates.codeOf(old), beta = false)?.versionName, "from $old")
+        assertNull(Updates.pick(listOf(r), Updates.codeOf("2.0.0"), beta = false), "2.0 is never offered to itself")
+        assertEquals("https://github.com/etcofficials/REPLAY/releases/download/v2.0/REPLAY-2.0-windows-x64-setup.exe", r.installerUrl)
+        assertEquals(6, Updates.whatsNew(r.notes).lines().size)
     }
 
     @Test

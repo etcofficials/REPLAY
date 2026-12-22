@@ -245,7 +245,8 @@ fun CachePlaylistScreen(
                         } else if (song.id == mediaMetadata?.id) {
                             playerConnection.togglePlayPause()
                         } else {
-                            play(startIndex = sortedSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
+                            // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+                            playerConnection.playSongRadio(song.toMediaItem())
                         }
                     },
                     onLongClick = {

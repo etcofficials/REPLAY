@@ -257,18 +257,10 @@ class ReplayHomeViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch { loadLibrary() }
-        viewModelScope.launch {
-            _newListener.value = mixes.historySize() < mixes.enoughHistory
-            loadSuggestions()
-        }
-        viewModelScope.launch { loadNewReleases() }
-        viewModelScope.launch { _trending.value = runCatching { CatalogCache.trendingSongs().map { it.toMediaItem() } }.getOrDefault(emptyList()) }
-        viewModelScope.launch {
-            // the library mixes REPLAY Intelligence can make from this phone's own listening; each on its own
-            val kinds = listOf(MixKind.SuperMix, MixKind.Familiar, MixKind.Discoveries, MixKind.Daylist)
-            _madeForYou.value = coroutineScope { kinds.map { async { runCatching { mixes.get(it) }.getOrNull() } }.awaitAll() }.filterNotNull()
-        }
-        viewModelScope.launch { loadShelves() }
+        // REPLAY 2.0: Home's songs come from the shared recommendation engine (today's mixes, Gems, Discover); the old
+        // suggestion, trending, Made for You and catalogue-shelf loads aren't shown any more, so they don't run
+        viewModelScope.launch { delay(1_500); loadNewReleases() }
+        viewModelScope.launch { delay(4_000); runCatching { loadShelves() } }
     }
 
     fun retrySuggestions() = viewModelScope.launch { loadSuggestions(refresh = true) }
@@ -539,6 +531,16 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     }
     val listState = rememberLazyListState()
     val liked by viewModel.likedIds.collectAsStateWithLifecycle()
+    // REPLAY 2.0: today's mixes, Forgotten Gems and Discover (made once a day in the background, kept on the phone)
+    val mixBook: com.mochyy.mochymusic.etc.intel.MixBookViewModel = hiltViewModel()
+    val bookMixes by mixBook.mixes.collectAsStateWithLifecycle()
+    var gems by remember { mutableStateOf<List<com.etclabs.replay.intel.Gem>>(emptyList()) }
+    var discover by remember { mutableStateOf<List<com.etclabs.replay.intel.Track>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        mixBook.load()
+        gems = runCatching { mixBook.book.gems() }.getOrDefault(emptyList())
+        discover = runCatching { mixBook.book.discover() }.getOrDefault(emptyList())
+    }
     // the opening: atmosphere, wordmark, avatar, greeting, search, the shortcuts one by one, then Suggested for You;
     // played once per visit (not again on coming back from a playlist), skipped under minimal motion
     var entered by rememberSaveable { mutableStateOf(false) }
@@ -549,10 +551,13 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
     }
     val secondary = remember(seed) { ArtworkPalette.from(seed).container }
 
-    val play: (List<MediaItem>, Int, String) -> Unit = { items, index, title ->
-        val item = items.getOrNull(index)
-        if (item != null && item.mediaId == playingId) connection?.togglePlayPause()
-        else if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = title, items = items, startIndex = index))
+    // REPLAY 2.0, two ways to play: one song picked starts that song's own radio (its language, its sound, the listener's
+    // taste), never the next card on Home; a section's Play button plays that whole section in its order
+    val playOne: (MediaItem) -> Unit = { item ->
+        if (item.mediaId == playingId) connection?.togglePlayPause() else connection?.playSongRadio(item)
+    }
+    val playAll: (List<MediaItem>, String) -> Unit = { items, title ->
+        if (items.isNotEmpty()) connection?.playQueue(ListQueue(title = title, items = items, startIndex = 0))
     }
     val openMix: (MixKind, String?) -> Unit = { kind, query -> navController.navigate(mixRoute(kind, query)) }
 
@@ -566,18 +571,13 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
         ) {
             // 1. branding, greeting, lit from the top by the playing song's colour (it scrolls away with the header)
             item("header", contentType = "header") {
+                Box(Modifier.fillMaxWidth()) {
+                // REPLAY 2.0: the living blossom scene, in the playing song's colours; it scrolls away with the header
+                BlossomScene(SceneKind.Home, fadeTo = Page, modifier = Modifier.matchParentSize().graphicsLayer { alpha = homeStage(opening.value, 0f) })
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .drawWithCache {
-                            val glow = Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.82f, 0f), radius = size.width * 0.95f)
-                            val warm = Brush.radialGradient(listOf(Color(0xFFFF8A65).copy(alpha = 0.08f), Color.Transparent), center = Offset(0f, size.height * 0.35f), radius = size.width * 0.7f)
-                            onDrawBehind {
-                                drawRect(glow)
-                                drawRect(warm)
-                            }
-                        }
-                        .padding(top = top + 10.dp),
+                        .padding(top = top + 10.dp, bottom = 26.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         Column(Modifier.weight(1f).homeStaged(opening, 1f)) {
@@ -640,6 +640,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                         )
                     }
                 }
+                }
             }
 
             // 2. search
@@ -665,16 +666,15 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
 
             // 3. shortcuts
             item("tiles", contentType = "tiles") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                // REPLAY 2.0: the four library shortcuts across the width (history and downloads stay in Library and Recently played)
+                Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 ) {
-                    item { QuickTile(R.drawable.favorite_border, stringResource(R.string.etc_home_liked), counts.liked.toString(), accent, Modifier.homeStaged(opening, 5.0f)) { navController.navigate("auto_playlist/liked") } }
-                    item { QuickTile(R.drawable.queue_music, stringResource(R.string.etc_home_playlists), counts.playlists.toString(), accent, Modifier.homeStaged(opening, 5.4f)) { navController.navigate("library/playlists") } }
-                    item { QuickTile(R.drawable.album, stringResource(R.string.etc_home_albums), counts.albums.toString(), accent, Modifier.homeStaged(opening, 5.8f)) { navController.navigateToTab(Screens.Library.route) } }
-                    item { QuickTile(R.drawable.artist, stringResource(R.string.etc_home_artists), counts.artists.toString(), accent, Modifier.homeStaged(opening, 6.2f)) { navController.navigateToTab(Screens.Library.route) } }
-                    item { QuickTile(R.drawable.history, stringResource(R.string.etc_home_history), stringResource(R.string.etc_home_recently), accent, Modifier.homeStaged(opening, 6.6f)) { navController.navigate("history") } }
-                    item { QuickTile(R.drawable.download, stringResource(R.string.etc_home_downloads), counts.downloads.toString(), accent, Modifier.homeStaged(opening, 7.0f)) { navController.navigate("auto_playlist/downloaded") } }
+                    QuickTile(R.drawable.favorite_border, stringResource(R.string.etc_home_liked), counts.liked.toString(), accent, Modifier.weight(1f).homeStaged(opening, 5.0f)) { navController.navigate("auto_playlist/liked") }
+                    QuickTile(R.drawable.queue_music, stringResource(R.string.etc_home_playlists), counts.playlists.toString(), accent, Modifier.weight(1f).homeStaged(opening, 5.4f)) { navController.navigate("library/playlists") }
+                    QuickTile(R.drawable.album, stringResource(R.string.etc_home_albums), counts.albums.toString(), accent, Modifier.weight(1f).homeStaged(opening, 5.8f)) { navController.navigateToTab(Screens.Library.route) }
+                    QuickTile(R.drawable.artist, stringResource(R.string.etc_home_artists), counts.artists.toString(), accent, Modifier.weight(1f).homeStaged(opening, 6.2f)) { navController.navigateToTab(Screens.Library.route) }
                 }
             }
 
@@ -684,13 +684,38 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 com.mochyy.mochymusic.etc.update.UpdatePrompt { navController.navigate(com.mochyy.mochymusic.etc.update.UpdateRoute) }
             }
 
-            // the December recap, only when this phone's listening makes a real one
-            item("recap", contentType = "recap") {
-                Box(Modifier.padding(bottom = 10.dp)) { com.mochyy.mochymusic.etc.recap.RecapHomeCard(navController) }
+            // REPLAY 2.0: Continue listening, the song REPLAY is on (playing, or where it stopped) with its real progress
+            if (playingId != null) {
+                item("continue_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_continue), accent, onSeeAll = { navController.navigate("history") }) }
+                item("continue", contentType = "continue") { ContinueCard(accent, motion) }
+            }
+
+            // REPLAY 2.0: Browse by Mood as one row of chips, right under the shortcuts
+            item("moods_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_moods), accent, onSeeAll = { navController.navigate(MoodsRoute) }) }
+            item("moods", contentType = "mood_row") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(Moods, key = { "mood" + it.label }) { mood ->
+                        MoodTile(stringResource(mood.label), mood.icon, mood.color) {
+                            // REPLAY 2.0: a mood plays in the person's own languages and near their taste (MixEngine)
+                            val personal = moodFor(mood.query)
+                            when {
+                                personal != null -> navController.navigate(com.mochyy.mochymusic.etc.intel.moodRoute(personal))
+                                mood.query == null -> navController.navigate(MoodsRoute)
+                                else -> openMix(MixKind.Query, mood.query)
+                            }
+                        }
+                    }
+                }
             }
 
             // 4. Suggested for You
-            item("suggested_h", contentType = "header_row") { Box(Modifier.homeStaged(opening, 7.6f)) { SectionHeader(stringResource(R.string.etc_home_suggested), accent) } }
+            item("suggested_h", contentType = "header_row") {
+                val title = stringResource(R.string.etc_home_suggested)
+                val list = (suggestions as? Load.Ready)?.value.orEmpty().map { it.item }
+                Box(Modifier.homeStaged(opening, 7.6f)) {
+                    SectionHeader(title, accent, onPlay = if (list.isEmpty()) null else ({ playAll(list, title) }))
+                }
+            }
             item("suggested", contentType = "song_row") {
                 Box(Modifier.homeStaged(opening, 8.2f)) {
                     when (val s = suggestions) {
@@ -715,7 +740,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                         liked = suggestion.item.mediaId in liked,
                                         onLike = { viewModel.toggleLike(suggestion.item) },
                                         parallax = { parallax(key) },
-                                    ) { play(items, i, "") }
+                                    ) { playOne(suggestion.item) }
                                 }
                             }
                         }
@@ -724,7 +749,11 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
             }
 
             // 5. Recently Played
-            item("recent_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_recent), accent, onSeeAll = { navController.navigate("history") }) }
+            item("recent_h", contentType = "header_row") {
+                val title = stringResource(R.string.etc_home_recent)
+                val list = (recent as? Load.Ready)?.value.orEmpty()
+                SectionHeader(title, accent, onSeeAll = { navController.navigate("history") }, onPlay = if (list.isEmpty()) null else ({ playAll(list, title) }))
+            }
             item("recent", contentType = "song_row") {
                 Reveal("recent", revealed, motion) {
                     when (val r = recent) {
@@ -749,7 +778,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                         liked = item.mediaId in liked,
                                         onLike = { viewModel.toggleLike(item) },
                                         parallax = { parallax(key) },
-                                    ) { play(r.value, i, "") }
+                                    ) { playOne(item) }
                                 }
                             }
                         }
@@ -790,7 +819,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                             liked = item.mediaId in liked,
                                             onLike = { viewModel.toggleLike(item) },
                                             parallax = { parallax(key) },
-                                        ) { play(releasesInstead, i, "") }
+                                        ) { playOne(item) }
                                     }
                                 }
                             }
@@ -821,7 +850,10 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
 
             // 6b. Trending now: the catalogue's own charts, a row only when it has songs and New Releases isn't already showing them
             if (trending.isNotEmpty() && releasesInstead.isEmpty()) {
-                item("trending_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_trending), accent) }
+                item("trending_h", contentType = "header_row") {
+                    val title = stringResource(R.string.etc_home_trending)
+                    SectionHeader(title, accent, onPlay = { playAll(trending, title) })
+                }
                 item("trending", contentType = "album_row") {
                     Reveal("trending", revealed, motion) {
                         val rowState = rememberLazyListState()
@@ -841,7 +873,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                     liked = item.mediaId in liked,
                                     onLike = { viewModel.toggleLike(item) },
                                     parallax = { parallax(key) },
-                                ) { play(trending, i, "") }
+                                ) { playOne(item) }
                             }
                         }
                     }
@@ -861,7 +893,7 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                                 FeatureCard(
                                     eyebrow = stringResource(madeForYouLabel(mix.kind)),
                                     title = mix.title, subtitle = mix.subtitle, artwork = mix.artwork, accent = accent, motion = motion,
-                                    onPlay = { play(mix.songs, 0, mix.title) },
+                                    onPlay = { playAll(mix.songs, mix.title) },
                                 ) { openMix(mix.kind, null) }
                             }
                             if (madeForYou.isEmpty()) {
@@ -877,24 +909,64 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                 }
             }
 
-            // 8. Your Mixes: Mix 1, Mix 2 and the Daily Mix from this phone's history when there's enough of it, then mixes
-            // made from the catalogue's moods (labelled Starter until there's history to rank them by)
-            item("mixes_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_your_mixes), accent) }
+            // 8. Your Mixes (REPLAY 2.0): Super Mix and eight mixes made each day by the shared MixEngine; All mixes opens them all
+            item("mixes_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_your_mixes), accent, onSeeAll = { navController.navigate(com.mochyy.mochymusic.etc.intel.MixesRoute) }) }
             item("mixes", contentType = "mix_row") {
                 Reveal("mixes", revealed, motion) {
-                    val personal = madeForYou.filter { it.kind == MixKind.Familiar || it.kind == MixKind.Discoveries || it.kind == MixKind.Daylist }
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(personal, key = { "p" + it.kind.name }) { mix ->
-                            MixTile(
-                                title = stringResource(yourMixTitle(mix.kind)), subtitle = mix.subtitle, artwork = mix.artwork,
-                                icon = R.drawable.music_note, starter = false, accent = accent, motion = motion,
-                            ) { openMix(mix.kind, null) }
+                    when (val b = bookMixes) {
+                        com.mochyy.mochymusic.etc.intel.Book.Loading -> SkeletonRow(150.dp, 150.dp)
+                        com.mochyy.mochymusic.etc.intel.Book.Failed -> RetryNote(stringResource(R.string.etc_mixes_failed), accent) { mixBook.load(refresh = true) }
+                        is com.mochyy.mochymusic.etc.intel.Book.Ready -> LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(b.value, key = { "bm" + it.plan.id }) { mix ->
+                                MixTile(
+                                    title = mix.plan.title, subtitle = stringResource(R.string.etc_mix_count_today, mix.tracks.size),
+                                    artwork = mix.tracks.mapNotNull { it.artwork }.distinct().take(4),
+                                    icon = R.drawable.music_note, starter = mix.plan.starter, accent = accent, motion = motion,
+                                ) { navController.navigate(com.mochyy.mochymusic.etc.intel.mixRoute(mix.plan.id)) }
+                            }
                         }
-                        items(StarterMixes, key = { "y" + it.title }) { entry ->
-                            MixTile(
-                                title = stringResource(entry.title), subtitle = stringResource(entry.subtitle), artwork = emptyList(),
-                                icon = entry.icon, starter = newListener, accent = accent, motion = motion,
-                            ) { openMix(entry.kind, entry.query) }
+                    }
+                }
+            }
+
+            // REPLAY 2.0: Forgotten Gems, songs this person loved and hasn't played in a while
+            if (gems.isNotEmpty()) {
+                item("gems_h", contentType = "header_row") {
+                    val title = stringResource(R.string.etc_gems_title)
+                    val list = remember(gems) { mixBook.book.mediaItems(gems.map { it.track }) }
+                    SectionHeader(title, accent, onSeeAll = { navController.navigate(com.mochyy.mochymusic.etc.intel.GemsRoute) }, onPlay = { playAll(list, title) })
+                }
+                item("gems", contentType = "song_row") {
+                    val list = remember(gems) { mixBook.book.mediaItems(gems.map { it.track }) }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        itemsIndexed(gems.take(12), key = { _, g -> "g" + g.track.id }) { i, gem ->
+                            val item = list[i]
+                            SongCard(
+                                item = item, reason = gem.line, accent = accent, motion = motion,
+                                playing = item.mediaId == playingId && isPlaying, current = item.mediaId == playingId,
+                                liked = item.mediaId in liked, onLike = { viewModel.toggleLike(item) },
+                            ) { playOne(item) }
+                        }
+                    }
+                }
+            }
+
+            // REPLAY 2.0: Discover, new songs and artists close to this person's taste
+            if (discover.isNotEmpty()) {
+                item("disc_h", contentType = "header_row") {
+                    val title = stringResource(R.string.etc_discover_title)
+                    val list = remember(discover) { mixBook.book.mediaItems(discover) }
+                    SectionHeader(title, accent, onSeeAll = { navController.navigate(com.mochyy.mochymusic.etc.intel.DiscoverRoute) }, onPlay = { playAll(list, title) })
+                }
+                item("disc", contentType = "song_row") {
+                    val list = remember(discover) { mixBook.book.mediaItems(discover) }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        itemsIndexed(list.take(12), key = { _, it -> "d" + it.mediaId }) { _, item ->
+                            SongCard(
+                                item = item, reason = null, accent = accent, motion = motion,
+                                playing = item.mediaId == playingId && isPlaying, current = item.mediaId == playingId,
+                                liked = item.mediaId in liked, onLike = { viewModel.toggleLike(item) },
+                            ) { playOne(item) }
                         }
                     }
                 }
@@ -912,26 +984,6 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
                         }
                         item("custom") {
                             AiPill(stringResource(R.string.etc_ai_custom), stringResource(R.string.etc_ai_custom_sub), R.drawable.edit, accent) { customOpen = true }
-                        }
-                    }
-                }
-            }
-
-            // 10. Browse by Mood
-            item("moods_h", contentType = "header_row") { SectionHeader(stringResource(R.string.etc_home_moods), accent) }
-            item("moods", contentType = "mood_grid") {
-                Reveal("moods", revealed, motion) {
-                    LazyHorizontalGrid(
-                        rows = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth().height(118.dp),
-                    ) {
-                        items(Moods, key = { "mood" + it.label }) { mood ->
-                            MoodTile(stringResource(mood.label), mood.icon, mood.color) {
-                                if (mood.query == null) navController.navigate(MoodsRoute) else openMix(MixKind.Query, mood.query)
-                            }
                         }
                     }
                 }
@@ -996,6 +1048,20 @@ fun ReplayHome(navController: NavController, viewModel: ReplayHomeViewModel = hi
 }
 
 private val CardWidth = 150.dp
+
+/** the Home mood chip's catalogue word to REPLAY's personal mood collections; null for the ones that stay catalogue mixes */
+private fun moodFor(query: String?): com.etclabs.replay.intel.Mood? = when (query) {
+    "Chill" -> com.etclabs.replay.intel.Mood.Chill
+    "Focus" -> com.etclabs.replay.intel.Mood.Focus
+    "Workout", "Energy booster" -> com.etclabs.replay.intel.Mood.Energy
+    "Romance" -> com.etclabs.replay.intel.Mood.Romantic
+    "Feel good" -> com.etclabs.replay.intel.Mood.Happy
+    "Sad" -> com.etclabs.replay.intel.Mood.Sad
+    "Dark" -> com.etclabs.replay.intel.Mood.LateNight
+    "Relax" -> com.etclabs.replay.intel.Mood.Relaxing
+    "Party" -> com.etclabs.replay.intel.Mood.Party
+    else -> null
+}
 
 /**
  * The catalogue's album and playlist shelves for the home: shelves with at least three of them, each album and
@@ -1199,8 +1265,58 @@ private fun Artwork(url: Any?, modifier: Modifier, motion: MotionLevel, contentS
 
 // ---- pieces -------------------------------------------------------------------------------------------
 
+/**
+ * REPLAY 2.0 Continue listening: the song REPLAY is on, playing or stopped where it was, with its artwork, its real
+ * progress and play/pause. The progress is read from the player once a second, and only while the card is on screen.
+ */
 @Composable
-private fun SectionHeader(text: String, accent: Color, icon: Int? = null, note: String? = null, onSeeAll: (() -> Unit)? = null) {
+private fun ContinueCard(accent: Color, motion: MotionLevel) {
+    val connection = LocalPlayerConnection.current ?: return
+    val song = connection.mediaMetadata.collectAsStateWithLifecycle().value ?: return
+    val playing by connection.isPlaying.collectAsStateWithLifecycle()
+    var progress by remember { mutableStateOf(0f) }
+    LaunchedEffect(song.id, playing) {
+        while (true) {
+            val d = connection.player.duration
+            progress = if (d > 0) (connection.player.currentPosition.toFloat() / d).coerceIn(0f, 1f) else 0f
+            if (!playing) break
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
+    val shown by animateFloatAsState(progress, tween(900), label = "continueProgress")
+    val (source, scale) = pressScale()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(horizontal = 20.dp)
+            .fillMaxWidth()
+            .height(80.dp)
+            .graphicsLayer { scaleX = scale(); scaleY = scale() }
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.14f), Ink.copy(alpha = 0.04f))))
+            .border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+            .clickable(interactionSource = source, indication = null) { connection.togglePlayPause() }
+            .padding(horizontal = 10.dp),
+    ) {
+        Artwork(song.thumbnailUrl, Modifier.size(60.dp).clip(RoundedCornerShape(14.dp)), motion)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(song.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.artists.joinToString { it.name }, color = InkSoft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Ink.copy(alpha = 0.12f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(shown).clip(RoundedCornerShape(2.dp)).background(accent))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp).clip(CircleShape).background(Ink.copy(alpha = 0.10f))) {
+            Image(painterResource(if (playing) R.drawable.pause else R.drawable.play), null, colorFilter = ColorFilter.tint(Ink), modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun SectionHeader(text: String, accent: Color, icon: Int? = null, note: String? = null, onSeeAll: (() -> Unit)? = null, onPlay: (() -> Unit)? = null) {
     Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 28.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
@@ -1210,6 +1326,22 @@ private fun SectionHeader(text: String, accent: Color, icon: Int? = null, note: 
             }
             Spacer(Modifier.width(10.dp))
             Text(text, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // REPLAY 2.0: plays the whole section, in its order (one song tapped plays that song's radio instead)
+            if (onPlay != null) {
+                val (source, scale) = pressScale()
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(34.dp)
+                        .graphicsLayer { scaleX = scale(); scaleY = scale() }
+                        .clip(CircleShape)
+                        .background(accent)
+                        .clickable(interactionSource = source, indication = null, onClick = onPlay),
+                ) {
+                    Image(painterResource(R.drawable.play), stringResource(R.string.etc_home_play_section, text), colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.85f)), modifier = Modifier.size(18.dp))
+                }
+            }
             if (onSeeAll != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1234,7 +1366,6 @@ private fun QuickTile(icon: Int, label: String, value: String, accent: Color, mo
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .width(96.dp)
             .graphicsLayer { scaleX = scale(); scaleY = scale() }
             .songEdge(radius = 18.dp, width = 1.dp, glow = edgeGlow, alpha = 0.5f, drift = true, phase = (label.hashCode() and 0xFF) / 255f)
             .clip(RoundedCornerShape(18.dp))
@@ -1534,22 +1665,24 @@ private fun AiPill(title: String, subtitle: String, icon: Int, accent: Color, on
 
 @Composable
 private fun MoodTile(label: String, icon: Int, color: Color, onClick: () -> Unit) {
+    // REPLAY 2.0: a chip with its icon over the name, tinted in the mood's own colour
     val (source, scale) = pressScale()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
         modifier = Modifier
-            .width(150.dp)
-            .fillMaxHeight()
+            .width(86.dp)
+            .height(76.dp)
             .graphicsLayer { scaleX = scale(); scaleY = scale() }
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.26f), color.copy(alpha = 0.06f))))
-            .border(1.dp, color.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.08f))))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 8.dp),
     ) {
-        Image(painterResource(icon), null, colorFilter = ColorFilter.tint(color), modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Image(painterResource(icon), null, colorFilter = ColorFilter.tint(color), modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

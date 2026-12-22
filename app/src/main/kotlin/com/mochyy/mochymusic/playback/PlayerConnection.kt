@@ -639,6 +639,25 @@ class PlayerConnection(
         }
     }
 
+    /**
+     * REPLAY 2.0, one song picked from anywhere (a Home card, a search result, a recently played song): it starts at once
+     * and what follows is that song's own radio, kept to its language and to the listener's taste by REPLAY Intelligence,
+     * never just the next card on the screen. A local file has no radio, so it plays on its own as before.
+     */
+    fun playSongRadio(item: MediaItem) {
+        val meta = item.metadata
+        if (meta == null || item.mediaId.startsWith("LOCAL_")) {
+            playQueue(com.mochyy.mochymusic.playback.queues.ListQueue(title = null, items = listOf(item), startIndex = 0))
+            return
+        }
+        playQueue(
+            com.mochyy.mochymusic.playback.queues.YouTubeQueue(
+                endpoint = com.mochyy.mochymusic.playback.queues.YouTubeQueue.radioWatchEndpoint(item.mediaId),
+                preloadItem = meta,
+            ),
+        )
+    }
+
     fun startRadioSeamlessly() {
         steering()?.let { it.startRadio(); return }
         if (!playerReadinessFlow.value) {

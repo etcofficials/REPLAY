@@ -43,8 +43,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.etclabs.replay"
         minSdk = 24
         targetSdk = 37
-        versionCode = 90
-        versionName = "1.6.2"
+        versionCode = 100
+        versionName = "2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -226,6 +226,14 @@ extensions.configure<ApplicationExtension> {
     }
 
     sourceSets {
+        // REPLAY 2.0: the recommendation rules REPLAY for Android and REPLAY for Windows share (mixes, taste, languages)
+        getByName("main") {
+            java.directories.add("../shared/intel/src/main/kotlin")
+            kotlin.directories.add("../shared/intel/src/main/kotlin")
+            // REPLAY 2.0: the design both apps share (scenes, category artwork, icons, cards)
+            java.directories.add("../shared/design/src/main/kotlin")
+            kotlin.directories.add("../shared/design/src/main/kotlin")
+        }
         getByName("fdroid") {
             java.directories.add("src/foss/kotlin")
             res.directories.add("src/foss/res")

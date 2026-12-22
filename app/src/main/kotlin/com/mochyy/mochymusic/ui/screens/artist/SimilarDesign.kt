@@ -193,7 +193,7 @@ internal fun SimilarPage(
             is SongItem -> if (item.id == mediaMetadata?.id) {
                 playerConnection.togglePlayPause()
             } else {
-                playerConnection.playQueue(YouTubeQueue(item.endpoint ?: WatchEndpoint(videoId = item.id), item.toMediaMetadata()))
+                playerConnection.playQueue(YouTubeQueue.radio(item.toMediaMetadata())) // REPLAY 2.0: the song, then its own radio
             }
             is AlbumItem -> navController.navigate("album/${item.id}")
             is ArtistItem -> navController.navigate("artist/${item.id}")

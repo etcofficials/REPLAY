@@ -4,10 +4,16 @@
 
 package com.etclabs.replay.desktop.ui
 
+import androidx.compose.foundation.lazy.items
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -79,11 +85,20 @@ fun PlayerBar(state: AppState) {
     ) {
         // now playing
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.width(320.dp)) {
-            NetImage(song?.thumbnail, Modifier.size(58.dp), RoundedCornerShape(10.dp))
+            // REPLAY 2.0: the artwork opens Now Playing, the title the song's details
+            // the cover opens Now Playing (and cross-fades when the song changes); the title opens the song's page
+            androidx.compose.animation.Crossfade(song?.thumbnail, animationSpec = tween(450), label = "barCover") { art ->
+                NetImage(art, Modifier.size(58.dp).hoverLift(1.05f).pointerHoverIcon(PointerIcon.Hand).clickable(enabled = song != null) { state.go(Page.NowPlaying) }, RoundedCornerShape(12.dp))
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(song?.title ?: "Nothing playing", color = t.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(error ?: song?.artist ?: "Pick a song to start", color = if (error != null) t.accent else t.inkSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (song != null) { BarsPlaying(playing, t.accent, Modifier.size(14.dp)); Spacer(Modifier.width(6.dp)) }
+                    Text(song?.title ?: "Nothing playing", color = t.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(enabled = song != null) { song?.let { SongDetails.open(it) } })
+                }
+                Text(error ?: song?.artist ?: "Pick a song to start", color = if (error != null) t.accent else t.inkSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(enabled = song != null && error == null) { song?.artists?.firstOrNull()?.second?.let { a -> state.openArtist = a; state.go(Page.Artist) } })
             }
             if (song != null) {
                 val isLiked = liked.any { it.id == song.id }
@@ -95,13 +110,7 @@ fun PlayerBar(state: AppState) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IconButtonText("⤨", "Shuffle (Ctrl+S)", active = shuffle) { Player.setShuffle(!shuffle) }
                 IconButtonText("⏮", "Previous (Ctrl+←)") { Player.previous() }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(t.accent).pointerHoverIcon(PointerIcon.Hand).clickable { Player.toggle() },
-                ) {
-                    if (buffering) Text("…", color = t.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    else Icon(if (playing) ReplayIcons.pause else ReplayIcons.play, contentDescription = if (playing) "Pause" else "Play", tint = t.onAccent, modifier = Modifier.size(26.dp))
-                }
+                PlayButton(playing, buffering, 44.dp)
                 IconButtonText("⏭", "Next (Ctrl+→)") { Player.next() }
                 IconButtonText(if (repeat == RepeatMode.ONE) "🔂" else "🔁", "Repeat (Ctrl+R): ${repeat.name.lowercase()}", active = repeat != RepeatMode.OFF) { Player.cycleRepeat() }
             }
@@ -110,19 +119,20 @@ fun PlayerBar(state: AppState) {
         // queue, lyrics, volume
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.width(300.dp), horizontalArrangement = Arrangement.End) {
             IconButtonText("☰", "Queue (Ctrl+Q)", active = state.panel == Panel.Queue) { state.togglePanel(Panel.Queue) }
-            IconButtonText("❝", "Lyrics (Ctrl+L)", active = state.panel == Panel.Lyrics) { state.togglePanel(Panel.Lyrics) }
+            IconButtonText("❝", "Lyrics (Ctrl+L)", active = state.page == Page.Lyrics) { if (state.page == Page.Lyrics) state.goBack() else state.go(Page.Lyrics) }
+            IconButtonText("⛶", "Now Playing", active = state.page == Page.NowPlaying) { if (state.page == Page.NowPlaying) state.goBack() else state.go(Page.NowPlaying) }
             Spacer(Modifier.width(8.dp))
             Icon(if (volume < 0.01f) ReplayIcons.muted else ReplayIcons.volume, contentDescription = "Volume", tint = t.inkSoft, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Slider(volume, Modifier.width(120.dp)) { Player.setVolume(it) }
+            VolumeBar(volume, Modifier.width(120.dp))
         }
     }
 }
 
 @Composable
-private fun Progress(durationSec: Int) {
+internal fun Progress(durationSec: Int) {
     val t = LocalTokens.current
-    val pos by Player.positionMs.collectAsState()
+    val pos by remember { Player.shownPositionMs }.collectAsState(Player.positionMs.value)
     val total = (durationSec * 1000L).coerceAtLeast(1L)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Text(timeText(pos), color = t.inkSoft, fontSize = 11.sp, modifier = Modifier.width(44.dp))
@@ -131,26 +141,40 @@ private fun Progress(durationSec: Int) {
     }
 }
 
-/** a thin slider drawn in the theme's colours; clicking or dragging sets it */
+/** the volume, as a slider */
+@Composable
+internal fun VolumeBar(volume: Float, modifier: Modifier) = Slider(volume, modifier) { Player.setVolume(it) }
+
+/** a thin slider drawn in the theme's colours; it thickens under the pointer; clicking or dragging sets it */
 @Composable
 private fun Slider(value: Float, modifier: Modifier, onChange: (Float) -> Unit) {
     val t = LocalTokens.current
     var dragging by remember { mutableStateOf<Float?>(null) }
+    val hover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val thick by androidx.compose.animation.core.animateFloatAsState(if (hovered || dragging != null) 1f else 0f, tween(160), label = "sliderHover")
+    // REPLAY 2.0 seek bar fix: the gesture handlers live as long as the slider, so they must always call the newest
+    // onChange; they kept the first song's one and seeked by that song's length on every later song
+    val change by androidx.compose.runtime.rememberUpdatedState(onChange)
     val shown = dragging ?: value
     Box(
-        modifier.height(18.dp).pointerHoverIcon(PointerIcon.Hand)
-            .pointerInput(Unit) { detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)) } }
+        modifier.height(18.dp).hoverable(hover).pointerHoverIcon(PointerIcon.Hand)
+            .pointerInput(Unit) { detectTapGestures { change((it.x / size.width).coerceIn(0f, 1f)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragEnd = { dragging?.let(onChange); dragging = null },
-                    onHorizontalDrag = { change, _ -> dragging = (change.position.x / size.width).coerceIn(0f, 1f) },
+                    // the thumb follows the pointer from the first moment, and only letting go seeks (one request, not one per move)
+                    onDragStart = { dragging = (it.x / size.width).coerceIn(0f, 1f) },
+                    onDragEnd = { dragging?.let(change); dragging = null },
+                    onDragCancel = { dragging = null },
+                    onHorizontalDrag = { c, _ -> dragging = (c.position.x / size.width).coerceIn(0f, 1f) },
                 )
             }
             .drawBehind {
                 val y = size.height / 2
-                drawLine(t.progressTrack, Offset(0f, y), Offset(size.width, y), 4.dp.toPx(), StrokeCap.Round)
-                drawLine(t.accent, Offset(0f, y), Offset(size.width * shown, y), 4.dp.toPx(), StrokeCap.Round)
-                drawCircle(t.ink, 5.dp.toPx(), Offset(size.width * shown, y))
+                val w = (3f + 2f * thick).dp.toPx()
+                drawLine(t.progressTrack, Offset(0f, y), Offset(size.width, y), w, StrokeCap.Round)
+                drawLine(t.accent, Offset(0f, y), Offset(size.width * shown, y), w, StrokeCap.Round)
+                drawCircle(t.ink, (3.5f + 3f * thick).dp.toPx(), Offset(size.width * shown, y))
             },
     )
 }
@@ -158,7 +182,10 @@ private fun Slider(value: Float, modifier: Modifier, onChange: (Float) -> Unit) 
 @Composable
 fun RightPanel(state: AppState) {
     val t = LocalTokens.current
-    Column(Modifier.width(340.dp).fillMaxHeight().background(t.surface).padding(18.dp)) {
+    // REPLAY 2.0: the lyrics sit on the playing song's living colours (kept soft so the words stay easy to read)
+    Box(Modifier.width(340.dp).fillMaxHeight().background(t.surface)) {
+    if (state.panel == Panel.Lyrics) com.etclabs.replay.desktop.theme.SongAmbience(Modifier.matchParentSize(), strength = 1.3f)
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (state.panel == Panel.Lyrics) "Lyrics" else "Queue", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButtonText("✕", "Close (Esc)", size = 30.dp) { state.panel = null }
@@ -166,42 +193,74 @@ fun RightPanel(state: AppState) {
         Spacer(Modifier.height(10.dp))
         if (state.panel == Panel.Lyrics) LyricsPanel() else QueuePanel()
     }
+    }
 }
 
 @Composable
-private fun QueuePanel() {
+internal fun QueuePanel() {
+    // REPLAY 2.0 Up Next: what's playing, then what comes next in the order it will play, each part labelled: the
+    // songs you added (they always come first), the rest of the playlist, section or song radio, then autoplay
     val t = LocalTokens.current
     val queue by Player.queue.collectAsState()
     val index by Player.index.collectAsState()
-    if (queue.isEmpty()) { EmptyNote("The queue is empty."); return }
+    val manual by Player.manual.collectAsState()
+    val auto by Player.auto.collectAsState()
+    val context by Player.context.collectAsState()
+    if (queue.isEmpty()) { EmptyNote("Nothing is playing. Pick a song and what comes next shows here."); return }
+    val upcoming = queue.withIndex().drop(index + 1)
+    val parts = listOf(
+        "Added by you" to upcoming.filter { it.value.id in manual },
+        (context?.let { "Next from $it" } ?: "Next") to upcoming.filter { it.value.id !in manual && it.value.id !in auto },
+        (context?.takeIf { it.startsWith("Songs like") } ?: "Autoplay · songs that fit") to upcoming.filter { it.value.id in auto && it.value.id !in manual },
+    ).filter { it.second.isNotEmpty() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        itemsIndexed(queue, key = { i, s -> "$i-${s.id}" }) { i, s ->
-            val on = i == index
-            androidx.compose.foundation.ContextMenuArea(items = {
-                listOfNotNull(
-                    if (i > 0) androidx.compose.foundation.ContextMenuItem("Move up") { Player.moveInQueue(i, i - 1) } else null,
-                    if (i < queue.lastIndex) androidx.compose.foundation.ContextMenuItem("Move down") { Player.moveInQueue(i, i + 1) } else null,
-                    if (!on) androidx.compose.foundation.ContextMenuItem("Remove from queue") { Player.removeFromQueue(i) } else null,
-                )
-            }) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) t.elevated else t.surface).clickable { Player.play(queue, i) }.padding(8.dp),
-                ) {
-                    NetImage(s.thumbnail, Modifier.size(40.dp), RoundedCornerShape(8.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(s.title, color = if (on) t.accent else t.ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(s.artist, color = t.inkSoft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                Text("NOW PLAYING", color = t.inkSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (upcoming.isNotEmpty()) Text("Clear", color = t.accent, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { Player.clearUpNext() }.padding(6.dp))
+            }
+        }
+        queue.getOrNull(index)?.let { s -> item("now") { QueueRow(s, index, true, queue.lastIndex) } }
+        parts.forEach { (label, songs) ->
+            item("h$label") { Text(label.uppercase(), color = t.inkSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)) }
+            items(songs, key = { "q${it.index}-${it.value.id}" }) { (i, s) -> QueueRow(s, i, false, queue.lastIndex) }
+        }
+        if (index > 0) {
+            item("hp") { Text("PLAYED BEFORE", color = t.inkSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)) }
+            items(queue.take(index).withIndex().toList().takeLast(10).reversed(), key = { "p${it.index}-${it.value.id}" }) { (i, s) -> QueueRow(s, i, false, queue.lastIndex, faded = true) }
+        }
+    }
+}
+
+@Composable
+private fun QueueRow(s: com.etclabs.replay.desktop.data.Song, i: Int, on: Boolean, last: Int, faded: Boolean = false) {
+    val t = LocalTokens.current
+    androidx.compose.foundation.ContextMenuArea(items = {
+        listOfNotNull(
+            if (!on) androidx.compose.foundation.ContextMenuItem("Play now") { Player.playAt(i) } else null,
+            androidx.compose.foundation.ContextMenuItem("Song details") { SongDetails.open(s) },
+            if (i > 0 && !on) androidx.compose.foundation.ContextMenuItem("Move up") { Player.moveInQueue(i, i - 1) } else null,
+            if (i < last && !on) androidx.compose.foundation.ContextMenuItem("Move down") { Player.moveInQueue(i, i + 1) } else null,
+            if (!on) androidx.compose.foundation.ContextMenuItem("Remove from queue") { Player.removeFromQueue(i) } else null,
+        )
+    }) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) t.elevated else t.surface)
+                .clickable { if (!on) Player.playAt(i) }.padding(8.dp).graphicsLayer { alpha = if (faded) 0.6f else 1f },
+        ) {
+            NetImage(s.thumbnail, Modifier.size(40.dp), RoundedCornerShape(8.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.title, color = if (on) t.accent else t.ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.artist, color = t.inkSoft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
 @Composable
-private fun LyricsPanel() {
+internal fun LyricsPanel() {
     val t = LocalTokens.current
     val queue by Player.queue.collectAsState()
     val index by Player.index.collectAsState()
@@ -227,6 +286,20 @@ private fun LyricsPanel() {
                     modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { Player.seekTo(l.timeMs) },
                 )
             }
+        }
+    }
+}
+
+/** three small bars rising and falling while a song plays, on the scenes' 15-a-second step grid (still when paused) */
+@Composable
+internal fun BarsPlaying(playing: Boolean, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val clock = com.etclabs.replay.design.rememberSceneClock(playing, periodMs = 1_100, fps = 15)
+    androidx.compose.foundation.Canvas(modifier.graphicsLayer()) {
+        val t = clock.value * 2f * Math.PI.toFloat()
+        val bw = size.width / 5f
+        for (i in 0..2) {
+            val h = size.height * (0.35f + 0.6f * ((kotlin.math.sin(t + i * 2.1f) + 1f) / 2f).let { if (playing) it else 0.3f })
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset(i * 2 * bw, size.height - h), androidx.compose.ui.geometry.Size(bw, h), androidx.compose.ui.geometry.CornerRadius(bw / 2))
         }
     }
 }

@@ -302,9 +302,8 @@ fun ArtistScreen(
         if (song.id == mediaMetadataState.value?.id) {
             playerConnection.togglePlayPause()
         } else {
-            playerConnection.playQueue(
-                YouTubeQueue(song.endpoint ?: WatchEndpoint(videoId = song.id), song.toMediaMetadata())
-            )
+            // REPLAY 2.0: the song, then its own radio (REPLAY's shared song radio)
+            playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
         }
     }
 

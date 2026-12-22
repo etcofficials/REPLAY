@@ -208,7 +208,25 @@ private fun rememberSweepProgress(intervalMs: Long, sweepMs: Long, offsetMs: Lon
  * One clock for all the slow edge lights (search bar, tiles, profile ring): 0..1 over sixteen seconds at about twelve steps a
  * second. It only runs while something on screen is reading it, and rests when the app is in the background.
  */
+/**
+ * How often Home's moving parts step (the petals and the light on the edges), on one shared grid so they draw in the
+ * same frames. On phones with 4 GB of RAM or less (Android's own low-RAM flag, or the memory it reports) they step 12
+ * times a second instead of 20: they keep moving, with about 40 % fewer frames for a slower graphics chip to draw.
+ */
+object HomeMotion {
+    @Volatile var lowEnd: Boolean = false
+        private set
+    fun detect(context: android.content.Context) {
+        val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return
+        val info = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        lowEnd = am.isLowRamDevice || info.totalMem <= 4_400L * 1024 * 1024
+    }
+    val fps: Int get() = if (lowEnd) 12 else 20
+    val stepMs: Long get() = 1_000L / fps
+}
+
 private object LightClock {
+    private val StepMs: Long get() = HomeMotion.stepMs
     private const val PeriodMs = 16_000L
     val phase = mutableFloatStateOf(0f)
     private var users = 0
@@ -220,8 +238,9 @@ private object LightClock {
         if (job?.isActive == true) return
         job = scope.launch {
             while (true) {
-                phase.floatValue = (android.os.SystemClock.uptimeMillis() % PeriodMs) / PeriodMs.toFloat()
-                delay(80L)
+                phase.floatValue = ((System.nanoTime() / 1_000_000L) % PeriodMs) / PeriodMs.toFloat()
+                // on the scenes' shared step (Home's petals): one frame for both, not a second stream of frames for the edge light
+                delay(com.etclabs.replay.design.SceneTick.untilNext(StepMs))
             }
         }
     }

@@ -55,15 +55,8 @@ fun LibraryImportedScreen(
         thumbnailOf = { it.song.thumbnailUrl },
         playingIdOf = { it.id },
         onClick = { song ->
-            // The order on screen, so the queue starts where the user tapped and runs down the list.
-            val ordered = sortForLibraryIndex(songs) { it.song.title }
-            playerConnection.playQueue(
-                ListQueue(
-                    title = queueTitle,
-                    items = ordered.map { it.toMediaItem() },
-                    startIndex = ordered.indexOf(song).coerceAtLeast(0),
-                ),
-            )
+            // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+            playerConnection.playSongRadio(song.toMediaItem())
         },
         onLongClick = { song ->
             menuState.show {

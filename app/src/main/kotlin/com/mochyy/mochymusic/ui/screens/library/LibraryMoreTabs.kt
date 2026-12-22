@@ -83,9 +83,8 @@ fun LazyListScope.libraryHistoryTab(
                     if (active) {
                         player?.togglePlayPause()
                     } else {
-                        player?.playQueue(
-                            ListQueue(items = shown.map { it.toMediaItem() }, startIndex = shown.indexOf(song).coerceAtLeast(0)),
-                        )
+                        // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+                        player?.playSongRadio(song.toMediaItem())
                     }
                 },
                 onLongClick = { navController.navigate("history") },

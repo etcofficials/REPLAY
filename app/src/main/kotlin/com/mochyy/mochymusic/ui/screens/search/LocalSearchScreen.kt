@@ -221,17 +221,8 @@ fun LocalSearchScreen(
                                     if (item.id == mediaMetadata?.id) {
                                         playerConnection.togglePlayPause()
                                     } else {
-                                        val songs = result.map
-                                            .getOrDefault(LocalFilter.SONG, emptyList())
-                                            .filterIsInstance<Song>()
-                                            .map { it.toMediaItem() }
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = context.getString(R.string.queue_searched_songs),
-                                                items = songs,
-                                                startIndex = songs.indexOfFirst { it.mediaId == item.id },
-                                            )
-                                        )
+                                        // REPLAY 2.0: one song picked on its own plays first, then its own radio (never the rest of this list)
+                                        playerConnection.playSongRadio(item.toMediaItem())
                                     }
                                 },
                                 onLongClick = {

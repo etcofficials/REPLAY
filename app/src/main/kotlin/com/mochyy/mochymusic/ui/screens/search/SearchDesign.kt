@@ -106,20 +106,21 @@ val SearchTopClearance = 18.dp
  * REPLAY's green accent, the same whatever app theme is chosen, so the botanical art always sits on the colours it was
  * drawn for.
  */
+// REPLAY 2.0: Search in the cherry-blossom evening (plum surfaces, blossom pink accents); it was emerald before
 object SearchColors {
-    val Field: Color get() = Color(0xFF0E211A)
-    val FieldFocused: Color get() = Color(0xFF132C23)
-    val Tile: Color get() = Color(0xFF0C1C16)
-    val TileHigh: Color get() = Color(0xFF12281F)
-    val Divider: Color get() = Color(0xFF1A3529)
-    val Primary: Color get() = Color(0xFFEFF7F2)
-    val Secondary: Color get() = Color(0xFF9DB6AA)
-    val Placeholder: Color get() = Color(0xFF7E998C)
-    /** REPLAY's green, for the active chip, play buttons and section marks */
-    val Accent: Color get() = Color(0xFF5EE3A1)
-    val Edge: Color get() = Color(0xFF5EE3A1).copy(alpha = 0.28f)
+    val Field: Color get() = Color(0xFF241A2E)
+    val FieldFocused: Color get() = Color(0xFF2E2139)
+    val Tile: Color get() = Color(0xFF1C1524)
+    val TileHigh: Color get() = Color(0xFF261C30)
+    val Divider: Color get() = Color(0xFF34283F)
+    val Primary: Color get() = Color(0xFFF8F1F6)
+    val Secondary: Color get() = Color(0xFFC4AFC0)
+    val Placeholder: Color get() = Color(0xFFA48EA2)
+    /** REPLAY's blossom pink, for the active chip, play buttons and section marks */
+    val Accent: Color get() = Color(0xFFF2A7C3)
+    val Edge: Color get() = Color(0xFFF2A7C3).copy(alpha = 0.30f)
 
-    fun page(pureBlack: Boolean): Color = if (pureBlack) Color(0xFF020906) else Color(0xFF05110C)
+    fun page(pureBlack: Boolean): Color = if (pureBlack) Color(0xFF050307) else Color(0xFF130E19)
 }
 
 val SearchCollapseEasing = CubicBezierEasing(0.57f, 0.53f, 0f, 1f)

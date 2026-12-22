@@ -89,8 +89,9 @@ data class PresenceSettings(
     val smallText: String = "{app}",
     val largeImage: PresenceImage = PresenceImage.ARTWORK,
     val smallImage: PresenceImage = PresenceImage.APP_LOGO,
-    val button1: PresenceButton = PresenceButton("Get REPLAY", PresenceButtonTarget.MOCHY),
-    val button2: PresenceButton = PresenceButton("See on YouTube Music", PresenceButtonTarget.YOUTUBE_MUSIC),
+    // REPLAY 2.0: both buttons open REPLAY ("Replay" and "Open REPLAY"); YouTube Music is no longer a default
+    val button1: PresenceButton = PresenceButton("Replay", PresenceButtonTarget.MOCHY),
+    val button2: PresenceButton = PresenceButton("Open REPLAY", PresenceButtonTarget.MOCHY),
     /** how long one full turn of the rotating artwork takes */
     val spinSeconds: Int = DefaultSpinSeconds,
     /** frames per second of the rotating artwork's GIF, one of [SpinFpsSteps] */
@@ -161,6 +162,33 @@ data class PresenceSettings(
         const val DefaultCanvasSize = 128
 
         private val Defaults = PresenceSettings()
+
+        /** button texts REPLAY itself has used as defaults; a text the listener typed is never one of these */
+        private val OldDefaultTexts = setOf("Get REPLAY", "See on YouTube Music", "Listen on YouTube Music", "Listen on REPLAY", "")
+
+        /**
+         * One time, for people updating from an earlier REPLAY (2.0): a first button still opening YouTube Music opens
+         * REPLAY ("Replay"); a second button still on an old default becomes "Open REPLAY", opening REPLAY. A text the
+         * listener typed themselves is kept; nothing else about the status is touched. Marks itself done, so it never runs
+         * twice.
+         */
+        fun migrateButtons(prefs: MutablePreferences) {
+            if (prefs[com.mochyy.mochymusic.etc.EtcDiscordButtonsMigratedKey] == true) return
+            val t1 = prefs[DiscordButton1TargetKey]
+            if (t1 == PresenceButtonTarget.YOUTUBE_MUSIC.name) {
+                prefs[DiscordButton1TargetKey] = PresenceButtonTarget.MOCHY.name
+                if (prefs[DiscordButton1TextKey] == null || prefs[DiscordButton1TextKey] in OldDefaultTexts) prefs[DiscordButton1TextKey] = "Replay"
+            } else if (t1 == null && prefs[DiscordButton1TextKey] in OldDefaultTexts) {
+                prefs.remove(DiscordButton1TextKey)
+            }
+            val t2 = prefs[DiscordButton2TargetKey]
+            val text2 = prefs[DiscordButton2TextKey]
+            if ((t2 == null || t2 == PresenceButtonTarget.YOUTUBE_MUSIC.name) && (text2 == null || text2 in OldDefaultTexts)) {
+                prefs[DiscordButton2TargetKey] = PresenceButtonTarget.MOCHY.name
+                prefs[DiscordButton2TextKey] = "Open REPLAY"
+            }
+            prefs[com.mochyy.mochymusic.etc.EtcDiscordButtonsMigratedKey] = true
+        }
 
         fun from(prefs: Preferences) = PresenceSettings(
             enabled = prefs[EnableDiscordRPCKey] ?: Defaults.enabled,

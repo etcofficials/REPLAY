@@ -420,6 +420,9 @@ private fun CinematicBackdrop(artwork: String?, palette: () -> ReplayPalette, mo
     val primary by animateColorAsState(p.primary, tween(4_500), label = "bdPrimary")
     val secondary by animateColorAsState(p.secondary, tween(4_500), label = "bdSecondary")
     val deep by animateColorAsState(p.deep, tween(4_500), label = "bdDeep")
+    // REPLAY 2.0: the two lights drift slowly so the page feels alive; 12 steps a second, only while it's in front
+    // (rememberSwayClock stops in the background and under minimal motion), and the veil keeps the words readable
+    val drift = com.mochyy.mochymusic.etc.art.rememberSwayClock(periodMs = 26_000, fps = 12)
     val context = androidx.compose.ui.platform.LocalContext.current
     val request = remember(artwork) {
         coil3.request.ImageRequest.Builder(context)
@@ -463,8 +466,16 @@ private fun CinematicBackdrop(artwork: String?, palette: () -> ReplayPalette, mo
                     val ridgeFill = Brush.verticalGradient(listOf(deep.copy(alpha = 0.85f).compositeOver(Color(0xFF0A0A10)), Color(0xFF050507)), startY = h * 0.62f, endY = h)
                     onDrawBehind {
                         drawRect(veil)
-                        drawRect(topLight)
-                        drawRect(sideLight)
+                        val a = (drift?.value ?: 0f) * 2f * kotlin.math.PI.toFloat()
+                        if (drift == null) {
+                            drawRect(topLight)
+                            drawRect(sideLight)
+                        } else {
+                            val top = Offset(w * (0.85f - 0.08f * kotlin.math.sin(a)), h * (0.05f + 0.04f * kotlin.math.cos(a)))
+                            val side = Offset(w * (0.05f + 0.07f * kotlin.math.cos(a + 2f)), h * (0.62f + 0.05f * kotlin.math.sin(a + 2f)))
+                            drawRect(Brush.radialGradient(listOf(primary.copy(alpha = 0.30f), Color.Transparent), center = top, radius = w * 0.95f))
+                            drawRect(Brush.radialGradient(listOf(secondary.copy(alpha = 0.22f), Color.Transparent), center = side, radius = w * 0.8f))
+                        }
                         drawRect(horizonGlow)
                         drawPath(ridge, ridgeFill, alpha = 0.75f)
                     }
