@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "packageName": "com.etclabs.replay",
+  "versionCode": 100,
+  "versionName": "2.0",
+  "channel": "stable",
+  "title": "REPLAY 2.0",
+  "notes": "## REPLAY 2.0 for Android\n\n### New\n- **A new design:** Home, Now Playing, Lyrics and Search take their colours from the song that's playing.\n- **Your Mixes:** Super Mix and eight more, 50 songs each, made from your listening and new every day.\n- **Browse by Mood:** Chill, Sad, Happy, Energy, Workout, Focus and more, in the languages you listen to.\n- **Better suggestions:** one engine for Android and Windows, closer to your languages and your taste.\n- **More on Home:** pull down for new picks; Listen Again, Rediscover and New Artists for You are new.\n- **Discord:** both buttons on your status now open REPLAY.\n\n### Updating\n- REPLAY 1.4 and newer offer this update by themselves. Your library, playlists, settings and sign-in stay.\n\n### Details\n- **Version:** 2.0 (version code 100). **Supports:** Android 7.0 or newer, arm64-v8a.\n- **Release:** https://github.com/etcofficials/REPLAY/releases/tag/v2.0\n",
+  "minSdk": 24,
+  "publishedAt": "2026-12-22T16:43:36Z",
+  "signingCertSha256": "5f191730da61a9911ac43008dddf8715f4756540965e72f18516529d7c54078f",
+  "apk": {
+    "name": "REPLAY-2.0-android-arm64.apk",
+    "url": "https://github.com/etcofficials/REPLAY/releases/download/v2.0/REPLAY-2.0-android-arm64.apk",
+    "size": 42140426,
+    "sha256": "f3f64bc9a14241e9ae9e06bec063aff0db87ee6c9e50064f929f52092178646f"
+  }
+}

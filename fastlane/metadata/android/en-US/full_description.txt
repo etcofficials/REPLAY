@@ -1,9 +1,9 @@
-REPLAY by ETC LABS is a free music streaming and discovery app with no ads.
+REPLAY by ETC Labs is a free music streaming and discovery app with no ads.
 
 <b>Discover</b>
-- Suggested for You, with the reason for every pick
-- New Releases, Trending, and mixes made from your own listening: Super Mix, Daylist, genre and mood mixes
-- Type a few words and REPLAY makes a mix from them
+- Suggested for You, Listen Again and New Releases, in the languages you listen to
+- Your Mixes: Super Mix and eight more, 50 songs each, made from your listening and new every day
+- Browse by Mood: Chill, Sad, Happy, Energy, Workout, Focus and more
 - Recommendations for the song that's playing, right in Up Next
 
 <b>Your library</b>
@@ -11,7 +11,7 @@ REPLAY by ETC LABS is a free music streaming and discovery app with no ads.
 - Full listening history and a December Recap of your month
 
 <b>Together</b>
-- Listen Along: friends join what you're playing, in sync, from a code or a link
+- Listen Together: friends join what you're playing, in sync, from a code or a link
 - Blend: one shared playlist from several people's tastes
 - Discord status shows what you're listening to
 
@@ -19,7 +19,7 @@ REPLAY by ETC LABS is a free music streaming and discovery app with no ads.
 - Sign in with an ETC Account to keep likes, playlists and history the same on Android and Windows
 
 <b>Made for listening</b>
-- Word-by-word synced lyrics, colours from the artwork, background playback, downloads for offline listening
+- Lyrics that follow the song, a design in the colours of the artwork, background playback, downloads for offline listening
 - A steady two-second pause between songs, and updates inside the app
 
 REPLAY is free software under GPL-3.0. Support: discord.gg/dBdV8BDQQB · etcofficials28@gmail.com

@@ -1,6 +1,19 @@
 # REPLAY progress (resume point)
 
-Last updated: 16 Dec 2026, evening.
+Last updated: 22 Dec 2026.
+
+## REPLAY 2.0 (22 Dec 2026)
+
+- One version for both platforms: Android 2.0 (code 100) and Windows 2.0 (package 2.0.0, code 20000). Same package id and
+  signing certificate as every earlier APK, so it installs over them.
+- How it is released, and why there are three GitHub releases per version: [releases/README.md](releases/README.md).
+- Recommendations live in `shared/intel` and the design in `shared/design`; both apps compile them.
+- Android build: 19 Dec 2026 02:46, tested on the OPPO CPH2179 that day. Windows build: 22 Dec 2026, self-tested on the
+  development PC (`REPLAY_AUTOPILOT`).
+- Left for 2.0.1: a song played from *Suggested for You* should be followed by its own radio, not by the same row.
+- Still open: a dedicated signing key, a code-signed Windows installer.
+
+## Earlier state
 
 ## Current state (16 Dec 2026)
 
@@ -28,7 +41,8 @@ Last updated: 16 Dec 2026, evening.
 - Welcome screen, Updates.kt + UpdateDialog.kt (pop-up, resumable checked download, silent install + relaunch),
   Listen.kt + ListenPage.kt (Listen Together, same RPCs/realtime as Android), Recommend.kt (Home rows), Recap.kt +
   RecapPage.kt. Desktop tests 7/7. Smoke test on this PC: idle 0% CPU, ~384 MB.
-- Build: `.\gradlew.bat -p desktop test createDistributable`, then `ISCC.exe /DAppVersion=x.y.z desktop\packagingeplay.iss`
+- Build: `.\gradlew.bat -p desktop test createDistributable`, then `ISCC.exe /DAppVersion=x.y.z desktop\packaging
+eplay.iss`
   (`G:\DevTools\InnoSetup6\ISCC.exe`). Scripts in build-output/run-desktop-*.ps1.
 
 ### Still open

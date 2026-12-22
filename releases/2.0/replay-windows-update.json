@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "platform": "windows",
+  "versionName": "2.0",
+  "versionCode": 20000,
+  "channel": "stable",
+  "notes": "## REPLAY 2.0 for Windows\n\n### New\n- **A new design:** Home, Now Playing, Lyrics and Search take their colours from the song that's playing.\n- **Your Mixes and moods:** 50 songs each, made from your listening and new every day.\n- **Pages for songs, artists and albums:** open them inside REPLAY, with more songs like the one you're on.\n- **Lyrics page:** timed lyrics follow the music; click a line to jump to it.\n- **Downloads:** keep songs on this PC and play them offline.\n- **Your sound:** equalizer, sleep timer and a choice of audio output.\n\n### Details\n- **Version:** 2.0, Windows 10 or 11, 64-bit. Your library, playlists, settings and sign-in stay when you update.\n- **Release:** https://github.com/etcofficials/REPLAY/releases/tag/v2.0\n",
+  "publishedAt": "2026-12-22T16:43:38Z",
+  "minVersionCode": 0,
+  "critical": false,
+  "installer": {
+    "name": "REPLAY-2.0-windows-x64-setup.exe",
+    "url": "https://github.com/etcofficials/REPLAY/releases/download/v2.0/REPLAY-2.0-windows-x64-setup.exe",
+    "size": 122683786,
+    "sha256": "f8acf119c9acf3440823cb9442cae1fbc6c68d5a178b778f67f96dcaa085c2df"
+  }
+}
