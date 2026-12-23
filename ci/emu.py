@@ -57,6 +57,7 @@ def nodes():
         w = find(ns, r'wait') if find(ns, r".*isn.t responding.*") is not None else None
         if w is not None: log('the emulator is slow, chose Wait'); tap(w); time.sleep(3); continue
         if ns: return ns
+        if run('get-state', t=20).strip() != 'device': raise Gone('the emulator is gone')
         time.sleep(1)
     return []
 def label(n): return (n.get('text') or n.get('content-desc') or '').strip()
@@ -83,6 +84,24 @@ def su(c, t=60): return sh("su 0 sh -c '" + c.replace("'", "'\\''") + "'", t)
 
 GO = [r"let.s start listening!?", r"use replay without an account", r"continue as guest", r"continue without importing", r"get started",
       r"tap anywhere to continue", r"skip( for now)?", r"not now", r"maybe later", r"while using the app", r"allow", r"next", r"continue", r"done", r"finish"]
+class Gone(Exception): pass
+def setup(secs=300):
+    """the first-start screens, finished the way everybody who already uses REPLAY has finished them"""
+    end = time.time() + secs; typed = ticked = False; calm = 0; last = None
+    while time.time() < end:
+        ns = nodes(); ts = labels(ns)
+        if ts != last: log('setup:', ' | '.join(t.replace('\n', ' ')[:40] for t in ts[:9])); last = ts
+        later, box, name = find(ns, 'remind me later'), find(ns, r'i agree to .*'), find(ns, 'enter username')
+        if later is not None: tap(later); time.sleep(2); continue
+        if box is not None and not ticked: ticked = True; tap(box); time.sleep(2); continue
+        if name is not None and not typed:
+            typed = True; tap(name); time.sleep(2); sh('input text updatetest'); time.sleep(1); sh('input keyevent 111'); time.sleep(3); continue
+        n = next((x for x in (find(ns, g) for g in GO) if x is not None), None)
+        if n is not None: calm = 0; log('  tap', label(n)); tap(n); time.sleep(3); continue
+        calm += 1
+        if calm >= 2 and any(re.search(r'search|library', t, re.I) for t in ts): shot('home'); return True
+        time.sleep(3)
+    shot('setup-stuck'); return False
 agreed = []
 def walk(until, secs):
     """through the first-start screens until something matching [until] is on screen"""
@@ -91,7 +110,6 @@ def walk(until, secs):
         ns = nodes(); ts = labels(ns)
         if ts != last: log('screen:', ' | '.join(t.replace('\n', ' ')[:48] for t in ts[:12])); last = ts; shot('start')
         if find(ns, until) is not None: return ns
-        if 'device' not in run('get-state', t=20): log('the emulator is gone'); return None
         box = find(ns, r"i agree to .*")
         if box is not None and not agreed: agreed.append(1); log('  ticks the terms'); tap(box); time.sleep(2)
         for g in GO:
@@ -179,16 +197,16 @@ def live(old, new, code):
     for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {k} 0')
     check('the old version installs', install(old, '-g')); before = info(); log('installed', before); sh(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow')
     popup = before[0] >= 88; rx = r'remind me later' if popup else r'.*2\.0.*(available|ready).*|.*available.*2\.0.*'
-    launch(); ns = walk(rx, 700); shot('offer')
+    launch()
+    if not check('the first-start screens finish and Home opens', setup(), labels(nodes())[:12]): return
+    seed(); check('a playlist is there before the update', kept() == KEPT, kept())
+    launch(); ns = wait(rx, 180); shot('offer')
     if not check('it offers 2.0 by itself: ' + ('the pop-up' if popup else 'the card on Home'), ns, labels(nodes())[:16]): return
     log('OFFER', ' / '.join(labels(ns))[:900]); check(f'it names {new}', any('2.0' in t for t in labels(ns)))
-    if popup:
-        sh('input keyevent HOME'); time.sleep(2); seed(); launch(); ns = wait(rx, 260); check('it is offered again at the next start', ns, labels(nodes())[:12])
+    if not popup:
+        tap(find(ns, rx)); ns = wait('update now', 60); shot('page'); check('the card opens the update page', ns, labels(nodes())[:16])
         if not ns: return
-    else:
-        tap(find(ns, rx)); ns = wait('update now', 60); check('the card opens the update page', ns, labels(nodes())[:16])
-        if not ns: return
-    tap(find(ns, 'update now')); ns = wait('install update', 600); shot('ready')
+    tap(find(ns, 'update now')); ns = wait('install update', 300); shot('ready')
     if not check('it downloads and passes the size, SHA-256 and signature checks', ns, labels(ns or nodes())[:14]): return
     tap(find(ns, 'install update')); ns = wait(r'(update|install)( anyway)?', 60); shot('android-asks')
     if not check('Android asks you to confirm', ns, labels(nodes())[:10]): return
@@ -199,7 +217,7 @@ def live(old, new, code):
     after = info(); check(f'Android installs {new} as an update', after[0] == code and after[1] == new and after[2] == before[2], (before, after))
     sh('input keyevent HOME'); launch(); time.sleep(25); shot('new-version'); ns = nodes(); log('screen:', labels(ns)[:14])
     check(f'REPLAY {new} opens and offers nothing more', alive() and find(ns, 'remind me later') is None)
-    if popup: check('the playlist made before the update is still there', kept() == KEPT, kept())
+    check('the playlist made before the update is still there', kept() == KEPT, kept())
 
 def afterwards(new):
     sh('input keyevent HOME'); time.sleep(2); launch(); time.sleep(30); ns = nodes(); shot('new-version'); log('screen:', labels(ns)[:16])
@@ -227,6 +245,8 @@ try:
     elif a[0] == 'update': update(a[1], a[2], int(a[3]))
     elif a[0] == 'look': look(a[1])
     else: package(a[1], a[2], a[3], int(a[4]))
+except Gone:
+    log('the emulator is gone'); os._exit(3)
 except Exception:
     import traceback; traceback.print_exc(); check('the test itself ran to its end', False)
 finally: finish()
