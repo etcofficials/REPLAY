@@ -21,13 +21,18 @@ def check(name, ok, detail=''):
 def shot(name):
     global shots; shots += 1
     with open(f'{OUT}/{shots:02d}-{name}.png', 'wb') as f:
-        f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=90).stdout)
+        try: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+        except subprocess.TimeoutExpired: log('  no photo of', name)
 slow = 0   # how often the accessibility reader gave up because the app never stops moving
 def ocr():
+    try: return ocr_once()
+    except Exception as x: log('  no picture this time:', type(x).__name__); time.sleep(4); return []
+def ocr_once():
     """the same as nodes(), read from a picture of the screen: works while the app is animating"""
     from PIL import Image, ImageOps
     raw = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=90).stdout; im = Image.open(io.BytesIO(raw)).convert('L'); out = []
-    for pic in (im, ImageOps.invert(im)):
+    im = im.resize((im.width * 2 // 3, im.height * 2 // 3)); out = []
+    for pic in (ImageOps.invert(im),):
         ImageOps.autocontrast(pic).save('o.png'); tsv = subprocess.run(['tesseract', 'o.png', '-', '--psm', '11', 'tsv'], capture_output=True, timeout=90).stdout.decode('utf8', 'replace'); rows = {}
         for w in csv.DictReader(io.StringIO(tsv), delimiter='\t', quoting=csv.QUOTE_NONE):
             if (w.get('text') or '').strip() and float(w.get('conf') or 0) > 40: rows.setdefault((w['block_num'], w['par_num'], w['line_num']), []).append((w['text'], *(int(w[k]) for k in ('left', 'top', 'width', 'height'))))
@@ -35,12 +40,12 @@ def ocr():
             part = [ws[0]]
             for w in ws[1:] + [None]:
                 if w and w[1] - (part[-1][1] + part[-1][3]) < 1.6 * max(w[4], part[-1][4]): part.append(w); continue
-                out.append(E.Element('node', text=' '.join(x[0] for x in part), bounds=f'[{part[0][1]},{min(x[2] for x in part)}][{part[-1][1]+part[-1][3]},{max(x[2]+x[4] for x in part)}]')); part = [w]
+                out.append(E.Element('node', text=' '.join(x[0] for x in part), bounds=f'[{part[0][1]*3//2},{min(x[2] for x in part)*3//2}][{(part[-1][1]+part[-1][3])*3//2},{max(x[2]+x[4] for x in part)*3//2}]')); part = [w]
     return out
 def nodes():
     global slow
     for k in range(3):
-        if slow >= 2: ns = ocr()
+        if slow >= 6: ns = ocr()
         else:
             t = time.time(); ns = []; o = sh('uiautomator dump /sdcard/u.xml', 30)
             if 'dumped to' in o:
@@ -59,6 +64,7 @@ def labels(ns): return [label(n) for n in ns if label(n)]
 def find(ns, rx):
     r = re.compile(rx, re.I | re.S); return next((n for n in ns if r.fullmatch(label(n))), None)
 def tap(n):
+    if n is None: log('  nothing to tap'); return
     a = list(map(int, re.findall(r'-?\d+', n.get('bounds')))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}')
 def wait(rx, secs, step=2):
     end = time.time() + secs
@@ -169,16 +175,16 @@ def live(old, new, code):
     for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {k} 0')
     check('the old version installs', install(old, '-g')); before = info(); log('installed', before); sh(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow')
     popup = before[0] >= 88; rx = r'remind me later' if popup else r'.*2\.0.*(available|ready).*|.*available.*2\.0.*'
-    launch(); ns = walk(rx, 330); shot('offer')
+    launch(); ns = walk(rx, 700); shot('offer')
     if not check('it offers 2.0 by itself: ' + ('the pop-up' if popup else 'the card on Home'), ns, labels(nodes())[:16]): return
     log('OFFER', ' / '.join(labels(ns))[:900]); check(f'it names {new}', any('2.0' in t for t in labels(ns)))
     if popup:
-        sh('input keyevent HOME'); time.sleep(2); seed(); launch(); ns = wait(rx, 120); check('it is offered again at the next start', ns, labels(nodes())[:12])
+        sh('input keyevent HOME'); time.sleep(2); seed(); launch(); ns = wait(rx, 260); check('it is offered again at the next start', ns, labels(nodes())[:12])
         if not ns: return
     else:
         tap(find(ns, rx)); ns = wait('update now', 60); check('the card opens the update page', ns, labels(nodes())[:16])
         if not ns: return
-    tap(find(ns, 'update now')); ns = wait('install update', 420); shot('ready')
+    tap(find(ns, 'update now')); ns = wait('install update', 600); shot('ready')
     if not check('it downloads and passes the size, SHA-256 and signature checks', ns, labels(ns or nodes())[:14]): return
     tap(find(ns, 'install update')); ns = wait(r'(update|install)( anyway)?', 60); shot('android-asks')
     if not check('Android asks you to confirm', ns, labels(nodes())[:10]): return

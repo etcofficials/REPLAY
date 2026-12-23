@@ -7,6 +7,7 @@ permissions:
   contents: read
 env:
   GH_TOKEN: ${{ github.token }}
+  OMP_THREAD_LIMIT: 1
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -25,10 +26,10 @@ jobs:
       - run: |
           sudo apt-get install -y -q tesseract-ocr python3-pil >/dev/null 2>&1; tesseract --version 2>&1 | head -1
           gh release download android-v${{ matrix.from }} -R etcofficials/REPLAY -p '*.apk' -D old; ls -l old
-          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 6000 > emu.log 2>&1 &
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 -partition-size 6000 > emu.log 2>&1 &
           sleep 12; pgrep -f 'avd t' >/dev/null || { echo "the emulator didn't start"; cat emu.log; exit 1; }
           timeout 240 adb wait-for-device || { echo "no device"; tail -40 emu.log; exit 1; }
-          for i in $(seq 120); do [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; echo "started after about $((i*2)) s"; sleep 8
+          for i in $(seq 120); do [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; echo "started after about $((i*2)) s"; sleep 45
           python3 ci/emu.py ${{ matrix.how }} old/*.apk 2.0 100
       - if: always()
         uses: actions/upload-artifact@v4
