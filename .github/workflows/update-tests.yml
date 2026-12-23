@@ -1,31 +1,26 @@
-# temporary: which Android versions can read an update's signature the way REPLAY asks; installs nothing
+# temporary: why 1.2.0 to 2.0 can stay on the old version on Windows, and whether the corrected setup cures it
 name: Update tests
-on:
-  push:
-    branches: ['test/2.0-updates']
-permissions:
-  contents: read
-env:
-  GH_TOKEN: ${{ github.token }}
+on: { push: { branches: ['test/2.0-updates'] } }
+permissions: { contents: read }
+env: { GH_TOKEN: '${{ github.token }}' }
 jobs:
-  sig:
-    runs-on: ubuntu-latest
-    timeout-minutes: 14
-    strategy: { fail-fast: false, matrix: { api: [24, 26, 28, 29, 30, 31, 33, 34, 35, 36] } }
-    name: API ${{ matrix.api }}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { setup: [published, fixed], from: [1.1.0, 1.2.0] } }
+    name: ${{ matrix.setup }} setup from ${{ matrix.from }}
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          T=$ANDROID_HOME/cmdline-tools/latest/bin; mkdir -p $HOME/.android/avd; export ANDROID_AVD_HOME=$HOME/.android/avd PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-          for k in google_apis default; do I="system-images;android-${{ matrix.api }};$k;x86_64"; yes | $T/sdkmanager --install emulator platform-tools "$I" >/dev/null 2>&1 && [ -d "$ANDROID_HOME/system-images/android-${{ matrix.api }}/$k" ] && break; done; echo "image $I"
-          echo no | $T/avdmanager create avd -n t -k "$I" >/dev/null
-          gh release download v2.0 -R etcofficials/REPLAY -p '*.apk'
-          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); P=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
-          javac -nowarn --release 11 -cp $P ci/SigCheck.java -d . 2>/dev/null; $B/d8 --min-api 24 --lib $P --output s.jar SigCheck.class; ls -l s.jar
-          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.log 2>&1 &
-          sleep 10; pgrep -f 'avd t' >/dev/null || { cat emu.log; exit 1; }
-          timeout 240 adb wait-for-device; for i in $(seq 100); do [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 4
-          adb push s.jar /data/local/tmp/s.jar >/dev/null; adb push *.apk /data/local/tmp/u.apk >/dev/null
-          adb shell 'CLASSPATH=/data/local/tmp/s.jar app_process /data/local/tmp SigCheck /data/local/tmp/u.apk 2>&1' | grep -vE '^(WARNING|W/)' | sed 's/^/ANSWER /'
+      - shell: pwsh
+        run: |
+          gh release download windows-v${{ matrix.from }} -R etcofficials/REPLAY -p '*setup.exe' -D old
+          gh release download v2.0 -R etcofficials/REPLAY -p '*setup.exe' -D new
+          $old=(Get-Item old/*.exe).FullName; $new=(Get-Item new/*.exe).FullName
+          if ('${{ matrix.setup }}' -eq 'fixed') {
+            $I = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe","$env:ProgramFiles\Inno Setup 6\ISCC.exe") | ? { Test-Path $_ } | Select-Object -First 1
+            if (-not $I) { choco install innosetup --no-progress -y | Select-Object -Last 1; $I="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+            Start-Process $new -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$PWD\img" -Wait
+            Remove-Item img\unins* ; & $I /Q /DAppVersion=2.0.0 "/DSourceDir=$PWD\img" ci\fixed.iss; if ($LASTEXITCODE) { exit 1 }
+            $new=(Get-Item ci/built/*.exe).FullName
+          }
+          python ci/repro.py $old $new ${{ matrix.setup }} $(if ('${{ matrix.setup }}' -eq 'fixed') {'works'} else {'any'}); exit $LASTEXITCODE
