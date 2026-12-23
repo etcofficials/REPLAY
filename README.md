@@ -66,7 +66,8 @@ next, and updates that arrive inside the app.
 
 Both are attached to the [REPLAY 2.0 release](https://github.com/etcofficials/REPLAY/releases/tag/v2.0) with their
 SHA-256 checksums. Already on REPLAY 1.x? Open it: it offers 2.0 by itself and updates after you agree. Your library,
-playlists, settings and sign-in stay.
+playlists, settings and sign-in stay. On Android 9 and
+10 the app can't finish the update by itself: download the APK above and open it, without uninstalling REPLAY first.
 
 ## Android
 
