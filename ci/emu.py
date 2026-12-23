@@ -154,6 +154,16 @@ def update(old, new, code):
     after = info(); shot('installed'); check(f'Android installs {new}', after[0] == code and after[1] == new, after)
     check('it was an update, not a new install', after[2] == before[2], (before[2], after[2])); afterwards(new)
 
+def card(old, new, code):
+    """1.4 and 1.5 have no pop-up: a card on Home says a new version is waiting and opens the update page"""
+    check('the old version installs', install(old)); before = info(); log('installed', before); rx = r'.*2\.0.*(available|ready|update).*|.*(available|update).*2\.0.*'
+    launch(); ns = walk(rx, 300) or wait(rx, 60); shot('card')
+    if not check('Home says 2.0 is available', ns, labels(nodes())[:20]): return
+    log('CARD', labels(ns)[:14]); tap(find(ns, rx)); ns = wait('update now', 60); shot('page')
+    if not check('the card opens the update page with Update now', ns, labels(nodes())[:20]): return
+    tap(find(ns, 'update now')); ns = wait('install update', 420); shot('ready')
+    check('it downloads and passes the SHA-256 and signature checks', ns, labels(ns or nodes())[:12]); check('it is still the old version until you agree', info()[0] == before[0])
+
 def afterwards(new):
     sh('input keyevent HOME'); time.sleep(2); launch(); time.sleep(30); ns = nodes(); shot('new-version'); log('screen:', labels(ns)[:16])
     check(f'REPLAY {new} opens', alive()); check("it doesn't ask you to set up again", all(find(ns, g) is None for g in GO[:4]))
@@ -176,7 +186,8 @@ def package(old, new, version, code):
 for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
 log('Android', sh('getprop ro.build.version.release').strip(), 'abis', sh('getprop ro.product.cpu.abilist').strip()); a = sys.argv[1:]
 try:
-    if a[0] == 'update': update(a[1], a[2], int(a[3]))
+    if a[0] == 'card': card(a[1], a[2], int(a[3]))
+    elif a[0] == 'update': update(a[1], a[2], int(a[3]))
     elif a[0] == 'look': look(a[1])
     else: package(a[1], a[2], a[3], int(a[4]))
 finally: finish()
