@@ -15,7 +15,9 @@ must never be offered an update that isn't there yet.
 ## Files here
 
 Each version has a folder: `NOTES.md` (the release notes), `android.md` and `windows.md` (the short notes the update
-pop-up shows: its first six points, one line each), and the two update files exactly as published.
+pop-up shows: its first six points, one line each), and the two update files exactly as published. Keep
+`android.md` under 450 characters: the update page shows all of it above "Install update", so long notes push that button
+off the screen.
 
 ## Making the update files
 

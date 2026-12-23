@@ -50,6 +50,13 @@ class Release20UpdateTest {
         assertNull(lines.find { "sign-in" in it })
     }
 
+    @Test
+    fun theNotesLeaveRoomForTheInstallButton() {
+        // the update page prints the notes as they are, above the progress and "Install update"
+        assertTrue("${release.notes.length} characters", release.notes.length <= 450)
+        assertTrue("**" !in release.notes)
+    }
+
     private fun file(rel: String): File {
         var dir: File? = File("").absoluteFile
         while (dir != null) { File(dir, rel).takeIf { it.isFile }?.let { return it }; dir = dir.parentFile }
