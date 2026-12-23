@@ -22,6 +22,11 @@ REPLAY for Android and Windows, newest first. From 2.0 both platforms share one 
 - Pages for songs, artists and albums, and a full Lyrics page whose timed lines follow the music.
 - Downloads for offline listening, an equalizer, a sleep timer and a choice of audio output.
 - Mixes and moods keep loading when you leave the page.
+- 23 December: the setup was replaced so that updating also works while part of an older REPLAY is still running.
+
+**In the source, for the next version**
+
+- Android 9 and 10: REPLAY can check an update's signature again, so it can finish updating by itself.
 
 ## 1.x
 

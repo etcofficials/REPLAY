@@ -32,6 +32,8 @@ REPLAY 2.0 is out for Android and Windows, with the same new design on both and 
 
 **Updating from 1.x:** open REPLAY and it offers 2.0 by itself (Android 1.4 or newer, Windows 1.1 or newer). You can also install the files above over your current version. Your library, playlists, settings and sign-in stay.
 
+**Android 9 and 10:** REPLAY shows the update but can't finish it by itself, and says the file isn't signed. Download the APK above in your browser and open it: it installs over your REPLAY and keeps everything. Don't uninstall REPLAY first.
+
 ## Known limitations
 - The first time you open a mood each day, REPLAY needs up to a minute or so to make it. After that it opens at once.
 - On Android, playing one song from *Suggested for You* can be followed by other songs from that same row.
@@ -39,11 +41,13 @@ REPLAY 2.0 is out for Android and Windows, with the same new design on both and 
 - Discord shows the status buttons in its desktop app, not in its phone app.
 - REPLAY uses online music catalogues it doesn't control. If one has a problem, a section can be empty for a while.
 
+**23 December:** the Windows setup was replaced. The app in it is the same; the setup now also updates when part of an older REPLAY is still running, where the first one could leave the old version in place.
+
 ## Checksums (SHA-256)
 
 ```
 f3f64bc9a14241e9ae9e06bec063aff0db87ee6c9e50064f929f52092178646f  REPLAY-2.0-android-arm64.apk
-f8acf119c9acf3440823cb9442cae1fbc6c68d5a178b778f67f96dcaa085c2df  REPLAY-2.0-windows-x64-setup.exe
+f3f362a1810b1a87e8f1198500ffeb8be68123e5522c5de9d9f6b6cb8bf9e91a  REPLAY-2.0-windows-x64-setup.exe
 ```
 
 Android signing certificate (SHA-256): `5f191730da61a9911ac43008dddf8715f4756540965e72f18516529d7c54078f`

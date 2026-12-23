@@ -28,3 +28,14 @@ They read the size, checksum, version and signer from the files themselves. Afte
 (Android) and `DesktopLogicTest` (Windows) read these files with the apps' own update rules, so a mistake shows before
 anyone is offered the update. The version code has to rise every time, and the APK has to keep the same signing key, or
 phones refuse it.
+
+## After publishing
+
+```
+python -I tools/etc/check_update_feeds.py
+```
+
+It asks GitHub the way the installed apps do and says whether Android and Windows are offered the newest version, and whether
+the file behind the offer has the promised size and checksum. The *Update check* workflow runs it after every release and once
+a day; when it fails, people aren't being offered the newest version. Usually an `android-v...` or `windows-v...` release is
+missing or was put back to draft: apps can't see drafts.

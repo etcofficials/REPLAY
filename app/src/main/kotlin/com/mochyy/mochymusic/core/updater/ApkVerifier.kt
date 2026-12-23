@@ -175,8 +175,10 @@ object ApkVerifier {
 
     @Suppress("DEPRECATION")
     private fun readArchivePackageInfo(pm: PackageManager, apkPath: String): PackageInfo? = runCatching {
+        // REPLAY: both flags together. For an APK that isn't installed yet, Android 9 and 10 fill in signingInfo only when
+        // GET_SIGNATURES is asked for too; with GET_SIGNING_CERTIFICATES alone every genuine update looked unsigned there
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         } else {
             PackageManager.GET_SIGNATURES
         }
