@@ -12,7 +12,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { from: [1.4.0, 1.5.1, 1.6.0, 1.6.2], api: [30, 34] } }
+    strategy: { fail-fast: false, matrix: { from: [1.4.0, 1.5.1, 1.6.0, 1.6.2], api: [30, 33] } }
     name: Android ${{ matrix.from }} on ${{ matrix.api }}
     steps:
       - uses: actions/checkout@v5

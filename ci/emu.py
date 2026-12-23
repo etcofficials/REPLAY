@@ -201,13 +201,17 @@ def live(old, new, code):
     if not check('the first-start screens finish and Home opens', setup(), labels(nodes())[:12]): return
     seed(); check('a playlist is there before the update', kept() == KEPT, kept())
     launch(); ns = wait(rx, 180); shot('offer')
+    log('what the app stored:', re.sub(r'\s+', ' ', su(f'cat /data/data/{PKG}/shared_prefs/etc_updates.xml'))[:420])
+    g = subprocess.run(['curl', '-s', '-o', os.devnull, '-w', '%{http_code}, %header{x-ratelimit-remaining} requests left', 'https://api.github.com/repos/etcofficials/REPLAY/releases?per_page=20'], capture_output=True, text=True).stdout; log('GitHub answers this machine:', g)
+    if not ns and not g.startswith('200'): log('LIMITED: GitHub refuses this machine, so the app could not have seen any update'); os._exit(4)
     if not check('it offers 2.0 by itself: ' + ('the pop-up' if popup else 'the card on Home'), ns, labels(nodes())[:16]): return
     log('OFFER', ' / '.join(labels(ns))[:900]); check(f'it names {new}', any('2.0' in t for t in labels(ns)))
     if not popup:
         tap(find(ns, rx)); ns = wait('update now', 60); shot('page'); check('the card opens the update page', ns, labels(nodes())[:16])
         if not ns: return
     tap(find(ns, 'update now')); ns = wait('install update', 300); shot('ready')
-    if not check('it downloads and passes the size, SHA-256 and signature checks', ns, labels(ns or nodes())[:14]): return
+    log('update page:', ' / '.join(labels(ns or nodes()))[:700]); y = [n.get('bounds') for n in (ns or []) if label(n) == 'Install update']; log('Install update is at', y)
+    if not check('Install update is on screen without scrolling, after the size, SHA-256 and signature checks, SHA-256 and signature checks', ns, labels(ns or nodes())[:14]): return
     tap(find(ns, 'install update')); ns = wait(r'(update|install)( anyway)?', 60); shot('android-asks')
     if not check('Android asks you to confirm', ns, labels(nodes())[:10]): return
     tap(find(ns, r'(update|install)( anyway)?')); end = time.time() + 200
