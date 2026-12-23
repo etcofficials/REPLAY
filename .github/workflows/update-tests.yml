@@ -12,25 +12,25 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { include: [ { from: 1.4.0, how: live }, { from: 1.5.1, how: live }, { from: 1.6.0, how: live }, { from: 1.6.2, how: live } ] } }
-    name: Android ${{ matrix.from }} to 2.0
+    strategy: { fail-fast: false, matrix: { from: [1.4.0, 1.5.1, 1.6.0, 1.6.2], api: [30, 34] } }
+    name: Android ${{ matrix.from }} on ${{ matrix.api }}
     steps:
       - uses: actions/checkout@v5
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          T=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-34;google_apis;x86_64"
+          T=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           mkdir -p $HOME/.android/avd; echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> $GITHUB_ENV; export ANDROID_AVD_HOME=$HOME/.android/avd
           yes | $T/sdkmanager --install emulator platform-tools "$I" >/dev/null 2>&1; echo no | $T/avdmanager create avd -n t -k "$I" -d pixel_6 >/dev/null
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH; echo "$ANDROID_HOME/emulator" >> $GITHUB_PATH
       - run: |
           sudo apt-get install -y -q tesseract-ocr python3-pil >/dev/null 2>&1; tesseract --version 2>&1 | head -1
           gh release download android-v${{ matrix.from }} -R etcofficials/REPLAY -p '*.apk' -D old; ls -l old
-          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 -partition-size 6000 > emu.log 2>&1 &
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 -partition-size 6000 > emu.log 2>&1 &
           sleep 12; pgrep -f 'avd t' >/dev/null || { echo "the emulator didn't start"; cat emu.log; exit 1; }
           timeout 240 adb wait-for-device || { echo "no device"; tail -40 emu.log; exit 1; }
-          for i in $(seq 120); do [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; echo "started after about $((i*2)) s"; sleep 45
-          python3 ci/emu.py ${{ matrix.how }} old/*.apk 2.0 100
+          for i in $(seq 120); do [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; echo "started after about $((i*2)) s"; sleep 30
+          python3 ci/emu.py live old/*.apk 2.0 100 || { echo "--- emulator"; tail -25 emu.log; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "android-${{ matrix.from }}", path: "out" }
+        with: { name: "android-${{ matrix.from }}-${{ matrix.api }}", path: "out" }

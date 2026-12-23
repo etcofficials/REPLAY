@@ -83,6 +83,7 @@ def su(c, t=60): return sh("su 0 sh -c '" + c.replace("'", "'\\''") + "'", t)
 
 GO = [r"let.s start listening!?", r"use replay without an account", r"continue as guest", r"continue without importing", r"get started",
       r"tap anywhere to continue", r"skip( for now)?", r"not now", r"maybe later", r"while using the app", r"allow", r"next", r"continue", r"done", r"finish"]
+agreed = []
 def walk(until, secs):
     """through the first-start screens until something matching [until] is on screen"""
     end = time.time() + secs; last = None
@@ -90,6 +91,9 @@ def walk(until, secs):
         ns = nodes(); ts = labels(ns)
         if ts != last: log('screen:', ' | '.join(t.replace('\n', ' ')[:48] for t in ts[:12])); last = ts; shot('start')
         if find(ns, until) is not None: return ns
+        if 'device' not in run('get-state', t=20): log('the emulator is gone'); return None
+        box = find(ns, r"i agree to .*")
+        if box is not None and not agreed: agreed.append(1); log('  ticks the terms'); tap(box); time.sleep(2)
         for g in GO:
             n = find(ns, g)
             if n is not None: log('  tap', label(n)); tap(n); time.sleep(3); break
