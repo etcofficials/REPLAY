@@ -72,8 +72,8 @@ begin
         Proc := Found.ItemIndex(I);
         if not VarIsNull(Proc.ExecutablePath) then
         begin
-          Path := Lowercase(Proc.ExecutablePath);
-          if Pos(Dir, Path) = 1 then
+          Path := Proc.ExecutablePath;
+          if Pos(Dir, Lowercase(Path)) = 1 then
           begin
             Result := Result + 1;
             if EndThem then
