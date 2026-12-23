@@ -30,7 +30,7 @@ def ocr():
     for pic in (im, ImageOps.invert(im)):
         ImageOps.autocontrast(pic).save('o.png'); tsv = subprocess.run(['tesseract', 'o.png', '-', '--psm', '11', 'tsv'], capture_output=True, timeout=90).stdout.decode('utf8', 'replace'); rows = {}
         for w in csv.DictReader(io.StringIO(tsv), delimiter='\t', quoting=csv.QUOTE_NONE):
-            if (w.get('text') or '').strip() and float(w['conf']) > 40: rows.setdefault((w['block_num'], w['par_num'], w['line_num']), []).append((w['text'], *(int(w[k]) for k in ('left', 'top', 'width', 'height'))))
+            if (w.get('text') or '').strip() and float(w.get('conf') or 0) > 40: rows.setdefault((w['block_num'], w['par_num'], w['line_num']), []).append((w['text'], *(int(w[k]) for k in ('left', 'top', 'width', 'height'))))
         for ws in rows.values():
             part = [ws[0]]
             for w in ws[1:] + [None]:
@@ -164,6 +164,33 @@ def card(old, new, code):
     tap(find(ns, 'update now')); ns = wait('install update', 420); shot('ready')
     check('it downloads and passes the SHA-256 and signature checks', ns, labels(ns or nodes())[:12]); check('it is still the old version until you agree', info()[0] == before[0])
 
+def live(old, new, code):
+    """the live update in one straight line: offered, downloaded, checked, installed over the old version with its data"""
+    for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {k} 0')
+    check('the old version installs', install(old, '-g')); before = info(); log('installed', before); sh(f'appops set {PKG} REQUEST_INSTALL_PACKAGES allow')
+    popup = before[0] >= 88; rx = r'remind me later' if popup else r'.*2\.0.*(available|ready).*|.*available.*2\.0.*'
+    launch(); ns = walk(rx, 330); shot('offer')
+    if not check('it offers 2.0 by itself: ' + ('the pop-up' if popup else 'the card on Home'), ns, labels(nodes())[:16]): return
+    log('OFFER', ' / '.join(labels(ns))[:900]); check(f'it names {new}', any('2.0' in t for t in labels(ns)))
+    if popup:
+        sh('input keyevent HOME'); time.sleep(2); seed(); launch(); ns = wait(rx, 120); check('it is offered again at the next start', ns, labels(nodes())[:12])
+        if not ns: return
+    else:
+        tap(find(ns, rx)); ns = wait('update now', 60); check('the card opens the update page', ns, labels(nodes())[:16])
+        if not ns: return
+    tap(find(ns, 'update now')); ns = wait('install update', 420); shot('ready')
+    if not check('it downloads and passes the size, SHA-256 and signature checks', ns, labels(ns or nodes())[:14]): return
+    tap(find(ns, 'install update')); ns = wait(r'(update|install)( anyway)?', 60); shot('android-asks')
+    if not check('Android asks you to confirm', ns, labels(nodes())[:10]): return
+    tap(find(ns, r'(update|install)( anyway)?')); end = time.time() + 200
+    while time.time() < end and info()[0] != code:
+        time.sleep(4); b = find(nodes(), r'(update|install) anyway|install without scanning|more details')
+        if b is not None and info()[0] != code: tap(b)
+    after = info(); check(f'Android installs {new} as an update', after[0] == code and after[1] == new and after[2] == before[2], (before, after))
+    sh('input keyevent HOME'); launch(); time.sleep(25); shot('new-version'); ns = nodes(); log('screen:', labels(ns)[:14])
+    check(f'REPLAY {new} opens and offers nothing more', alive() and find(ns, 'remind me later') is None)
+    if popup: check('the playlist made before the update is still there', kept() == KEPT, kept())
+
 def afterwards(new):
     sh('input keyevent HOME'); time.sleep(2); launch(); time.sleep(30); ns = nodes(); shot('new-version'); log('screen:', labels(ns)[:16])
     check(f'REPLAY {new} opens', alive()); check("it doesn't ask you to set up again", all(find(ns, g) is None for g in GO[:4]))
@@ -186,8 +213,10 @@ def package(old, new, version, code):
 for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
 log('Android', sh('getprop ro.build.version.release').strip(), 'abis', sh('getprop ro.product.cpu.abilist').strip()); a = sys.argv[1:]
 try:
-    if a[0] == 'card': card(a[1], a[2], int(a[3]))
+    if a[0] == 'live': live(a[1], a[2], int(a[3]))
     elif a[0] == 'update': update(a[1], a[2], int(a[3]))
     elif a[0] == 'look': look(a[1])
     else: package(a[1], a[2], a[3], int(a[4]))
+except Exception:
+    import traceback; traceback.print_exc(); check('the test itself ran to its end', False)
 finally: finish()
